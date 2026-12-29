@@ -1,0 +1,548 @@
+# Aftertaste
+
+"A game is a voluntary effort to overcome unnecessary obstacles." Bernard Suits
+
+Aftertaste is an engine for text adventures, with a graphical editor to write them. The player reads the descriptions of
+places, things and characters, and types what the main character does: `take the big hammer`, `go north`,
+`hit window with hammer`. Stories can be written (and played, accordingly) in English or in Japanese.
+
+Everything runs in the browser, without a server which keeps data. A story is a `.zip` file, and a saved game is a
+`.save` file: you keep both on your computer.
+
+| Page           | What it is                             | Read                        |
+| -------------- | -------------------------------------- | --------------------------- |
+| `index.html`   | The game                               | [For players](#for-players) |
+| `builder.html` | The builder, where stories are written | [For authors](#for-authors) |
+
+To run them from the source code, see [Getting started](#getting-started). What changed in each version is in the
+[changelog](CHANGELOG.md).
+
+# For players
+
+Open the game, choose "Load story from .zip file...", and press ENTER to read the introduction. Then type your actions:
+
+```
+> examine tools
+You examine the tools.
+Quite a vast inventory of tools rest within the toolshed, each one bearing the scars of use. Two in particular, a big
+hammer and a smaller one, attract your attention.
+> take big hammer
+You take the big hammer.
+> hit window with big hammer
+You hit the window with the big hammer.
+Your hit shatters the glass.
+```
+
+A story to try is [test.zip](resources/brew/stories/test.zip).
+
+## What you can type
+
+| Sentence                                       | Examples                                     |
+| ---------------------------------------------- | -------------------------------------------- |
+| A direction, alone or with a verb of movement  | `north`, `go north`, `fly up`                |
+| A verb and a name                              | `examine door`, `take key`                   |
+| A verb, a name, a preposition and another name | `unlock door with key`, `give hammer to imp` |
+| `take` or `drop`, with `all` or `everything`   | `take all`, `drop everything`                |
+
+- The directions are `north`, `northeast`, `east`, `southeast`, `south`, `southwest`, `west`, `northwest`, `up` and
+  `down`, or `n`, `ne`, `e`, `se`, `s`, `sw`, `w`, `nw`, `u` and `d`.
+- Every story understands `examine` (`x`, `ex`), `take` (`get`, `pick`, `pick up`), `drop`, `open`, `close` (`shut`),
+  `go` (`walk`, `run`, `move`) and `fly`. Each story adds its own verbs.
+- Upper and lower case are the same: `Take Key` works like `take key`.
+- Words such as `the`, `a` and `please` are ignored.
+- `it`, or `them`, is the last thing, character or place which a command was about: `examine key`, and then `take it`.
+- `again`, or `g`, repeats the last command.
+- The up and down arrows show again the commands which you have typed, to change them or to repeat them with ENTER.
+- If a name can mean more than one thing, the game asks which one. Answer with what makes the difference, such as `big` or
+  `I mean the big one`, or type another command. If the game does not understand the answer, try again.
+  In the older stories, two things with the same name can also be called with the place they come from: `examine garden door`.
+- The game understands the name of a thing, a character or a place only after you have seen it, or read about it. Before, it
+  answers as with any word which it does not know.
+- `examine` also works with characters, and with the name of the place where you are.
+
+In a Japanese story, see [Playing in Japanese](JAPANESE.md).
+
+## Commands
+
+| Command     | Short form       | What it does                                                             |
+| ----------- | ---------------- | ------------------------------------------------------------------------ |
+| `look`      | `l`              | Describes again the place where you are                                  |
+| `inventory` | `i`              | Lists what you own                                                       |
+| `memory`    | `m`              | Lists the texts that you have read. `memory 1` shows the first one again |
+| `stats`     |                  | Shows the actions, the places visited and the time played                |
+| `save`      |                  | Saves the game in a `.save` file                                         |
+| `load`      |                  | Loads a `.save` file. Open its story first                               |
+| `restart`   |                  | Starts the story again                                                   |
+| `quit`      | `q`, `exit`      | Closes the story                                                         |
+
+Nothing is saved automatically: use `save` before closing the page. A saved game works only with the story it comes from.
+If the author changes the story too much, older saved games are refused.
+
+# For authors
+
+## The first story
+
+1. Open the builder and choose "Story" > "New story". It contains a location with a can of beer,
+   a main character and an introduction.
+2. Edit the story in the two tabs on the left: the map of the locations, and the folders with everything in the story. The
+   "Edit story" button at the top opens the title, author, language, introduction and main character.
+   Ctrl+Z undoes the last change, and Ctrl+Shift+Z does it again (Cmd on macOS). While a form is open, or in a text field,
+   they work on the text you are typing. Loading a story forgets the changes which could be undone.
+3. Choose "Story" > "Play" to try it in another tab, or "Debug" to see [what happens inside it](#debugging-a-story).
+   Both always use the same tab, as long as it is open.
+4. Choose "Story" > "Save" to save it in a `.zip` file. The first time it asks for the file, and then it updates the same
+   one: use "Save as..." to choose another. **The builder does not save the story by itself.** Until you do it, the changes
+   are only in the page, and the navigation bar shows a warning and a "Save" button. Only some browsers, such as Chrome
+   and Edge, let the page write in your files: the others download a new file each time.
+
+The stories in [resources/brew/stories](resources/brew/stories/) are examples: load them with "Story" > "Load from .zip".
+
+| Story                   | What it shows                                     |
+| ----------------------- | ------------------------------------------------- |
+| `test.zip`              | A short adventure which uses most of the features |
+| `test_ja.zip`           | A story in Japanese                               |
+| `test-presence.zip`     | Characters whose name is not known at first       |
+| `test-consequences.zip` | All the types of consequences                     |
+| `test-map.zip`          | All the kinds of exits, on the map of the builder |
+
+## What a story is made of
+
+- **Locations** are the places. They are connected by directions, and contain things and characters.
+- **Things** are the objects. Each one is in a location, or in the inventory of a character. A thing can be visible,
+  takeable and droppable, and its name can be plural.
+- **Characters** have an inventory. One of them is the main character, moved by the player.
+- **Words** are what the player can type: names, verbs, prepositions. The word of a location, a thing or a character is created
+  with it, and follows it when it is renamed or deleted.
+- **Text groups** are longer texts, divided in pages: the introduction, the transitions and the finales. The
+  player sees their names in the list of `memory`.
+
+The name of a location, a thing or a character is exactly what the player types: the form shows it under the name. Names have no
+dots, which become spaces. Two things cannot have the same name, nor two locations or two characters, but a thing and a location
+can: in the garden, `examine toolshed` can describe the thing `toolshed`, and inside it the location. If two locations have a
+door, call them for example `wooden door` and `iron door`, and add the synonym `door` to both: the game asks which one, if both
+are there.
+
+## Statuses
+
+Every location, thing and character has one or more **statuses**, and is in one of them at any time. A door can be
+`initial` (closed) or `open`. The status decides what the player reads and what can happen, so a story moves on by changing
+statuses. The first one is always called `initial`.
+
+| A status of a | contains                                                                   |
+| ------------- | -------------------------------------------------------------------------- |
+| location      | description, image, directions, actions, possibilities, transition, finale |
+| thing         | description, actions, possibilities                                        |
+| character     | description, brief, names, actions, possibilities, transition, finale      |
+
+- **Directions** say where each exit leads. An exit can require a verb, for example `fly`. The builder also adds the way
+  back, unless you turn this off in "Preferences". An exit which leads to its own location has no way back.
+- A **transition** is a text group shown once, when the main character is in that status or location. The player can read
+  it again with `memory`.
+- A **finale** is a text group which ends the story.
+- To create the text group of a transition or of a finale, choose "New text group…" in its list and type the name. It is
+  created when you save the form, without texts: open it to write them.
+- The **image** is an SVG file, drawn by the game with pixels. Only paths, lines, polylines, polygons, circles and
+  ellipses are drawn: convert texts and rectangles to paths. "Download Image" saves the one which is shown, for example to
+  edit it in another program.
+
+### What a status inherits
+
+You do not have to repeat in each status what does not change: the other statuses inherit the **image**, the **directions**,
+the **actions** and the **possibilities** of the `initial` one. If you change them in `initial`, they change also there.
+Descriptions, transitions and finales are not inherited.
+
+The builder shows what a status inherits, marked as "Inherited". For each item you can:
+
+- **override** it: the status has its own instead. Choose another image or another exit, or "Override" a possibility or an
+  action
+- **negate** it: the status has none. An exit is negated with "No exit" in its list, the others with "Negate"
+- **restore** it, with "Restore inherited", or by choosing the inherited location in the list of an exit.
+
+Some details about the actions:
+
+- An action is inherited, overridden or negated with all its consequences. As soon as a status has its own consequence for
+  `open`, it does not inherit any other of `open`.
+- A consequence which changes "this" changes the status which inherits it. So a door which is `open` inherits also the
+  action "open" of `initial`: negate it there, or the player can open it again.
+- With two names, as in `unlock door with key`, only the first one inherits. The second one must be in the status written in
+  the action.
+- If you negate `examine`, `take` or `drop`, the player can still do it, but without consequences. To forbid a verb use a
+  [possibility](#possibilities).
+
+## Connecting the locations
+
+To connect a location to another one, open its form, and choose where each exit leads in the "Directions"
+section of a status. The other location does not have to exist yet:
+
+1. In the list of a direction, choose "New location…" and type its name. Enter confirms it, and Esc goes back to the
+   previous choice.
+2. If needed, choose the same name also in other directions, or correct it with "Rename".
+3. Save the form. The new location is created together with the exit and its way back, in the folder of the location that
+   you are editing. It has an empty `initial` status: open its form to describe it.
+
+You can do the same from [the map](#the-map-of-the-locations), without opening the form.
+
+If you close the form without saving, nothing is created. Two locations cannot have the same name.
+
+## The map of the locations
+
+The last tab of the builder shows all the locations and their exits. Click the name of a location to open its form.
+
+- **Exits**: click one of the small squares on the border of a location to add an exit in that direction, or to edit or
+  remove the one which is there. `up` is on the top side near `northeast`, and `down` on the bottom side near `southwest`.
+  For a new location, choose "New location…", type its name and press Enter. An exit is changed only in the status which you
+  choose, and in those which [inherit](#what-a-status-inherits) it: at the beginning it is `initial`, or another one if only
+  that has the exit. "Remove" negates an exit which is inherited. A warning says if the way back would
+  replace another exit of the other location. "Go to" shows the location where the exit leads.
+- **Positions**: a new location appears next to the one it is connected to, in the direction of the exit, or further away if
+  the place is taken. Drag it to move it: the story remembers where it is. A location without connections moves next to the
+  first one you connect it to, unless you have dragged it. To move many locations together, hold Shift and
+  drag to draw a rectangle which touches them, then drag the rectangle around them. Click, or press Escape, to deselect
+  them. The positions do not change the game.
+- **Layers**: a new location which is created with `up` or `down` is on another layer. The map shows one layer at a
+  time, with the locations just above and below faded, without the lines between them. To see two above and two below, turn on "Show two layers above and below
+  in the location map, instead of one" in "Preferences". To see only the locations where
+  the exits of the current layer lead, which are always shown, turn off "Other layers" at the top. Change the
+  layer with the arrows at the top, or by going to a location on another layer. The layer of a location is chosen when it
+  is placed. To change it, choose "Move up one layer" or "Move down one layer" in its menu, the button `⋮`:
+  if the place is taken there, the location goes to the nearest free one. Its exits do not change. Layer 0 is always the
+  one of the main character.
+- **Lines**: a grey line is an exit which exists in all the statuses of the location. The others have the colors of the
+  statuses in which they exist. A line with an arrow has no way back, and a circle is an exit to the same location. The
+  exits `up` and `down` to another layer are short lines. Move the mouse over a line to highlight the location where it
+  leads, and click to go there: the half near a location leads to the other one.
+- **Verbs**: a badge at the start of a line is the verb which the exit requires, such as `fly`. Its dots have the colors
+  of the statuses in which the verb is required, and there are none if it is in all of them. `go` is not shown, because
+  the player can type just the direction.
+- **Statuses**: move the mouse over a status to highlight its exits and the locations where they lead.
+
+When a story is loaded, the map shows the location of the main character in the center. The buttons at the top right, under
+those of the layers, zoom, fit in the window all the visible layers or only the current one, and go back to the location of
+the main character. The last one searches the locations, the things and the characters by their names, notes and the texts of
+their statuses: click on a result to go to its location or to edit it. The story `test-map.zip` has an example of each kind of exit.
+
+## Actions and consequences
+
+In the "Actions" section of a status you decide what happens when the player does something with that thing or character, or
+uses a verb alone, such as `sleep`. Each consequence has:
+
+- the **action**: a verb, alone or used with that thing or character, and for the verbs with two names also the preposition and the other thing or character, with its
+  status
+- the **target**: the thing, location or character which is affected, and the status in which it must be. Choose "Any
+  status" if it does not matter: for example, reading a book can make a character visible whatever its status is
+- the **effects**: a new status, a text, a transition or a finale. Things and characters can also move to a location, or
+  become visible or invisible
+
+An action can have many consequences. For example, "open" in the `initial` status of a door can change the door to `open`,
+and also the location to a status which has an exit.
+
+A verb used **alone** has the consequences of what surrounds the main character, in the current statuses:
+
+- those of the current location, whose "Actions" can only be verbs used alone
+- those of the things in the inventory of the main character
+- those of the main character. The other characters do not count.
+
+If more than one of them has consequences for the same verb, they all happen.
+
+To add a verb, create a word of one of these types:
+
+| Type        | Verb                                 | Example                |
+| ----------- | ------------------------------------ | ---------------------- |
+| `_0_action` | without complements                  | `sleep`                |
+| `_1_action` | with 1 complement                    | `read note`            |
+| `_2_action` | with 2 complements and a preposition | `unlock door with key` |
+
+You can also create it while you choose the action, here or in a [possibility](#possibilities): "New verb, no
+complement…", "New verb, 1 complement…" and "New verb, 2 complements…" are in the list. It is created when you save the form.
+
+- To add a **synonym**, open the original word, and choose or type the other one under "Synonyms". You can also open the other
+  word and choose the original one as "Canonical". A synonym which you remove stays as a word of its own: delete it if you do
+  not need it. A verb which has consequences cannot become a synonym, because they would not happen any more. Two names can
+  have the same synonym: add it to each of them. For example, if `hammer` is a synonym of both `big hammer` and
+  `small hammer`, the game asks which one the player means, but only when both are there.
+- **Name of** says if a name is of a location, a thing or a character: it can be of more than one. The names of the entities are
+  already marked. For a synonym, choose among those of the original word.
+- The **complement position** is where the first name must be: in the inventory, as for `drop`, or in the location, as for
+  `take`. The **supplement position** is the same for the second name.
+- New verbs of movement can only be synonyms of `go` and `fly`.
+
+`take all` and `drop all` are like a command for each thing which is visible and can be taken or dropped, one after the
+other, with its consequences. They stop at a transition or a finale, if the main character moves, or if a possibility forbids
+the verb. `take all` also takes the things which no description mentions.
+
+`it`, `them`, `all`, `everything`, `again`, `g` and, in an answer, `one` need no words. If a story has a word with one of
+these texts, that word comes first.
+
+## Possibilities
+
+A **possibility** of a status forbids or allows a verb, whatever its names are, and can explain why: "Do you think you have
+wings??". The ones which apply are those of the current location, of the things in the inventory of the main character, and
+of the main character, in their current statuses and also [inherited](#what-a-status-inherits).
+
+- If only some of them allow the verb, the location comes before the things, and the things before the character. Mark a
+  possibility as "Important" to make it win over the others.
+- If more than one forbids it, the player reads the reason closest to the character: "you cannot fly", not "the ceiling is
+  low".
+- A verb without names needs a possibility which allows it, or a [consequence](#actions-and-consequences). A verb with names
+  always needs a consequence, except the built-in `examine`, `take` and `drop`.
+- A possibility which forbids a verb also stops its consequences.
+
+## Characters without a name
+
+The player can meet a character before knowing its name. In each status, "Name in location descriptions" is how the
+character is introduced, and "Name in replies" is how the game calls it. If one is empty, the one of the `initial` status is
+used, or else the name of the character.
+
+For a character `john`, with `guard` as a synonym:
+
+| Status    | In location descriptions | In replies | The player reads                               |
+| --------- | ------------------------ | ---------- | ---------------------------------------------- |
+| `initial` | A guard                  | the guard  | "A guard is here.", "You examine the guard."   |
+| `known`   | John the guard           | John       | "John the guard is here.", "You examine John." |
+
+Until the name in the replies contains `john`, or a text of the story mentions it, the game does not understand
+`examine john`, but only the synonyms such as `guard`.
+
+## Names which the player does not know yet
+
+The game does not understand the name of a thing, a character or a location which the player has not discovered, so the
+replies do not reveal that it exists. A name is known, with its synonyms, when one of these is true:
+
+- The thing or the character is visible where the main character is, or was before. A thing in the inventory counts too.
+- The main character has been in the location.
+- One of its words was in a text which the player has read, such as a description, a transition or a reply. If a letter is
+  about a "crimson gem", add `crimson gem` as a synonym of `ruby`: otherwise `take ruby` and `take crimson gem` are not
+  understood until the ruby is visible.
+
+## Versions of a story
+
+In the story card:
+
+- **Version** is for you and the players.
+- **Artifact id** and **Save file version** identify the saved games. Increase the save file version when older saved games
+  do not work any more, for example after renaming locations, things, characters or statuses. The game then refuses them.
+
+## Japanese stories
+
+Choose Japanese as the "Language" of the story to play it with Japanese commands and messages. A story with Japanese texts
+and English commands does not need it. [test_ja.zip](resources/brew/stories/test_ja.zip) is a complete example, and
+[JAPANESE.md](JAPANESE.md) lists the commands of the player.
+
+- The player can type without spaces: `鍵を取る`, `北へ行く`, `扉を鍵で解錠する`. The particle is required. With two names, the
+  one marked by `を` is the complement, wherever it is.
+- Verbs are not conjugated automatically: add the forms you want to accept as synonyms. For `解錠する`, add `解錠して` and
+  `解錠`.
+
+## Debugging a story
+
+"Story" > "Debug" opens a window with a script, which can be empty. "Start debugging" opens the game in another tab, connected to
+the builder. After each command the builder shows the state of the game instead of what you wrote. It starts from the map:
+open a form or the folders too, to see the current statuses, where everything is, and what the characters remember. The story
+cannot be changed in the meantime. "LIVE" is visible as long as the two tabs are connected.
+
+The game does not wait for ENTER in the introduction and in the transitions, and draws the pictures at once. It waits only at
+the end of a finale, because it then closes: "Restart" works there too.
+
+A **game script** saves you from typing the same commands each time. It is a text file with a command for each line. Empty
+lines, and what follows a `#`, are ignored:
+
+```
+# exiting home
+open door # let's see
+e
+take key
+```
+
+The script is at the bottom of the builder, with its file and the controls, which are also in the game:
+
+- "Run all" runs the commands from the highlighted line, and becomes "Pause". It stops at a command which fails, and at the
+  breakpoints: click next to the number of a line to add one.
+- Write a `@` before a command which must fail, such as `@take moon`: "Run all" does not stop there. It is marked in
+  red when it fails, as the others, and the whole line is green if it succeeds instead.
+- "Next command" runs only one.
+- Alt+Enter (Option+Enter on a Mac), while you write in the script, runs the command under the cursor and goes to the next
+  line, adding it at the end of the script. If that command is not the highlighted one, the script goes on from there: the
+  lines in between are skipped, or run again if you went back.
+- "Restart" starts the game again, and goes back to the first command.
+- "Exit" ends the session, as closing the game does: the builder shows your story again, and the game goes on as a normal one.
+  If the script has unsaved changes, the builder asks whether to save them.
+
+"Open game" and "Open builder", next to the controls, switch between the two tabs.
+
+The builder writes next to a command what it did, instead of the comment which the line has, if any:
+
+- `feedback:` is the text which you wrote for that action. If there is none, only a command which fails has the answer of the
+  game, such as "You can't do that.". It is removed when the command does not have it any more.
+- `transition:` and `finale:` are the names of the text groups which are shown.
+
+A long feedback is truncated, so that the line ends at column 200.
+
+```
+take cans of paint # feedback: You feel encumbered. # transition: that cans of paint can be heavy
+```
+
+The commands which you type in the game are added to the script, before the highlighted line, or at the end if it was all run.
+Those which fail are left out, with `save`, `load` and `quit`. A typed `restart` is the same as "Restart". You can also edit
+the script during the session. The builder remembers the last script of each story, but only "Save" and "Save as..." write it in
+its file. A `restart` or a `quit` in a script needs no confirmation.
+
+## Reserved words
+
+The words shared by all the stories, such as the commands and the directions, are in
+[resources/brew/reserved.json](resources/brew/reserved.json). To change them you need a copy of the source code: choose
+"Aftertaste builder" > "Reserved words", and save over that file. Each new story gets its own copy of these words, so the
+stories already saved do not change.
+
+## Publishing a story
+
+To let others play your story, give them its `.zip` file, or publish a web page which starts it by itself, without the
+builder. For the page you need a copy of the source code: see [Publishing a game](#publishing-a-game).
+
+# For engineers
+
+## Getting started
+
+You need [Node.js](https://nodejs.org) 24.
+
+```bash
+npm install
+npm run build    # the bundles are not in git
+npx vite preview --outDir . --host localhost --port 5500 --strictPort
+```
+
+Then open <http://localhost:5500> for the game, and <http://localhost:5500/builder.html> for the builder. Any other static
+server works, for example Live Server in VS Code.
+
+## Commands
+
+| Command                   | What it does                                                                       |
+| ------------------------- | ---------------------------------------------------------------------------------- |
+| `npm run watch`           | Builds each bundle again when its sources change                                   |
+| `npm run build`           | Builds the three bundles. `build-main`, `build-game` and `build-builder` build one |
+| `npm run package-game`    | Creates a folder with the game only: see [Publishing a game](#publishing-a-game)   |
+| `npm run package-all`     | Creates a folder with the [game and the builder](#publishing-the-builder-too)      |
+| `npm test`                | Tests the engine, with the test runner of Node                                     |
+| `npm run test:web`        | Tests the pages in Chromium, with Playwright. Build the bundles first              |
+| `npm run test:web:ui`     | Opens the interactive mode of Playwright                                           |
+| `npm run test:web:report` | Opens the last report of the tests of the pages                                    |
+| `npm run coverage`        | Runs all the tests, and fails if they cover too little of the code                 |
+
+Before the first test of the pages, install the browser with `npx playwright install chromium`. GitHub runs the build and
+the coverage only when the workflow is started by hand: run the tests before pushing.
+
+## Publishing a game
+
+You can publish the game without the builder, as a folder of static files. There are two kinds of package:
+
+| Command                                | What the player finds                                                     |
+| -------------------------------------- | ------------------------------------------------------------------------- |
+| `npm run package-game`                 | A button which loads a story from a `.zip` file                           |
+| `npm run package-game -- my-story.zip` | Your story, which starts by itself. At the end, a button to play it again |
+
+The second kind can also be created without the source code: in the builder choose "Story" > "Download web bundle". It downloads
+`my-story-bundle.zip`, named after the file of the story, with the open story as it is, including the changes which are not
+saved yet. Extract it, and upload its files as in step 5.
+
+To use the commands:
+
+1. Get the source code and [Node.js](https://nodejs.org) 24, and run `npm install` once in its folder. `npm run build` is
+   not needed: the package has its own bundles.
+2. To publish a story, save it from the builder with "Story" > "Save as...".
+3. Create the package, with the path of the story if there is one. The path is absolute, or relative to the root of the
+   repository. Do not forget the `--` before it, and use quotes if it contains spaces:
+
+   ```bash
+   npm run package-game -- "/path/to/my story.zip"
+   ```
+
+   The package is in `dist/game/`, and replaces the previous one. If the file is not a valid story, the command says why and
+   the previous package stays as it was.
+
+4. Try it on <http://localhost:5501>:
+
+   ```bash
+   npx vite preview --outDir dist/game --host localhost --port 5501 --strictPort
+   ```
+
+5. Upload everything which is inside `dist/game/`, keeping its folders, to any static host. It can be the root of a site or a
+   subfolder, such as `https://example.com/my-game/`.
+
+To publish a new version of the story or of the game, create the package and upload it again. If the saved games of the
+players do not work with the new story, first increase its [save file version](#versions-of-a-story).
+
+- The game does not start if you open `index.html` as a file: it needs a web server, as in step 4.
+- The story is in the package as `story.zip`: anyone who plays it can also download it, and open it in the builder.
+
+### Publishing the builder too
+
+```bash
+npm run package-all
+```
+
+This creates `dist/all/`, with the whole software: the game is `index.html`, which has the button that opens the builder, and
+the builder is `builder.html`. It contains no stories: they are loaded from files, or created in the builder. Try it and
+upload it as in steps 4 and 5, with `dist/all` instead of `dist/game`. It needs a web server too.
+
+## Architecture
+
+| Bundle              | Source               | What it is                                          |
+| ------------------- | -------------------- | --------------------------------------------------- |
+| `main-bundle.js`    | `aftertaste/main.js` | The engine, which runs in a Web Worker              |
+| `game-bundle.js`    | `web/game/app.js`    | The page of the game                                |
+| `builder-bundle.js` | `web/builder/app.js` | The page of the builder, with its Svelte components |
+
+The engine has no access to the page. The two exchange messages on named channels, listed in `web/main/main-worker.js`.
+
+```
+aftertaste/            the engine (CommonJS)
+  adb/                 the in-memory database of the entities
+  brew/engine/         entities, parser, execution of the commands, saved games
+  brew/ui/             the terminal, and the drawing of the images
+  core/                messages with the page, translations
+web/                   the pages (ES modules)
+  main/                starts the worker, and lists the calls in both directions
+  common/              shared by the two pages
+  vendor/              jQuery, Bootstrap and its icons, as they are released
+  game/  builder/      one folder for each page
+resources/brew/        reserved words and example stories
+scripts/               build, package of the game and coverage
+tests/                 tests of the engine, and of the pages in tests/web/
+```
+
+[CLAUDE.md](CLAUDE.md) has the details: how the parts work together, and the rules to follow when changing them. It is
+written for coding agents, but it is just as useful to people. Known problems go in [BACKLOG.md](BACKLOG.md), and the plans
+of the larger changes in [docs/plans](docs/plans/).
+
+## File formats
+
+- **Story** (`.zip`): one root folder which contains `adb.type`, `story.json` with all the entities, and `images/` with one
+  SVG file for each location status that has an image, named `<location>-<status>.svg`. Write it with the builder, not by
+  hand. The optional `folderExpansion` of `story.json` says which folders are expanded in the builder, by path: those which
+  are missing are expanded. The optional `locationPositions` says where the locations are on the map, by id: the builder
+  places those which are missing.
+- **Saved game** (`.save`): a JSON file with only what changed since the beginning of the story, the statistics
+  and the names which the player knows.
+
+## Making a release
+
+Versions follow [Semantic Versioning](https://semver.org). Describe each change that players, authors or engineers can
+notice under "Unreleased" in the [changelog](CHANGELOG.md). To release, commit everything and run:
+
+```bash
+npm version 1.4.3        # or: npm version patch, minor or major
+git push --follow-tags
+```
+
+`npm version` runs the engine and the web tests, sets the version in `package.json`, which the game and the builder show, moves what is
+under "Unreleased" in the changelog to the new version, commits and adds the tag. For a candidate, such as
+`npm version 1.5.0-rc.1`, the changelog does not change.
+
+Do not create the tag with `git tag`: the version in `package.json` would not change.
+
+# License
+
+Aftertaste is distributed under the GNU General Public License, version 3: see [LICENSE](LICENSE).
+
+The stories created with Aftertaste are not covered by it: their authors choose the license, also when a story is published
+together with the game. This includes the reserved words which the builder copies into each story. The game itself remains under
+the GPL: keep the `LICENSE` file which is in its packages.

@@ -1,0 +1,126 @@
+{
+  "english": {
+    "commands": [
+      { "text": "dump" },
+      { "text": "inventory", "synonyms": ["i"] },
+      { "text": "load" },
+      { "text": "look", "synonyms": ["l"] },
+      { "text": "memory", "synonyms": ["m"] },
+      { "text": "quit", "synonyms": ["q", "exit"] },
+      { "text": "restart" },
+      { "text": "save" },
+      { "text": "stats" }
+    ],
+    "names": [
+      { "text": "character" },
+      { "text": "characterstatus" },
+      { "text": "characterstatuspossibility" },
+      { "text": "characteroncharacter" },
+      { "text": "characterthingoncharacter" },
+      { "text": "characteronlocation" },
+      { "text": "characterthingonlocation" },
+      { "text": "characteronthing" },
+      { "text": "characterthingonthing" },
+      { "text": "location" },
+      { "text": "locationstatus" },
+      { "text": "locationxlocation" },
+      { "text": "locationstatuspossibility" },
+      { "text": "thing" },
+      { "text": "thingstatus" },
+      { "text": "thingstatuspossibility" },
+      { "text": "thingoncharacter" },
+      { "text": "thingthingoncharacter" },
+      { "text": "thingcharacteroncharacter" },
+      { "text": "thingonlocation" },
+      { "text": "thingthingonlocation" },
+      { "text": "thingcharacteronlocation" },
+      { "text": "thingonthing" },
+      { "text": "thingthingonthing" },
+      { "text": "thingcharacteronthing" },
+      { "text": "word" }
+    ],
+    "prepositions": [
+      { "text": "of" },
+      { "text": "to" },
+      { "text": "from" },
+      { "text": "in", "synonyms": ["into"] },
+      { "text": "with" },
+      { "text": "on" },
+      { "text": "over" },
+      { "text": "for" },
+      { "text": "between" },
+      { "text": "through" }
+    ],
+    "stopWords": [
+      { "text": "the" },
+      { "text": "a" },
+      { "text": "an" },
+      { "text": "please" },
+      { "text": "I" }
+    ],
+    "directions": [
+      { "text": "north", "synonyms": ["n"] },
+      { "text": "northeast", "synonyms": ["ne"] },
+      { "text": "east", "synonyms": ["e"] },
+      { "text": "southeast", "synonyms": ["se"] },
+      { "text": "south", "synonyms": ["s"] },
+      { "text": "southwest", "synonyms": ["sw"] },
+      { "text": "west", "synonyms": ["w"] },
+      { "text": "northwest", "synonyms": ["nw"] },
+      { "text": "up", "synonyms": ["u"] },
+      { "text": "down", "synonyms": ["d"] }
+    ],
+    "directionActions": [
+      { "text": "go", "synonyms": ["walk", "run", "move"] },
+      { "text": "fly" }
+    ],
+    "oneActions": [
+      { "text": "examine", "synonyms": ["x", "ex"] },
+      { "text": "open" },
+      { "text": "close", "synonyms": ["shut"] },
+      { "text": "take", "complement": "location", "synonyms": ["get", "pick", "pick up"] },
+      { "text": "drop", "complement": "inventory" }
+    ]
+  },
+  "japanese": {
+    "aliases": [
+      { "of": "inventory", "synonyms": ["持ち物", "もちもの", "所持品"] },
+      { "of": "load", "synonyms": ["ロード", "ロードする", "ロードして"] },
+      { "of": "look", "synonyms": ["見回す", "見回して", "見まわす", "見まわして", "みまわす", "みまわして", "周りを見る", "周りを見て", "まわりを見る", "まわりを見て"] },
+      { "of": "memory", "synonyms": ["記憶", "きおく", "思い出", "おもいで", "思い出す", "思い出して", "おもいだす", "おもいだして"] },
+      { "of": "quit", "synonyms": ["終了", "終了する", "やめる", "やめて"] },
+      { "of": "restart", "synonyms": ["最初から", "さいしょから", "やり直す", "やり直して", "やりなおす", "やりなおして"] },
+      { "of": "save", "synonyms": ["セーブ", "セーブする", "セーブして", "保存", "保存する", "保存して"] },
+      { "of": "stats", "synonyms": ["統計", "とうけい"] },
+      { "of": "north", "synonyms": ["北", "きた"] },
+      { "of": "northeast", "synonyms": ["北東", "ほくとう", "東北"] },
+      { "of": "east", "synonyms": ["東", "ひがし"] },
+      { "of": "southeast", "synonyms": ["南東", "なんとう", "東南"] },
+      { "of": "south", "synonyms": ["南", "みなみ"] },
+      { "of": "southwest", "synonyms": ["南西", "なんせい", "西南"] },
+      { "of": "west", "synonyms": ["西", "にし"] },
+      { "of": "northwest", "synonyms": ["北西", "ほくせい", "西北"] },
+      { "of": "up", "synonyms": ["上", "うえ"] },
+      { "of": "down", "synonyms": ["下", "した"] },
+      { "of": "go", "synonyms": ["行く", "行って", "いく", "いって", "進む", "進んで", "すすむ", "すすんで", "歩く", "歩いて", "あるく", "あるいて", "走る", "走って", "はしる", "はしって"] },
+      { "of": "fly", "synonyms": ["飛ぶ", "飛んで", "とぶ", "とんで"] },
+      { "of": "examine", "synonyms": ["調べる", "調べて", "しらべる", "しらべて", "見る", "見て", "みる", "みて"] },
+      { "of": "open", "synonyms": ["開ける", "開けて", "あける", "あけて", "開く", "開いて", "ひらく", "ひらいて"] },
+      { "of": "close", "synonyms": ["閉める", "閉めて", "しめる", "しめて", "閉じる", "閉じて", "とじる", "とじて"] },
+      { "of": "take", "synonyms": ["取る", "取って", "とる", "とって", "拾う", "拾って", "ひろう", "ひろって"] },
+      { "of": "drop", "synonyms": ["捨てる", "捨てて", "すてる", "すてて", "落とす", "落として", "おとす", "おとして"] }
+    ],
+    "particles": [
+      { "text": "を" },
+      { "text": "に", "synonyms": ["へ"] },
+      { "text": "で" },
+      { "text": "と" },
+      { "text": "から" },
+      { "text": "が" }
+    ],
+    "stopWords": [
+      { "text": "ください" },
+      { "text": "下さい" }
+    ]
+  }
+}

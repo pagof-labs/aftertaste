@@ -1,0 +1,49 @@
+{
+    "name": "aftertaste",
+    "version": "2.2.0",
+    "description": "The Aftertaste text adventure engine, game and story builder",
+    "type": "module",
+    "scripts": {
+        "test": "node --test \"tests/*.test.cjs\"",
+        "test:web": "playwright test",
+        "test:web:ui": "playwright test --ui",
+        "test:web:report": "playwright show-report node_modules/.cache/playwright/report",
+        "coverage": "node scripts/coverage.js",
+        "watch": "node scripts/build.js --watch",
+        "build": "node scripts/build.js",
+        "build-main": "node scripts/build.js main",
+        "build-game": "node scripts/build.js game",
+        "build-builder": "node scripts/build.js builder",
+        "package-game": "node scripts/package-game.js",
+        "package-all": "node scripts/package-all.js",
+        "preversion": "npm test && npm run test:web",
+        "version": "node scripts/release-changelog.js && git add CHANGELOG.md"
+    },
+    "homepage": "https://github.com/pagof-labs/aftertaste",
+    "author": "Riccardo Mazzei",
+    "license": "GPL-3.0-only",
+    "engines": {
+        "node": ">=24"
+    },
+    "devDependencies": {
+        "@codemirror/autocomplete": "^6.20.4",
+        "@codemirror/commands": "^6.11.2",
+        "@codemirror/search": "^6.7.3",
+        "@codemirror/state": "^6.7.6",
+        "@codemirror/view": "^6.44.5",
+        "@playwright/test": "^1.66.1",
+        "@sveltejs/vite-plugin-svelte": "^7.4.0",
+        "@xyflow/svelte": "^2.1.0",
+        "change-case-commonjs": "^5.4.4",
+        "istanbul-lib-coverage": "^3.2.2",
+        "istanbul-lib-instrument": "^6.0.3",
+        "istanbul-lib-report": "^3.0.1",
+        "istanbul-lib-source-maps": "^5.0.6",
+        "istanbul-reports": "^3.2.0",
+        "jszip": "^3.10.1",
+        "prettier-plugin-svelte": "^4.2.0",
+        "svelte": "^5.63.0",
+        "svgson": "^5.3.1",
+        "vite": "^8.4.5"
+    }
+}

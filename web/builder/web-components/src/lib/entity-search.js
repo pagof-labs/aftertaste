@@ -1,0 +1,120 @@
+// The search of the map and of the folders: the entities by their names and texts
+import { consequenceTypes } from "../../../../../aftertaste/brew/engine/adb/consequence-types.js";
+import { INITIAL_STATUS } from "../../../../../aftertaste/brew/engine/adb/inheritance.js";
+import { getInventoryIds } from "./utils.js";
+
+/** Without the case and the accents. Only the Latin ones: the Japanese voicing marks make other letters */
+const fold = (text) =>
+  text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").toLowerCase();
+
+const clean = (text) => fold(text).replace(/\s+/g, " ").trim();
+
+const getWords = (query) => clean(query).split(" ").filter(Boolean);
+
+/** Whether there is nothing to search */
+export const isEmptyQuery = (query) => getWords(query).length === 0;
+
+/**
+ * The verbs and the texts of the consequences and of the possibilities, with the status which has them
+ * @param {(type: string) => Object[] | undefined} getRows - Returns the rows of a type of entity
+ * @returns {{ kind: string, statusId: number, text: string }[]}
+ */
+export function getStatusTexts(getRows) {
+  const wordTexts = new Map((getRows("word") ?? []).map(({ id, text }) => [id, text]));
+
+  const collect = (type, kind, statusColumn, field) =>
+    (getRows(type) ?? [])
+      .filter(({ negated }) => !negated)
+      .flatMap((row) =>
+        [wordTexts.get(row.ActionId), row[field]]
+          .filter(Boolean)
+          .map((text) => ({ kind, statusId: row[statusColumn], text })),
+      );
+
+  return [
+    ...["location", "character", "thing"].flatMap((kind) =>
+      collect(`${kind}-status-possibility`, kind, "StatusId", "feedback"),
+    ),
+    ...consequenceTypes.flatMap(({ type, owner, ownerColumn }) => collect(type, owner, ownerColumn, "afterText")),
+  ];
+}
+
+/**
+ * The entities with all the words of the query in the same field. Those which have them in the name are the first
+ * @param {string} query
+ * @param {Object} rows - The rows of dataMap, and the result of getStatusTexts. The types without rows are not searched
+ * @param {{ withInventories?: boolean }} options
+ * @returns {{ type: string, entity: Object }[]}
+ */
+export function searchEntities(
+  query,
+  {
+    locations = [],
+    things = [],
+    characters = [],
+    words: wordRows = [],
+    textGroups = [],
+    locationStatuses = [],
+    thingStatuses = [],
+    characterStatuses = [],
+    statusTexts = [],
+    texts = [],
+  },
+  { withInventories = false } = {},
+) {
+  const words = getWords(query);
+  if (words.length === 0) return [];
+
+  const hasWords = (text) => {
+    const cleaned = clean(text ?? "");
+    return words.every((word) => cleaned.includes(word));
+  };
+
+  const statusesWithText = new Set(
+    statusTexts.filter(({ text }) => hasWords(text)).map(({ kind, statusId }) => `${kind} ${statusId}`),
+  );
+
+  const isInTexts = (type, entity, statuses, fields) =>
+    hasWords(entity.builder_notes) ||
+    statuses.some(
+      (status) =>
+        // all the entities have the initial status
+        (status.label !== INITIAL_STATUS && hasWords(status.label)) ||
+        fields.some((field) => hasWords(status[field])) ||
+        statusesWithText.has(`${type} ${status.id}`),
+    );
+
+  const search = (type, entities, statuses, ownerColumn, fields) => {
+    const statusesByOwner = Map.groupBy(statuses, (status) => status[ownerColumn]);
+    return entities.flatMap((entity) => {
+      const name = (type === "word" ? entity.text : entity.name) ?? "";
+      const cleanedName = clean(name);
+      if (words.every((word) => cleanedName.includes(word))) {
+        return [{ type, entity, name, rank: cleanedName.startsWith(words.join(" ")) ? 0 : 1 }];
+      }
+      const isFound = isInTexts(type, entity, statusesByOwner.get(entity.id) ?? [], fields);
+      return isFound ? [{ type, entity, name, rank: 2 }] : [];
+    });
+  };
+
+  const inventoryIds = getInventoryIds(characters);
+  const searchedLocations = withInventories ? locations : locations.filter(({ id }) => !inventoryIds.has(id));
+  return [
+    ...search("location", searchedLocations, locationStatuses, "LocationId", ["description"]),
+    ...search("character", characters, characterStatuses, "CharacterId", ["brief", "presence", "reference", "description"]),
+    ...search("thing", things, thingStatuses, "ThingId", ["description"]),
+    ...search("word", wordRows, [], "", []),
+    ...search("text-group", textGroups, texts, "TextGroupId", ["text"]),
+  ]
+    .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name))
+    .map(({ type, entity }) => ({ type, entity }));
+}
+
+/** The id, as a string, of the location where an entity is, or null. What is in an inventory is where its owner is */
+export function getSearchLocationId(type, entity, { characters }) {
+  if (type === "location") return String(entity.id);
+  const id = entity.LocationId;
+  const owner = id && characters.find(({ InventoryId }) => InventoryId === id);
+  const locationId = owner ? owner.LocationId : id;
+  return locationId ? String(locationId) : null;
+}

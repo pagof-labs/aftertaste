@@ -1,0 +1,82 @@
+/* Control offcanvas transition duration */
+#editModalCanvas.offcanvas {
+  --bs-offcanvas-transition: transform 200ms ease-in-out;
+}
+
+/* entity-list-card  */
+.entity-list-card .card-body {
+  border-radius: var(--bs-card-border-radius);
+}
+.entity-list-card .card-objects {
+  height: 35vh;
+  overflow-y: scroll;
+}
+
+/* bwc-edit-form components - shared container-form styles */
+.bwc-edit-form {
+  background-color: #202020 !important;
+  padding: 0 12px 10px;
+  border-radius: 0 0 12px 12px;
+  min-height: 100%;
+}
+
+.bwc-edit-form .form-control:not([disabled]),
+.bwc-edit-form .form-select:not([disabled]) {
+  background-color: #202020 !important;
+}
+
+.bwc-edit-form .accordion-button {
+  font-size: .9rem !important;
+  font-weight: 600 !important;
+}
+
+.bwc-edit-form .accordion-button:focus {
+  box-shadow: none !important;
+}
+
+.bwc-edit-form .accordion-button:focus-visible {
+  outline: none !important;
+}
+
+/* Keep the navbar at the top while the page scrolls. The z-index is not higher than that of the
+   loading overlay of the editor, which comes later in the page and must cover the navbar */
+#builderNavbar {
+  display: block;
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+}
+
+/* Keep focused elements from scrolling under the navbar and the title of the story, which are sticky */
+html {
+  scroll-padding-top: 107px;
+}
+
+/* Builder editor fade-in transition (navbar stays always visible) */
+#builderEditor {
+  transition: opacity 0.5s ease-in-out;
+}
+
+/* The images of the statuses look as in the game: on black, with the black lines in white. The background is not on the
+   image, because the filter (in builder.html) would make it white too */
+.status-image,
+.status-image:hover,
+.status-image:active {
+  background-color: #000 !important;
+}
+
+.status-image img {
+  display: block;
+  background-color: transparent;
+  filter: url(#blackToWhite);
+}
+
+/* The panel of the script covers the bottom of the window: see ScriptPanel.svelte */
+#viewport {
+  padding-bottom: var(--script-panel-height, 0);
+}
+
+#editModalCanvas.offcanvas,
+#storyModalCanvas.offcanvas {
+  bottom: var(--script-panel-height, 0);
+}

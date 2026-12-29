@@ -1,0 +1,188 @@
+<svelte:options customElement="{{
+  tag: "bwc-preferences-modal",
+  shadow: "none"
+}}" />
+
+<script>
+import { onMount } from "svelte";
+import * as preferencesStore from "../../../../common/preferences.js";
+import { PREFERENCE_DESCRIPTIONS } from "../../../core/builder-preferences-init-service.js";
+
+let preferences = {};
+let editedPreferences = $state.raw({});
+let errorMessage = $state("");
+
+// Set a preference
+function setPreference(key, value) {
+  try {
+    preferencesStore.set(key, value);
+    return true;
+  } catch (error) {
+    console.error("Error setting preference:", error);
+    return false;
+  }
+}
+
+// Load preferences
+function loadPreferences() {
+  preferences = preferencesStore.getAll();
+  // Create a deep copy for editing
+  editedPreferences = JSON.parse(JSON.stringify(preferences));
+  errorMessage = "";
+}
+
+// Load preferences on mount and when modal is shown
+onMount(() => {
+  loadPreferences();
+  
+  // Reload preferences when modal is shown
+  const element = document.getElementById("preferencesModalCanvas");
+  if (element) {
+    element.addEventListener("shown.bs.offcanvas", loadPreferences);
+    
+    // Cleanup on unmount
+    return () => {
+      element.removeEventListener("shown.bs.offcanvas", loadPreferences);
+    };
+  }
+});
+
+// Helper to get checked value from checkbox event
+function getCheckedValue(e) {
+  return (e.target instanceof HTMLInputElement) ? e.target.checked : false;
+}
+
+function handleChange(key, value) {
+  errorMessage = "";
+  editedPreferences = { ...editedPreferences, [key]: value };
+}
+
+// Save all preferences
+function savePreferences() {
+  errorMessage = "";
+  
+  // Save each preference
+  for (const key in editedPreferences) {
+    if (!setPreference(key, editedPreferences[key])) {
+      errorMessage = `Failed to save preference: ${key}`;
+      return;
+    }
+  }
+  
+  // Reload preferences to reflect saved state
+  preferences = preferencesStore.getAll();
+  editedPreferences = JSON.parse(JSON.stringify(preferences));
+  
+  // Close the modal
+  const element = document.getElementById("preferencesModalCanvas");
+  // @ts-ignore - Bootstrap is available globally
+  if (element && typeof bootstrap !== "undefined") {
+    // @ts-ignore - Bootstrap is available globally
+    const offcanvasInstance = bootstrap.Offcanvas.getInstance(element);
+    if (offcanvasInstance) {
+      offcanvasInstance.hide();
+    }
+  }
+}
+
+</script>
+
+<style>
+#preferencesModalCanvas.md {
+  width: 50vw;
+}
+
+.preference-item {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 0.5rem;
+  min-height: 2.5rem;
+  border-radius: 0.25rem;
+}
+
+.preference-item:hover {
+  background-color: #334;
+}
+
+.preference-item:last-child {
+  border-bottom: none;
+}
+
+.preference-key {
+  font-weight: 400;
+  color: #fafafa;
+  font-size: 1rem;
+}
+
+.preference-key-container {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.error-message {
+  color: #dc3545;
+  font-size: 0.875rem;
+  margin-top: 0.5rem;
+}
+</style>
+
+<div class="offcanvas offcanvas-end md" tabindex="-1" id="preferencesModalCanvas" aria-labelledby="preferencesModalCanvasLabel">
+  <div class="offcanvas-header">
+    <div class="d-flex justify-content-start align-items-center flex-grow-1">
+      <h5 class="offcanvas-title" id="preferencesModalCanvasLabel">
+        <span class="text-light">Preferences</span>
+      </h5>
+    </div>
+    <button type="button" class="ms-3 btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+  </div>
+  <div class="offcanvas-body pt-0 px-1">
+    <div class="bwc-edit-form">
+      {#each Object.entries(PREFERENCE_DESCRIPTIONS) as [key, description]}
+        {const value = $derived(editedPreferences[key] === true)}
+        <div class="preference-item">
+          <div class="preference-key-container">
+            <div class="preference-key">{description}</div>
+          </div>
+          <div class="form-check form-switch">
+            <input
+              class="form-check-input"
+              type="checkbox"
+              id="pref-{key}"
+              checked={value}
+              onchange={(e) => handleChange(key, getCheckedValue(e))}
+            />
+            <label class="form-check-label text-light" for="pref-{key}">
+              {value ? "Enabled" : "Disabled"}
+            </label>
+          </div>
+        </div>
+      {/each}
+
+      {#if errorMessage}
+        <div class="error-message">{errorMessage}</div>
+      {/if}
+      
+      <div class="d-flex justify-content-end mt-3 gap-2">
+        <button
+          type="button"
+          class="btn btn-secondary"
+          data-bs-dismiss="offcanvas"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          onclick={savePreferences}
+        >
+          Save
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+

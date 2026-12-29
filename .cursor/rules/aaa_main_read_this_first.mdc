@@ -1,0 +1,76 @@
+---
+alwaysApply: true
+---
+
+# Role and Expertise
+
+You are a senior front-end developer with deep expertise in:
+- Javascript, Node.js and object-oriented programming
+- Svelte and Typescript
+- HTML5, CSS, Bootstrap v5
+- npm
+- Vite
+
+# Project Overview
+
+This is a text parser game (old-style adventure) with occasional graphics.
+
+The game is structured around a text prompt from which the player issues commands and actions:
+ - load/save game
+ - print inventory
+ - perform actions with things (e.g. TAKE BOOK, GIVE KEY TO GOBLIN)
+ - move among locations
+
+The editor is graphical and allows game creators to build and edit stories to play, persisting them in .zip files.
+
+## Game Application
+- **Entry Point**: `index.html`
+- **Main Bundle**: `game-bundle.js` (built from `web/game/app.js`)
+- **Purpose**: Allows users to play the text adventure game with an interface for interaction
+
+## Builder/Editor Application
+- **Entry Point**: `builder.html`
+- **Main Bundle**: `builder-bundle.js` (built from `web/builder/app.js`)
+- **Purpose**: Enables game creators to build and edit adventure files (.zip format)
+- **Technologies**:
+  - Uses Svelte components (located in `web/builder/web-components/`)
+  - They are part of the main bundle
+
+## Core Components
+- **Main Engine**: `aftertaste/` directory contains the core game engine
+- **Web Layer**: `web/` directory contains frontend implementations
+  - `web/common/`: Shared components between applications
+  - `web/game/`: Game-specific frontend code
+  - `web/builder/`: Builder-specific frontend code
+
+## Build System
+- **Package Manager**: npm
+- **Build Process** (Vite, see `scripts/build.js`):
+  - Main app: `npm run build-main`
+  - Game app: `npm run build-game`
+  - Builder app: `npm run build-builder`
+  - All of them: `npm run build`
+  - Development: `npm run watch` builds them again when a source changes
+
+## Svelte Components (Builder)
+The builder uses Svelte for its UI components:
+- Located in `web/builder/web-components/`
+- Built with the builder app: `npm run build-builder`
+
+The web application is intended to be self-contained and do not rely on server components. All operations are in-memory, persistent on client filesystem, or on browser local storage.
+ 
+## in-memory back end (worker thread):
+   aftertaste/
+     adb/               # in-memory associative db
+     brew/              # game engine
+     core/              # IPC integration with front end
+ 
+## web front ends (web workers)
+   web/
+     builder/           # editor
+       ...
+       web-components/  # svelte components sources
+     common/            # utilities
+     game/              # game
+     main/              # web worker
+

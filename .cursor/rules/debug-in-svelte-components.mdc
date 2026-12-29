@@ -1,0 +1,5 @@
+---
+alwaysApply: true
+---
+
+Debug agents MUST NOT use fetch logging in .svelte files, but ALWAYS use console.log(JSON.stringify(...)) there. The reason is to prevent infinite loops in reactive contexts.

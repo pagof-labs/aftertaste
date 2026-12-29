@@ -1,0 +1,219 @@
+const { i18n, DEFAULT_LOCALE } = require("../../i18n");
+const { ADB } = require("../../../adb/adb");
+const story = require("../../../brew/engine/game/story");
+const { loadUnifiedZip } = require("../zip-loader");
+const { createStoryZip, readImages, readImage } = require("../story-zip");
+const { Views } = require("../views");
+const { fetchAllEntities } = require("./entity-handlers");
+const history = require("./history");
+const { onStory } = require("./story-queue");
+const { TextGroup } = require("../../../brew/engine/adb/entities/text-group");
+const { Text } = require("../../../brew/engine/adb/entities/text");
+const { Location } = require("../../../brew/engine/adb/entities/location");
+const { LocationStatus } = require("../../../brew/engine/adb/entities/location-status");
+const { Character } = require("../../../brew/engine/adb/entities/character");
+const { CharacterStatus } = require("../../../brew/engine/adb/entities/character-status");
+const { Thing } = require("../../../brew/engine/adb/entities/thing");
+const { ThingStatus } = require("../../../brew/engine/adb/entities/thing-status");
+const { KIND_FLAGS } = require("../../../brew/engine/adb/word-kinds");
+const { Word, WordType } = require("../../../brew/engine/adb/entities/word");
+const { EntityFolder } = require("../../../brew/engine/adb/entities/entity-folder");
+const { StoryDescriptor, StoryRefId } = require("../../../brew/engine/game/story-descriptor");
+const reservedWords = require("../../../brew/engine/archiving/loader/reserved-words");
+const { updateLocationPositions } = require("./entities/location-positions");
+
+/** The word of the name of an entity of a new story */
+function addNameWord(kind, text) {
+  const word = Word.create({ text, type: WordType.name, [KIND_FLAGS[kind]]: true, protected: true });
+  word.setCanonical(word);
+}
+
+function registerStoryHandlers(services) {
+  // from game / builder view
+  // For the builder, returns everything it shows: the rows of each entity type, and `story`
+  onStory("load-memory-zip", async (data, view) => {
+    await loadUnifiedZip(data, view, services);
+    history.clear();
+    if (view !== Views.builder) return;
+    updateLocationPositions(); // the older files have no positions
+    return { ...fetchAllEntities(), story: story.getInfo() };
+  });
+
+  // from builder view
+  onStory("fetch-story", () => story.getInfo());
+
+  // from builder view
+  // Returns the zip as an ArrayBuffer
+  onStory("save-story-zip", async () => {
+    if (!story.descriptor) throw new Error("No story is currently loaded");
+    if (!story.descriptor.refId?.artifactId) throw new Error("Story descriptor is missing artifact id");
+    return createStoryZip(story.saveInfo(), await readImages());
+  });
+
+  // from builder view
+  // They return what changed, or null if there is nothing to do: see history.js
+  onStory("undo", () => history.undo());
+  onStory("redo", () => history.redo());
+
+  // from builder view
+  onStory("reload-reserved-words", () => reservedWords.init());
+
+  // from builder view
+  // Returns the zip of the new story, which the page must load. The open story does not change.
+  onStory("create-new-story", async () => {
+    const previousData = ADB._d;
+    const previousStory = { ...story };
+    let saveInfo;
+    // nothing here can be asynchronous, because meanwhile the new story takes the place of the open one
+    try {
+      ADB._d = ADB.createEmptyData();
+      story.clear();
+      i18n.combinedLocale = story.locale;
+
+      reservedWords.load();
+
+      // Create folders
+      const storyFolder = EntityFolder.findOrCreateByPath("story");
+      const locationsFolder = EntityFolder.findOrCreateByPath("story/locations");
+      const charactersFolder = EntityFolder.findOrCreateByPath("story/characters");
+      const thingsFolder = EntityFolder.findOrCreateByPath("story/things");
+
+      // Create placeholder entities
+      // 1. TextGroup "intro" with one Text entry
+      const introTextGroup = TextGroup.create({
+        name: "intro"
+      });
+      
+      const introText = Text.create({
+        text: "Welcome to your new story!",
+        position: 0
+      });
+      introText.setTextGroup(introTextGroup);
+
+      // 2. Location "start" with initial status in "locations" folder
+      const startLocation = Location.create({
+        name: "start",
+        protected: false,
+        folder: "story/locations"
+      });
+
+      const startLocationStatus = LocationStatus.create({
+        label: "initial",
+        description: "You are at the start of your adventure."
+      });
+      startLocationStatus.setLocation(startLocation);
+      startLocation.setStatus(startLocationStatus);
+
+      addNameWord("location", startLocation.name);
+
+      // 3. Character "hero" at "start" location with initial status in "characters" folder
+      const heroCharacter = Character.create({
+        name: "hero",
+        visible: false,
+        folder: "story/characters"
+      });
+
+      // Set location
+      heroCharacter.setLocation(startLocation);
+
+      // Create initial status for character with placeholder brief and description
+      const heroCharacterStatus = CharacterStatus.create({
+        label: "initial",
+        brief: "A brave adventurer ready for the journey ahead.",
+        description: "You are a hero embarking on an epic adventure. The world awaits your exploration."
+      });
+      heroCharacterStatus.setCharacter(heroCharacter);
+      heroCharacter.setStatus(heroCharacterStatus);
+
+      // Create inventory location
+      heroCharacter.setInventoryLocation();
+
+      addNameWord("character", heroCharacter.name);
+
+      // 4. Thing "can of beer" at "start" location with initial status in "things" folder
+      const beer = Thing.create({
+        name: "can of beer",
+        visible: true,
+        takeable: true,
+        droppable: true,
+        plural: false,
+        folder: "story/things"
+      });
+      beer.setLocation(startLocation);
+
+      const beerStatus = ThingStatus.create({
+        label: "initial",
+        description: "A beer can with an image of a mug-shaped face printed on it."
+      });
+      beerStatus.setThing(beer);
+      beer.setStatus(beerStatus);
+
+      addNameWord("thing", beer.name);
+
+      // Create StoryDescriptor
+      const artifactId = "new-story";
+      const storyRefId = new StoryRefId(artifactId, 1);
+      const storyDescriptor = new StoryDescriptor(
+        storyRefId,
+        "1.0.0",
+        "New Story",
+        "",
+        "Unknown"
+      );
+
+      // Set story properties
+      story.descriptor = storyDescriptor;
+      story.introId = introTextGroup.id;
+      story.intro = [introText.text];
+      story.mainCharacterName = heroCharacter.name;
+
+      saveInfo = story.saveInfo();
+    } finally {
+      ADB._d = previousData;
+      Object.assign(story, previousStory);
+      i18n.combinedLocale = story.locale ?? DEFAULT_LOCALE;
+    }
+    return createStoryZip(saveInfo);
+  });
+
+  // from builder view
+  onStory("set-story-main-character", (characterName) => {
+    const character = Character.findByName(characterName);
+    if (!character) throw new Error(`Character '${characterName}' not found`);
+    return history.runChange("main character", () => {
+      story.mainCharacterName = character.name;
+    });
+  });
+
+  // from builder view
+  // Changes only the fields which are present
+  onStory("update-story-descriptor", (data) => {
+    const current = story.descriptor;
+    if (!current) throw new Error("No story is currently loaded");
+
+    return history.runChange(data.locale === undefined ? "data of the story" : "language of the story", () => {
+      story.descriptor = new StoryDescriptor(
+        new StoryRefId(data.artifactId ?? current.refId.artifactId, data.saveVersion ?? current.refId.saveVersion),
+        data.version ?? current.version,
+        data.title ?? current.title,
+        data.subtitle ?? current.subtitle,
+        data.author ?? current.author,
+        data.locale ?? current.locale
+      );
+      if (data.introId !== undefined) story.introId = data.introId;
+
+      if (story.descriptor.locale !== current.locale) {
+        story.locale = story.descriptor.locale;
+        i18n.combinedLocale = story.locale;
+        // the page must fetch the words again
+        reservedWords.load();
+      }
+    });
+  });
+
+  // from builder view
+  // Returns the image as a data URL, or null if there is none with this name
+  onStory("fetch-image-file", readImage);
+}
+
+exports.registerStoryHandlers = registerStoryHandlers;

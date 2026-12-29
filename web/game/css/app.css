@@ -1,0 +1,241 @@
+@font-face {
+  font-family: "Press Start 2P";
+  src: url("fonts/PressStart2P-Regular.ttf");
+}
+
+@font-face {
+  font-family: "Pixelify Sans";
+  src: url("fonts/PixelifySans-Regular.ttf");
+}
+
+@font-face {
+  font-family: "VT323";
+  src: url("fonts/VT323-Regular.ttf");
+}
+
+:root {
+  --viewport-width: 1024px;
+  --viewport-height: 910px;
+  --viewport-overlay-height: 1280px;
+  --viewport-padding-top: 20px;
+  --start-width: 1024px;
+  --start-height: 768px;
+  --terminal-width: 1024px;
+  --terminal-height: 748px;
+  --terminal-prompt-height: 32px;
+}
+
+body {
+  font-family: "VT323", verdana, arial, sans-serif;
+  background-color: black;
+}
+
+p {
+  margin-bottom: 0;
+  line-height: 20px;
+  font-size: 20px;
+}
+
+@keyframes fadeIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+#viewport {
+  position: relative;
+  margin: auto;
+  width: var(--viewport-width);
+  height: var(--viewport-height);
+  padding-top: var(--viewport-padding-top);
+  display: flex;
+  justify-content: center;
+}
+
+#viewport-overlay {
+  z-index: 10;
+  position: absolute;
+  top: calc(var(--viewport-padding-top) * -1);
+  width: var(--viewport-overlay-height);
+  height: var(--viewport-height);
+  background-image: url(../images/monitor_overlay.png);
+  background-size: 100%;
+  background-repeat: no-repeat;
+  background-position: center center;
+  pointer-events: none;
+}
+
+/* Start ***************************************************************************/
+
+#start {
+  position: relative;
+  margin-top: 20px;
+  width: var(--start-width);
+  height: var(--start-height);
+  background-color: black;
+  background-image: url(../images/marble-logo.jpg);
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-position: center center;
+  animation: fadeIn 300ms;
+  padding: 4rem;
+}
+
+#version {
+  position: absolute;
+  bottom: 2rem;
+  left: 4rem;
+  color: #b0b0b0;
+  font-size: 20px;
+}
+
+#version a {
+  margin-right: 4px;
+  color: inherit;
+}
+
+#version a:hover {
+  color: white;
+}
+
+/* Terminal ***************************************************************************/
+
+#terminal {
+  margin-top: 30px;
+  width: var(--terminal-width);
+  height: var(--terminal-height);
+  background-color: #101010;
+  position: relative;
+}
+
+#picture {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  background-color: #101010;
+  border-bottom: 1px solid #b0b0b0;
+  padding: 4px;
+  display: flex;
+  justify-content: center;
+}
+
+#picture img {
+  height: 460px;
+}
+
+#picture-canvas {
+  image-rendering: pixelated;
+  width: 800px;
+  height: 450px;
+  margin-top: 5px;
+  margin-bottom: 5px;
+}
+
+#terminal-history {
+  background-color: #202020;
+  color: #b0b0b0 !important;
+}
+
+#terminal-history .text-primary {
+  color: #3b7ddc !important;
+}
+
+#terminal-history .text-secondary {
+  color: #efcd8d !important;
+}
+
+#terminal-history .text-light {
+  color: #e0e0e0 !important;
+}
+
+#terminal-history .text-info {
+  color: cyan !important;
+}
+
+#terminal-history .text-success {
+  color: darkgreen !important;
+}
+
+#terminal-history .text-danger {
+  color: darkred !important;
+}
+
+#terminal-history {
+  width: var(--terminal-width);
+  height: calc(var(--terminal-height) - var(--terminal-prompt-height));
+  overflow-y: scroll;
+  padding-left: 20px;
+  padding-right: 20px;
+  background-color: #101010;
+  font-size: 20px;
+}
+
+/* the texts are plain, with their own line breaks */
+#terminal-history p {
+  white-space: pre-wrap;
+}
+
+.picture-padding {
+  padding-top: 30rem;
+}
+
+#terminal-prompt {
+  width: var(--terminal-width);
+  height: var(--terminal-prompt-height);
+  overflow-y: scroll;
+  background-color: #101010;
+  font-size: 20px;
+}
+
+#terminal-prompt-cta {
+  margin-left: 20px;
+  margin-right: 10px;
+  font-size: 20px;
+  color: #b0b0b0;
+}
+
+#terminal-prompt-input {
+  width: 800px;
+  border: 0;
+  background-color: #101010 !important;
+  font-size: 20px;
+  color: #b0b0b0;
+}
+
+#terminal-prompt-input:focus-visible {
+  outline: none;
+}
+
+/* Live mode ***************************************************************************/
+
+#live {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  z-index: 20; /* over the monitor */
+  padding: 4px 10px;
+  border: 1px solid #dc3545;
+  border-radius: 6px;
+  background-color: #101010;
+  color: #e0e0e0;
+  font-size: 18px;
+}
+
+#live strong {
+  color: #ff6b78;
+  margin-right: 6px;
+}
+
+#live-next-command {
+  display: inline-block;
+  max-width: 300px;
+  margin-right: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}

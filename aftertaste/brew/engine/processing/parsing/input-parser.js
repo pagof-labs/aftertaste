@@ -1,0 +1,326 @@
+const { i18n, ParseLocale } = require("../../../../core/i18n");
+const { Word, WordType } = require("../../adb/entities/word");
+const { mainLog } = require("../../utils/log");
+const { DrinkBeerExecutor } = require("../execution/base/drink-beer-executor");
+const { AllActionExecutor } = require("../execution/actions/one/all-action-executor");
+const { AskObjectExecutor } = require("../execution/base/ask-object-executor");
+const { DispatchExecutor } = require("../execution/base/executor");
+const executorFactory = require("../execution/base/executor-factory");
+const { MessageExecutor } = require("../execution/base/message-executor");
+const story = require("../../game/story");
+const conversation = require("./conversation");
+const knowledge = require("./knowledge");
+const { createName, createSpecialName, findAnswers, findNameable } = require("./names");
+const { OBJECT_PARTICLE, WordMap } = require("./word-mapping");
+
+class TokenizeResults {
+  toBeConfirmed = false;
+  words = [];
+  ambiguousWords = [];
+  stopWords = [];
+  unknownTokens = [];
+  // the words of all kinds except the ignored ones, in the order of the input. The unknown ones are { text, isUnknown }
+  sequence = [];
+
+  add(word) {
+    if (word.type == WordType.stop_word) {
+      this.stopWords.push(word);
+      return;
+    }
+    (word.CanonicalId ? this.words : this.ambiguousWords).push(word);
+    this.sequence.push(word);
+  }
+
+  addUnknown(text) {
+    this.unknownTokens.push(text);
+    this.sequence.push({ text, isUnknown: true });
+    this.toBeConfirmed = true;
+  }
+}
+
+class AsciiTokenizer {
+  /** @param {Function} [isKnown] - The words which do not pass this test are unknown, as if the story did not have them */
+  static tokenize(str, isKnown = () => true) {
+    const find = (...tokens) => Word.findKnownByTokens(isKnown, ...tokens);
+    let results = new TokenizeResults();
+    let inputTokens = str.split(" ");
+    const maxLength = Math.max(1, ...Word.findAll().map(({ text }) => text?.split(" ").length ?? 0));
+    for (let i = 0; i < inputTokens.length; i++) {
+      let word;
+      if (AsciiTokenizer.isInteger(inputTokens[i])) {
+        word = Word.create({
+          text: inputTokens[i],
+          type: WordType.number,
+        });
+        word.setCanonical(word);
+      } else {
+        // the longest name comes first: "garden door" before "garden"
+        let length = Math.min(inputTokens.length - i, maxLength);
+        while (length > 0 && !(word = find(...inputTokens.slice(i, i + length)))) length--;
+        i += Math.max(length, 1) - 1;
+      }
+      if (word != null) {
+        results.add(word);
+      } else {
+        results.addUnknown(inputTokens[i]);
+      }
+    }
+
+    return results;
+  }
+
+  static isInteger(str) {
+    try {
+      let n = parseInt(str);
+      return n > 0;
+    } catch (e) {
+      return false;
+    }
+  }
+}
+
+/**
+ * Japanese is written without spaces: the input is split by looking for the known words in it.
+ * Spaces and punctuation are accepted anywhere, and ignored.
+ */
+class JapaneseTokenizer {
+  /** @param {Function} [isKnown] - As in AsciiTokenizer */
+  static tokenize(str, isKnown = () => true) {
+    const input = this._normalize(str);
+    const vocabulary = this._vocabulary(isKnown);
+    const tokens = this._split(input, vocabulary, 0, new Set()) ?? this._splitWithUnknowns(input, vocabulary);
+
+    const results = new TokenizeResults();
+    for (const { text, word, isNumber } of tokens) {
+      if (isNumber) {
+        const number = Word.create({ text, type: WordType.number });
+        number.setCanonical(number);
+        results.add(number);
+      } else if (word == null) {
+        results.addUnknown(text);
+      } else {
+        results.add(word);
+      }
+    }
+    return results;
+  }
+
+  /** Full-width letters, digits and spaces become ASCII, half-width katakana become full-width */
+  static _normalize(str) {
+    return str.normalize("NFKC").trim();
+  }
+
+  /** Known words, longest first */
+  static _vocabulary(isKnown) {
+    return Word.findAll()
+      .filter((word) => word.text && word.type != WordType.number && isKnown(word))
+      .map((word) => ({ text: this._normalize(word.text), word }))
+      .sort((a, b) => b.text.length - a.text.length);
+  }
+
+  static _isIgnored(char) {
+    return /[\s、。!?]/.test(char);
+  }
+
+  /** All the tokens which can start at a position, longest first. The exact ones come before those in another case */
+  static _candidates(input, vocabulary, position) {
+    const isAlphanumeric = (char) => char !== undefined && /[A-Za-z0-9]/.test(char);
+    // words in Latin letters are separated as usual: "i" is not a word in "tin"
+    const isWhole = (text) => {
+      const end = position + text.length;
+      return !(
+        (isAlphanumeric(input[position - 1]) && isAlphanumeric(input[position])) ||
+        (isAlphanumeric(input[end - 1]) && isAlphanumeric(input[end]))
+      );
+    };
+    const typed = (text) => input.substring(position, position + text.length);
+    const isExact = ({ text }) => typed(text) === text;
+    const candidates = vocabulary
+      .filter(({ text }) => typed(text).toLowerCase() === text.toLowerCase() && isWhole(text))
+      .sort((a, b) => b.text.length - a.text.length || isExact(b) - isExact(a));
+    const number = /^\d+/.exec(input.substring(position))?.[0];
+    if (number && parseInt(number) > 0 && isWhole(number)) candidates.push({ text: number, isNumber: true });
+    return candidates;
+  }
+
+  /** Splits the whole input in known words, or returns null. Dead ends are remembered in failures. */
+  static _split(input, vocabulary, position, failures) {
+    while (position < input.length && this._isIgnored(input[position])) position++;
+    if (position == input.length) return [];
+    if (failures.has(position)) return null;
+    for (const candidate of this._candidates(input, vocabulary, position)) {
+      const rest = this._split(input, vocabulary, position + candidate.text.length, failures);
+      if (rest != null) return [candidate, ...rest];
+    }
+    failures.add(position);
+    return null;
+  }
+
+  /** Splits an input which contains something unknown, in order to tell the player what it is */
+  static _splitWithUnknowns(input, vocabulary) {
+    const tokens = [];
+    let unknown = "";
+    const flush = () => {
+      if (unknown) tokens.push({ text: unknown });
+      unknown = "";
+    };
+    let position = 0;
+    while (position < input.length) {
+      if (this._isIgnored(input[position])) {
+        flush();
+        position++;
+        continue;
+      }
+      const candidate = this._candidates(input, vocabulary, position).find(({ text }) => {
+        // a single hiragana is more likely a part of an unknown word than a particle, unless it follows
+        // something else: と in とけい, but not in 時計と. を is only used as a particle.
+        if (!/^[ぁ-ん]$/.test(text) || text == "を") return true;
+        return unknown ? !/[ぁ-ん]$/.test(unknown) : tokens.length > 0;
+      });
+      if (candidate) {
+        flush();
+        tokens.push(candidate);
+        position += candidate.text.length;
+      } else {
+        unknown += input[position++];
+      }
+    }
+    flush();
+    return tokens;
+  }
+}
+
+/** Words with a meaning of their own, unless the story has a word with the same text. In lower case */
+const SPECIAL_WORDS = {
+  [ParseLocale.ASCII]: { again: ["again", "g"], all: ["all", "everything"], it: ["it", "them"], one: ["one"] },
+  // but what is already known is usually just omitted in Japanese: see _addObject
+  [ParseLocale.JAPANESE]: {
+    again: ["もう一度", "もういちど"],
+    all: ["全部", "ぜんぶ", "すべて", "全て"],
+    it: ["それ"],
+    one: [],
+  },
+};
+
+// how an answer to a question can start: "I mean the big one". Only here, because "mean" can also be a part of a name
+const ANSWER_START = /^i\s+(mean|meant)\s+/i;
+
+const isSpecial = (kind, text) =>
+  i18n._p_(SPECIAL_WORDS)[kind].includes(text.normalize("NFKC").trim().toLowerCase()) &&
+  Word.findByTokens(text) == null;
+
+module.exports = class InputParser {
+  static tokenizer = {
+    [ParseLocale.ASCII]: AsciiTokenizer,
+    [ParseLocale.JAPANESE]: JapaneseTokenizer,
+  };
+
+  /** Returns the executor of an input, or null if it is not a sentence */
+  static parse(terminal, str) {
+    const subject = story.getMainCharacter();
+    knowledge.see([subject.getLocation(), ...findNameable(subject).map(({ entity }) => entity)]);
+
+    if (isSpecial("again", str)) {
+      return conversation.lastExecutor ?? new MessageExecutor(terminal, "nothing_to_repeat");
+    }
+
+    const { question } = conversation;
+    const executor = InputParser._parseCommand(terminal, str);
+    // a command comes before an answer: "north" is a direction, even if one of the things is the north door
+    const isCommand = executor instanceof DispatchExecutor || executor instanceof AllActionExecutor;
+    const answers = question && !isCommand ? findAnswers(question, InputParser._getAnswer(str)) : [];
+    if (answers.length === 0) {
+      if (isCommand) conversation.lastExecutor = executor;
+      return executor;
+    }
+    // if the answer is not enough, the same question is asked again
+    if (answers.length === 1) question.name.chosen = answers[0].entity;
+    return question.executor;
+  }
+
+  /** What is left of the answer to a question without the ignored words */
+  static _getAnswer(str) {
+    if (i18n.isJapanese)
+      return str
+        .normalize("NFKC")
+        .replace(/[\s、。!?]/g, "")
+        .replace(/(を|(のこと)?です|のこと)$/, "");
+    const isIgnored = (token) => isSpecial("one", token) || Word.findByTokens(token)?.type == WordType.stop_word;
+    return str
+      .trim()
+      .replace(ANSWER_START, "")
+      .split(/\s+/)
+      .filter((token) => token && !isIgnored(token));
+  }
+
+  static _parseCommand(terminal, str) {
+    const tokenizer = i18n._p_(InputParser.tokenizer);
+    const isKnown = (word) => knowledge.knows(word);
+    let results = tokenizer.tokenize(str, isKnown);
+    // "I" is ignored in "I take the key", but alone it can only be the command "i"
+    if (results.sequence.length == 0) results = tokenizer.tokenize(str.toLowerCase(), isKnown);
+
+    let words = InputParser._resolveNames(results.sequence);
+    if (i18n.isJapanese) {
+      words = InputParser._addVerb(words);
+      words = InputParser._addObject(words);
+      if (!words) return new AskObjectExecutor(terminal, results.sequence[0]);
+    }
+    const unknownTokens = words.filter(({ isUnknown }) => isUnknown).map(({ text }) => text);
+    if (unknownTokens.length > 0) {
+      return (
+        DrinkBeerExecutor.create(terminal, str, results.stopWords) ??
+        executorFactory.getUnknownTokensExecutor(terminal, unknownTokens)
+      );
+    }
+    if (words.some(({ isIt }) => isIt)) {
+      const { referent } = conversation;
+      if (!referent) return new MessageExecutor(terminal, "unknown_referent", words.find(({ isIt }) => isIt).text);
+      words = words.map((word) => (word.isIt ? createName(referent.name, referent.entity) : word));
+    }
+    const ambiguousWord = words.find((word) => !word.isAll && word.getCanonical() == null);
+    if (ambiguousWord) return executorFactory.getAmbiguousTokenExecutor(terminal, ambiguousWord.text);
+    if (words.some(({ isAll }) => isAll)) return InputParser._parseAll(terminal, words);
+    return executorFactory.get(terminal, new WordMap(words), results.toBeConfirmed);
+  }
+
+  /** Replaces the names with those of names.js, and marks the special words */
+  static _resolveNames(sequence) {
+    return sequence.map((word) => {
+      if (word.isUnknown) {
+        if (isSpecial("it", word.text)) return { text: word.text, isIt: true };
+        if (isSpecial("all", word.text)) return { text: word.text, isAll: true };
+        return word;
+      }
+      if (word.type != WordType.name) return word;
+      return word.CanonicalId ? createName(word) : createSpecialName(word.text);
+    });
+  }
+
+  /** The answer to 何を？, such as 鍵を, completes the verb which was typed before */
+  static _addVerb(words) {
+    const verb = conversation.question?.verb;
+    const [name, particle, ...others] = words;
+    const isObject = (name?.type == WordType.name || name?.isIt) && others.length == 0;
+    if (!verb || !isObject || (particle && particle.text != OBJECT_PARTICLE)) return words;
+    return [name, Word.findByText(OBJECT_PARTICLE), verb];
+  }
+
+  /** A verb alone, such as 取る, is about the last thing of which one spoke. Returns null if there is none */
+  static _addObject(words) {
+    if (words.length != 1 || words[0].type != WordType._1_action) return words;
+    const { referent } = conversation;
+    if (!referent) return null;
+    return [createName(referent.name, referent.entity), Word.findByText(OBJECT_PARTICLE), words[0]];
+  }
+
+  /** "take all", and also 全部を取る or 全部取る */
+  static _parseAll(terminal, words) {
+    const [first, second, ...others] = words.filter(({ type }) => type != WordType.particle);
+    const verb = i18n.isJapanese ? second : first;
+    const all = i18n.isJapanese ? first : second;
+    if (!all?.isAll || verb?.type != WordType._1_action || others.length > 0) return null;
+    if (!AllActionExecutor.accepts(verb)) return new MessageExecutor(terminal, "not_with_all");
+    return new AllActionExecutor(terminal, verb);
+  }
+};

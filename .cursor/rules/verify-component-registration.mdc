@@ -1,0 +1,17 @@
+---
+alwaysApply: true
+---
+
+When creating new Svelte web components (files in `web/builder/web-components/src/lib/` or subdirectories), ALWAYS verify that the component is registered in `web/builder/web-components/src/main.js` by adding an import statement.
+
+The import should follow this pattern:
+```javascript
+import ComponentName from "./lib/ComponentName.svelte";
+```
+
+Components must be imported in `main.js` to be registered as custom elements and available in the application. Without this import, the component will not be bundled and will not work when referenced in HTML files.
+
+After creating a new component, check that:
+1. The import statement is added to `web/builder/web-components/src/main.js`
+2. The import path matches the component's file location
+3. The component tag name (defined in the component's `customElement` option) matches what's used in HTML files

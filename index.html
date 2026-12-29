@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <title>Aftertaste</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="shortcut icon" href="#" />
+    <link rel="stylesheet" href="web/vendor/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="web/vendor/bootstrap-icons/bootstrap-icons.min.css" />
+    <script src="web/vendor/jquery/jquery.min.js"></script>
+    <script src="web/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+    <link rel="stylesheet" href="web/common/debug-controls.css" />
+    <link rel="stylesheet" href="web/game/css/app.css" />
+</head>
+
+<body>
+    <!-- ########################################################################## -->
+
+    <!-- shown as long as the game is connected to the builder -->
+    <div id="live" role="status" aria-label="Live mode" style="display: none">
+        <strong title="The builder shows the state of this game">&#9679; LIVE</strong>
+        <span id="live-next-command"></span>
+        <span class="debug-controls" role="group" aria-label="Debugger">
+            <button id="live-run" class="text-primary" type="button"><i class="bi" aria-hidden="true"></i></button>
+            <button id="live-next" class="text-primary" type="button" title="Next command" aria-label="Next command"><i
+                    class="bi bi-chevron-right" aria-hidden="true"></i></button>
+            <button id="live-restart" class="text-success" type="button" title="Restart" aria-label="Restart"><i
+                    class="bi bi-arrow-counterclockwise" aria-hidden="true"></i></button>
+            <button id="live-exit" class="text-danger" type="button" title="Exit" aria-label="Exit"><i
+                    class="bi bi-square-fill" aria-hidden="true"></i></button>
+        </span>
+        <button id="live-builder" class="btn btn-sm btn-outline-primary" type="button">Open builder</button>
+    </div>
+
+    <div id="viewport">
+        <div id="viewport-overlay"></div>
+
+        <form id="uploadForm" enctype="multipart/form-data"></form>
+
+        <!-- start view -->
+        <div class="view" id="start" style="display: none">
+            <div class="d-flex justify-content-between">
+                <input id="uploadPlayButton" type="button" value="Load story from .zip file..." />
+                <input id="openBuilderButton" type="button" value="Open the builder" />
+            </div>
+            <div id="version">
+                <a id="githubLink" target="_blank" rel="noopener" title="Aftertaste on GitHub" aria-label="Aftertaste on GitHub"><i
+                        class="bi bi-github" aria-hidden="true"></i></a>
+                <span id="versionNumber"></span>
+            </div>
+        </div>
+
+        <!-- terminal view -->
+        <div class="view" id="terminal" style="display: none">
+            <div id="picture" style="display: none">
+                <canvas id="picture-canvas" width="400" height="225" style="display: none"></canvas>
+            </div>
+            <div id="terminal-history"></div>
+            <div id="terminal-prompt" style="display: none">
+                <div class="d-flex justify-content-start align-items-center">
+                    <div id="terminal-prompt-cta" class="">Your action:</div>
+                    <input id="terminal-prompt-input" class="" />
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ########################################################################## -->
+    <script defer src="game-bundle.js"></script>
+</body>
+
+</html>

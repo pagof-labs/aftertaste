@@ -1,0 +1,10 @@
+examine tools # feedback: Quite a vast inventory of tools rest within the toolshed, each one bearing the scars of use...
+open door
+get cans # feedback: Under one of the cans you spot a small note on pap... # transition: that cans of paint can be heavy
+get big hammer
+e
+examine imp # feedback: The aquatic form of the creature - small, humanoid in... # transition: you drank the night away
+@north # feedback: You can't go in that direction.
+@fly north # feedback: You are carrying too much!
+drop cans # feedback: You feel lighter now.
+fly north # finale: the tower finale

@@ -1,0 +1,8 @@
+{
+  "files.associations": {
+    "*.save": "json"
+  },
+  "window.title": "aftertaste web",
+  "liveServer.settings.ignoreFiles": [".vscode/**", ".git/**", "resources/**", "dist/**", "savegames/**", "**/*.save", "**/*.crswap"],
+  "debug.javascript.autoAttachFilter": "disabled"
+}

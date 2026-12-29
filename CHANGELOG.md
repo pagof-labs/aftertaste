@@ -1,0 +1,135 @@
+# Changelog
+
+The notable changes of Aftertaste. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
+versions follow [Semantic Versioning](https://semver.org). The versions before 2.2.0, the first one in the public repository,
+are summarized.
+
+## [Unreleased]
+
+## [2.2.0] - 2026-12-29
+
+### Added
+
+- The game and the builder show their version, with a link to its source on GitHub.
+- Builder: "Story" > "Download web bundle" downloads the game with the open story, ready to be published on a web site.
+- Builder: the "About" panel has the changelog and the text of the license, which does not cover your stories.
+- The packages of the game contain the `LICENSE` file.
+
+### Changed
+
+- Builder: the map is zoomed in more when it opens or goes to a location.
+
+## 2.1.0 - 2026-12-29
+
+### Added
+
+- While you debug a story, a button switches between the game and the builder.
+- Builder: Alt+Enter runs the command of the script under the cursor.
+
+## 2.0.0 - 2026-12-29
+
+### Added
+
+- Builder: words, synonyms, text groups, things and characters can be created from the forms which use them.
+- Builder: the target of a consequence can be in "Any status".
+
+### Changed
+
+- **Breaking:** the stories and the saved games of the previous versions cannot be opened any more.
+- The name of a location, a thing or a character is exactly what the player types, and one word can name one of each.
+- Game: names are understood only after the player has seen them or read about them.
+
+## 1.10.0 - 2026-12-28
+
+### Added
+
+- Builder: undo and redo, a search in the folders, and the selection of many locations on the map.
+
+### Changed
+
+- The game and the builder load nothing from other sites, so they also work without the network.
+
+## 1.9.0 - 2026-12-28
+
+### Added
+
+- `npm run package-game` and `npm run package-all` create a folder to upload to any static host.
+- The game asks which thing you mean, and understands `it`, `again`, `take all` and `drop all`. The arrows show the previous
+  commands.
+
+### Changed
+
+- `x` means `examine`, and no longer `quit`.
+
+## 1.8.0 - 2026-12-27
+
+### Added
+
+- Builder: "Save" writes in the file the story was loaded from.
+- Builder: the map has a search, and a button which shows the main character.
+
+## 1.7.0 - 2026-12-27
+
+### Added
+
+- Builder: "Debug" shows the state of the game while you play, and runs scripts of commands with breakpoints.
+- Builder: the map shows the characters and the things in their locations.
+- Builder: folders can be renamed.
+
+### Changed
+
+- Builder: the map is the first view.
+
+## 1.6.0 - 2026-12-25
+
+### Added
+
+- The statuses inherit from the `initial` one, and can override or negate what they inherit.
+- The verbs used alone, such as `sleep`, can have consequences.
+- Builder: exits can be added, edited and removed on the map.
+- Builder: notes for the author, and links between the related entities in the forms.
+
+### Changed
+
+- **The stories already saved can behave differently**, because their statuses now inherit from `initial`.
+
+## 1.5.0 - 2026-12-25
+
+### Added
+
+- Builder: a map of the locations, in layers, which can be dragged.
+- Builder: a new location can be created from a direction of another one.
+
+## 1.4.0 - 2026-12-24
+
+### Added
+
+- Builder: a panel for the reserved words, copies of the statuses, and warnings about the unsaved changes.
+- Builder: entities and folders can be deleted.
+- Characters can be called in a different way in each status.
+
+### Changed
+
+- The license is GPLv3, as in the `LICENSE` file, instead of ISC.
+
+### Removed
+
+- **Breaking:** stories in the YAML format are not supported any more.
+
+### Security
+
+- The texts of a story are shown as plain text, so a story cannot run scripts in the page.
+
+## 1.3.0 - 2026-12-23
+
+### Added
+
+- The builder, a graphical editor for all the parts of a story.
+- Stories in `.zip` files, also in Japanese, and saved games in files on the computer of the player.
+
+## 1.2.0 - 2025-02-09
+
+- First version for the browser: the engine and the game in the browser.
+
+[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.2.0...devel
+[2.2.0]: https://github.com/pagof-labs/aftertaste/releases/tag/2.2.0

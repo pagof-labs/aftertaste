@@ -1,0 +1,457 @@
+/**
+ * Table of the entity types which the builder can save, read by entity-writer.js. For each type:
+ *
+ * - `fields`: the fields with their default values, used also instead of an empty string
+ * - `relations`: relation `name` has the `${name}Id` field, which refers to an entity of `type`
+ * - `deletable`: whether the builder can delete it
+ * - `beforeSave(data, row)`: checks the data and returns them, possibly normalized. `row` is null for a new entity.
+ *   It throws if the data are wrong, and must not change anything
+ * - `findExisting(data)`: the row to use instead of creating a new one
+ * - `afterSave({ row, before, data, save, remove, changed })`: changes the entities which depend on the saved one.
+ *   `before` has the previous values, or is null for a new entity
+ * - `beforeDelete(row)`: throws if the user cannot delete the row, and must not change anything. It is not called for what
+ *   is deleted together with another entity
+ * - `afterDelete({ row, save, remove, changed })`: deletes or changes the entities which refer to the deleted one
+ *
+ * In the hooks change the other entities with `save(type, data)` and `remove(type, predicate)`, which tell the page
+ * about them. After changing a row in any other way call `changed(type, row)`.
+ */
+const { getEntityRepo } = require("../../../../brew/engine/adb/aftertaste-adb");
+const { INITIAL_STATUS, isInitial } = require("../../../../brew/engine/adb/inheritance");
+const { consequenceTypes } = require("../../../../brew/engine/adb/consequence-types");
+const { Character } = require("../../../../brew/engine/adb/entities/character");
+const { EntityFolder, normalizePath } = require("../../../../brew/engine/adb/entities/entity-folder");
+const { Location } = require("../../../../brew/engine/adb/entities/location");
+const { Text } = require("../../../../brew/engine/adb/entities/text");
+const { KIND_FLAGS, getKinds, hasKind } = require("../../../../brew/engine/adb/word-kinds");
+const { isSameName, normalizeName } = require("../../../../brew/engine/utils/entity-names");
+const { Word, WordType } = require("../../../../brew/engine/adb/entities/word");
+const story = require("../../../../brew/engine/game/story");
+
+// things, locations and characters ///////////////////////////////////////////////////////////////
+
+const OWNER_COLUMNS = { thing: "ThingId", location: "LocationId", character: "CharacterId" };
+
+/**
+ * A beforeSave for the name, which is what the player types and identifies the entity in the saved games. A name which does
+ * not change is left as it is
+ */
+function checkName(kind, data, row) {
+  if (row && (data.name === undefined || data.name === row.name)) return data;
+  const name = normalizeName(data.name);
+  if (!name) throw new Error("missing name");
+  const isTaken = getEntityRepo(kind)
+    .findAll()
+    .some((other) => other.id !== row?.id && other.name && isSameName(other.name, name));
+  if (isTaken) throw new Error(`a ${kind} named "${name}" already exists`);
+  return { ...data, name };
+}
+
+/** Whether a thing, location or character has this name */
+const isNameOfEntity = (kind, text) =>
+  getEntityRepo(kind)
+    .findAll()
+    .some(({ name }) => name === text);
+
+/** Whether a word names nothing else */
+const isOnlyOfKind = (word, kind) => getKinds(word).every((other) => other === kind);
+
+/** Makes a word the name of an entity, and creates it if there is none. A synonym with the same text stays as it is */
+function addNameWord(kind, text, { save }) {
+  const word = Word.findAllByWhere({ text, type: WordType.name }).find(
+    ({ id, CanonicalId, reserved }) => id === CanonicalId && !reserved,
+  );
+  const flags = { [KIND_FLAGS[kind]]: true, protected: true };
+  if (!word) return save("word", { text, type: WordType.name, ...flags });
+  return hasKind(word, kind) ? word : save("word", { id: word.id, ...flags });
+}
+
+/** The words which have another one as canonical, and can name the same kind of entity */
+const findSynonyms = (word, kind) =>
+  Word.findAll().filter((other) => other.CanonicalId === word.id && other.id !== word.id && hasKind(other, kind));
+
+/** A word does not name an entity of this kind any more. It is deleted if it names nothing else */
+function dropKind(word, kind, { save, remove }) {
+  if (isOnlyOfKind(word, kind) && !word.reserved) remove("word", ({ id }) => id === word.id);
+  else save("word", { id: word.id, [KIND_FLAGS[kind]]: false });
+}
+
+/** To be called after an entity was deleted: its word goes with its synonyms, unless they are the names of others */
+function removeNameWord(kind, text, context) {
+  const word = Word.findNameWord(text, kind);
+  if (!word || isNameOfEntity(kind, text)) return;
+  // the synonyms first, because without a canonical word they would become canonical
+  for (const synonym of findSynonyms(word, kind)) {
+    if (!isNameOfEntity(kind, synonym.text)) dropKind(synonym, kind, context);
+  }
+  dropKind(word, kind, context);
+}
+
+/** To be called after an entity was renamed. Its synonyms follow it, also if other entities had the same word */
+function renameNameWord(kind, oldText, newText, context) {
+  const word = Word.findNameWord(oldText, kind);
+  if (!word) return addNameWord(kind, newText, context);
+  const others = Word.findAllByWhere({ text: newText, type: WordType.name });
+  // the new name was already a synonym
+  if (others.some((other) => hasKind(other, kind) && other.CanonicalId === word.CanonicalId)) return;
+  const isShared = !isOnlyOfKind(word, kind) || isNameOfEntity(kind, oldText);
+  if (!isShared && !others.some(({ id, CanonicalId }) => id === CanonicalId)) {
+    context.save("word", { id: word.id, text: newText });
+    return;
+  }
+  const newWord = addNameWord(kind, newText, context);
+  if (isNameOfEntity(kind, oldText)) return;
+  for (const synonym of findSynonyms(word, kind)) {
+    if (isOnlyOfKind(synonym, kind)) {
+      context.save("word", { id: synonym.id, CanonicalId: newWord.id });
+    } else {
+      dropKind(synonym, kind, context);
+      const { text, protected: isProtected } = synonym;
+      const flags = { [KIND_FLAGS[kind]]: true, protected: isProtected };
+      context.save("word", { text, type: WordType.name, CanonicalId: newWord.id, ...flags });
+    }
+  }
+  dropKind(word, kind, context);
+}
+
+/** Deletes the entities which cannot exist without a deleted one, and clears the optional relations of the others */
+function removeReferences(type, { row: { id }, save, remove }) {
+  for (const [otherType, { relations = [] }] of Object.entries(entityTypes)) {
+    for (const relation of relations.filter((r) => r.type === type)) {
+      const column = `${relation.name}Id`;
+      const refers = (other) => other[column] == id;
+      if (relation.required) {
+        remove(otherType, refers);
+      } else {
+        const others = getEntityRepo(otherType).findAllByPredicate(refers);
+        for (const other of others) save(otherType, { id: other.id, [column]: null });
+      }
+    }
+  }
+}
+
+function addInitialStatus(kind, { row, save }) {
+  row.setStatus(save(`${kind}-status`, { label: INITIAL_STATUS, [OWNER_COLUMNS[kind]]: row.id }));
+}
+
+function addFolder({ row, changed }) {
+  const folder = EntityFolder.findOrCreateByPath(row.folder);
+  if (folder) changed("entity-folder", folder);
+}
+
+const thing = {
+  fields: {
+    name: null,
+    folder: null,
+    visible: false,
+    takeable: false,
+    droppable: false,
+    plural: false,
+    builder_notes: null,
+  },
+  relations: [
+    { name: "Location", type: "location" },
+    { name: "Status", type: "thing-status" },
+  ],
+  beforeSave: (data, row) => checkName("thing", data, row),
+  afterSave(context) {
+    const { row, before } = context;
+    addFolder(context);
+    if (!before) {
+      addInitialStatus("thing", context);
+      addNameWord("thing", row.name, context);
+    } else if (before.name !== row.name) {
+      renameNameWord("thing", before.name, row.name, context);
+    }
+  },
+  deletable: true,
+  afterDelete(context) {
+    removeReferences("thing", context);
+    removeNameWord("thing", context.row.name, context);
+  },
+};
+
+const location = {
+  fields: { name: null, folder: null, protected: false, builder_notes: null },
+  relations: [{ name: "Status", type: "location-status" }],
+  // the names of the images contain it too
+  beforeSave: (data, row) => checkName("location", data, row),
+  afterSave(context) {
+    const { row, before } = context;
+    addFolder(context);
+    if (!before) {
+      addInitialStatus("location", context);
+      addNameWord("location", row.name, context);
+    } else if (before.name !== row.name) {
+      renameNameWord("location", before.name, row.name, context);
+    }
+  },
+  deletable: true,
+  beforeDelete({ id, name }) {
+    const owner = Character.findAll().find((character) => character.InventoryId == id);
+    if (owner) throw new Error(`"${name}" is the inventory of "${owner.name}"`);
+    if (story.getMainCharacter()?.LocationId == id) throw new Error(`the main character is in "${name}"`);
+  },
+  afterDelete(context) {
+    const { row, remove } = context;
+    remove("location-x-location", (direction) => direction.ToLocationId == row.id);
+    removeReferences("location", context);
+    removeNameWord("location", row.name, context);
+  },
+};
+
+const character = {
+  fields: { name: null, folder: null, visible: false, builder_notes: null },
+  relations: [
+    { name: "Location", type: "location" },
+    { name: "Inventory", type: "location" },
+    { name: "Status", type: "character-status" },
+  ],
+  beforeSave(data, row) {
+    data = checkName("character", data, row);
+    if (data.name !== undefined && data.name !== row?.name) {
+      const name = Character.inventory(data.name);
+      const isTaken = Location.findAll().some((other) => other.id !== row?.InventoryId && isSameName(other.name, name));
+      if (isTaken) throw new Error(`the inventory needs the name "${name}", but there is a location with this name`);
+    }
+    return data;
+  },
+  afterSave(context) {
+    const { row, before, changed } = context;
+    addFolder(context);
+    if (!before) {
+      addInitialStatus("character", context);
+      addNameWord("character", row.name, context);
+    } else if (before.name !== row.name) {
+      // the story refers to its main character by name
+      if (story.mainCharacterName === before.name) story.mainCharacterName = row.name;
+      row.getInventory()?.update({ name: Character.inventory(row.name) });
+      renameNameWord("character", before.name, row.name, context);
+    }
+    // creates the inventory if it is missing, and gives it the folder of the character
+    row.setInventoryLocation();
+    changed("location", row.getInventory());
+  },
+  deletable: true,
+  beforeDelete({ name }) {
+    if (name === story.mainCharacterName) throw new Error(`"${name}" is the main character`);
+  },
+  afterDelete(context) {
+    const { row, remove } = context;
+    removeReferences("character", context);
+    remove("location", (inventory) => inventory.id == row.InventoryId);
+    removeNameWord("character", row.name, context);
+  },
+};
+
+// statuses ///////////////////////////////////////////////////////////////////////////////////////
+
+const PAGES = [
+  { name: "Transition", type: "text-group" },
+  { name: "Finale", type: "text-group" },
+];
+
+/** The columns of a consequence which refer to a status of this kind */
+const getStatusColumns = ({ owner, ownerColumn, supplement, target }, kind) => [
+  ...(owner === kind ? [ownerColumn] : []),
+  ...(supplement === kind ? ["SupplementStatusId"] : []),
+  ...(target === kind ? ["BeforeStatusId", "AfterStatusId"] : []),
+];
+
+/** A beforeSave for what a status can negate. There is nothing to negate in the initial one, which does not inherit */
+const checkNegated = (statusType, statusColumn) => (data, row) => {
+  if (data.negated && isInitial(getEntityRepo(statusType).findById(data[statusColumn] ?? row?.[statusColumn]))) {
+    throw new Error("the initial status does not inherit anything to negate");
+  }
+  return data;
+};
+
+function createStatusType(kind, texts, relations = []) {
+  const ownerColumn = OWNER_COLUMNS[kind];
+  return {
+    fields: { label: "", ...Object.fromEntries(texts.map((text) => [text, ""])) },
+    relations: [{ name: ownerColumn.replace(/Id$/, ""), type: kind, required: true }, ...relations],
+    deletable: true,
+    afterDelete({ row: { id, [ownerColumn]: ownerId }, remove, changed }) {
+      remove(`${kind}-status-possibility`, (possibility) => possibility.StatusId == id);
+      if (kind === "location") remove("location-x-location", (direction) => direction.FromStatusId == id);
+      for (const consequenceType of consequenceTypes) {
+        const columns = getStatusColumns(consequenceType, kind);
+        if (columns.length > 0) remove(consequenceType.type, (row) => columns.some((column) => row[column] == id));
+      }
+
+      const owner = getEntityRepo(kind).findById(ownerId);
+      if (owner?.StatusId == id) {
+        const initial = getEntityRepo(`${kind}-status`).findByWhere({ [ownerColumn]: ownerId, label: INITIAL_STATUS });
+        owner.setStatus(initial);
+        changed(kind, owner);
+      }
+    },
+  };
+}
+
+/** Only locations have images. The images are not entities: see the operation "set-image" */
+const withNoImage = (type) => ({
+  ...type,
+  fields: { ...type.fields, noImage: false },
+  beforeSave(data, row) {
+    if (data.noImage && (data.label ?? row?.label) === INITIAL_STATUS) {
+      throw new Error("the initial status does not inherit an image");
+    }
+    return data;
+  },
+});
+
+const createPossibilityType = (kind) => ({
+  fields: { possible: false, important: false, feedback: null, negated: false },
+  beforeSave: checkNegated(`${kind}-status`, "StatusId"),
+  relations: [
+    { name: "Status", type: `${kind}-status`, required: true },
+    { name: "Action", type: "word", required: true },
+  ],
+  deletable: true,
+});
+
+// consequences ///////////////////////////////////////////////////////////////////////////////////
+
+function createConsequenceType({ owner, ownerColumn, supplement, target }) {
+  const isOnLocation = target === "location";
+  return {
+    fields: {
+      afterText: null,
+      // the status does not inherit the action. The row has no effects, and its target is the owner itself
+      negated: false,
+      // the target can be in any status, and BeforeStatus is its initial one
+      anyStatus: false,
+      // true: becomes visible, false: becomes invisible, null: does not change
+      ...(isOnLocation ? {} : { afterVisibility: null }),
+    },
+    beforeSave: checkNegated(`${owner}-status`, ownerColumn),
+    relations: [
+      { name: "Action", type: "word", required: true },
+      { name: ownerColumn.replace(/Id$/, ""), type: `${owner}-status`, required: true },
+      { name: "BeforeStatus", type: `${target}-status`, required: true },
+      // a status change is the only possible effect on a location
+      { name: "AfterStatus", type: `${target}-status`, required: isOnLocation },
+      ...PAGES,
+      ...(supplement
+        ? [
+            { name: "Preposition", type: "word", required: true },
+            { name: "SupplementStatus", type: `${supplement}-status`, required: true },
+          ]
+        : []),
+      ...(isOnLocation ? [] : [{ name: "ToLocation", type: "location" }]),
+    ],
+    deletable: true,
+  };
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+const entityTypes = Object.freeze({
+  thing,
+  location,
+  character,
+
+  "thing-status": createStatusType("thing", ["description"]),
+  "location-status": withNoImage(createStatusType("location", ["description"], PAGES)),
+  "character-status": createStatusType("character", ["brief", "presence", "reference", "description"], PAGES),
+
+  "thing-status-possibility": createPossibilityType("thing"),
+  "location-status-possibility": createPossibilityType("location"),
+  "character-status-possibility": createPossibilityType("character"),
+
+  "location-x-location": {
+    fields: { negated: false },
+    beforeSave: checkNegated("location-status", "FromStatusId"),
+    relations: [
+      { name: "FromStatus", type: "location-status", required: true },
+      { name: "Direction", type: "word", required: true },
+      { name: "ToLocation", type: "location" },
+      { name: "Verb", type: "word" },
+    ],
+    deletable: true,
+  },
+
+  ...Object.fromEntries(consequenceTypes.map((definition) => [definition.type, createConsequenceType(definition)])),
+
+  word: {
+    fields: {
+      text: "",
+      type: null,
+      ...Object.fromEntries(Object.values(KIND_FLAGS).map((flag) => [flag, false])),
+      complementPosition: null,
+      supplementPosition: null,
+      reserved: false,
+      protected: false,
+      builder_notes: null,
+    },
+    relations: [{ name: "Canonical", type: "word" }],
+    afterSave({ row, save }) {
+      // a word which is not a synonym of another one is its own canonical word
+      if (!row.CanonicalId) row.setCanonical(row);
+      // a synonym cannot name what its canonical word does not
+      const canonical = row.getCanonical();
+      if (!canonical) return;
+      for (const word of Word.findAll().filter(({ CanonicalId }) => CanonicalId === canonical.id)) {
+        const wrong = getKinds(word).filter((kind) => !hasKind(canonical, kind));
+        const flags = Object.fromEntries(wrong.map((kind) => [KIND_FLAGS[kind], false]));
+        if (wrong.length > 0) save("word", { id: word.id, ...flags });
+      }
+    },
+    deletable: true,
+    beforeDelete({ text, reserved }) {
+      if (reserved) throw new Error(`"${text}" is a reserved word`);
+    },
+    afterDelete(context) {
+      removeReferences("word", context);
+      // a direction needs a location or a verb, unless it negates the inherited one
+      context.remove("location-x-location", (row) => !row.ToLocationId && !row.VerbId && !row.negated);
+    },
+  },
+
+  "text-group": {
+    fields: { name: "" },
+    /** `data.texts` has all the texts of the group: those which are not there are deleted */
+    afterSave({ row, data, save, remove }) {
+      if (!data.texts) return;
+      const ids = data.texts.map(({ id, text, position }) => {
+        const existingId = Text.findById(id)?.id ?? null;
+        return save("text", { id: existingId, text, position, TextGroupId: row.id }).id;
+      });
+      remove("text", (text) => text.TextGroupId == row.id && !ids.includes(text.id));
+    },
+    deletable: true,
+    beforeDelete({ id, name }) {
+      if (story.introId == id) throw new Error(`"${name}" is the intro of the story`);
+    },
+    afterDelete: (context) => removeReferences("text-group", context),
+  },
+
+  text: {
+    fields: { text: "", position: 0 },
+    relations: [{ name: "TextGroup", type: "text-group", required: true }],
+  },
+
+  // the memories of a character: the texts it has already seen
+  "character-x-text-group": {
+    relations: [
+      { name: "Character", type: "character", required: true },
+      { name: "TextGroup", type: "text-group", required: true },
+    ],
+    deletable: true,
+  },
+
+  "entity-folder": {
+    fields: { path: "" },
+    beforeSave(data, row) {
+      const path = normalizePath(data.path);
+      if (!path) throw new Error("missing path");
+      if (row && row.path !== path && EntityFolder.findByPath(path)) throw new Error(`folder "${path}" already exists`);
+      return { ...data, path };
+    },
+    findExisting: ({ path }) => EntityFolder.findByPath(path),
+  },
+});
+
+exports.entityTypes = entityTypes;

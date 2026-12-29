@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+
+<head>
+    <title>Afterbuilder</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="shortcut icon" href="#" />
+    <link rel="stylesheet" href="web/vendor/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="web/vendor/bootstrap-icons/bootstrap-icons.min.css" />
+    <script src="web/vendor/jquery/jquery.min.js"></script>
+    <script src="web/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+    <link rel="stylesheet" href="web/builder/css/app.css" />
+</head>
+
+<body>
+    <!-- ########################################################################## -->
+
+    <div id="viewport">
+        <!-- builder view -->
+        <div class="view" id="builder" style="display: none">
+            <bwc-builder-navbar id="builderNavbar"></bwc-builder-navbar>
+            <bwc-builder-editor id="builderEditor"></bwc-builder-editor>
+        </div>
+    </div>
+
+    <!-- ########################################################################## -->
+    <!-- offcanvas for entity editing -->
+    <bwc-edit-entity-modal id="entityEditModal"></bwc-edit-entity-modal>
+
+    <!-- ########################################################################## -->
+    <!-- offcanvas for the data of the story -->
+    <bwc-edit-story-modal id="storyModal"></bwc-edit-story-modal>
+
+    <!-- ########################################################################## -->
+    <!-- offcanvas for about modal -->
+    <bwc-about-modal id="aboutModal"></bwc-about-modal>
+
+    <!-- ########################################################################## -->
+    <!-- offcanvas for preferences modal -->
+    <bwc-preferences-modal id="preferencesModal"></bwc-preferences-modal>
+
+    <!-- ########################################################################## -->
+    <!-- offcanvas for reserved words modal -->
+    <bwc-reserved-words-modal id="reservedWordsModal"></bwc-reserved-words-modal>
+
+    <!-- ########################################################################## -->
+    <!-- offcanvas for color reference modal -->
+    <bwc-color-reference-modal id="colorReferenceModal"></bwc-color-reference-modal>
+
+    <!-- ########################################################################## -->
+    <!-- offcanvas for key bindings modal -->
+    <bwc-key-bindings-modal id="keyBindingsModal"></bwc-key-bindings-modal>
+
+    <!-- ########################################################################## -->
+    <!-- modal to debug the story, and the script which the game is running -->
+    <bwc-debug-modal id="debugModal"></bwc-debug-modal>
+    <bwc-script-panel id="scriptPanel"></bwc-script-panel>
+
+    <!-- ########################################################################## -->
+    <!-- short messages, e.g. after saving the story -->
+    <bwc-toast-message id="toastMessage"></bwc-toast-message>
+
+    <!-- ########################################################################## -->
+    <!-- filter for the images of the statuses: covers with white only the pixels which are exactly black -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+        <filter id="blackToWhite" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+            <!-- white, with alpha = alpha - 255 * (red + green + blue) -->
+            <feColorMatrix type="matrix" result="white"
+                values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -255 -255 -255 1 0" />
+            <feMerge>
+                <feMergeNode in="SourceGraphic" />
+                <feMergeNode in="white" />
+            </feMerge>
+        </filter>
+    </svg>
+
+    <!-- ########################################################################## -->
+    <script defer src="builder-bundle.js"></script>
+</body>
+
+</html>

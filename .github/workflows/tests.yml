@@ -1,0 +1,51 @@
+name: Tests
+
+# A tag is a release or a candidate. The branches are tested locally, or here by starting the workflow by hand.
+# If master stops being merged with a fast forward, what is merged there is a new commit: tag a candidate to test it
+on:
+  # disabled: the tests start only by hand. Remove the comments to run them again when a tag is pushed
+  # push:
+  #   tags: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# a new run for the same tag or branch replaces the previous one
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # the pages show the version of package.json: "npm version" changes it and creates the tag, "git tag" does not
+      - name: Check that the tag is the version in package.json
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          if [ "$GITHUB_REF_NAME" != "$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but the version in package.json is $version. Create tags with npm version"
+            exit 1
+          fi
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      # all the tests, of the engine and of the pages
+      - run: npm run coverage
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: reports
+          path: |
+            node_modules/.cache/coverage/report
+            node_modules/.cache/playwright
+          include-hidden-files: true
+          if-no-files-found: ignore

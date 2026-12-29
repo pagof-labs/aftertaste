@@ -1,0 +1,136 @@
+const { i18n } = require("../../../../../../../core/i18n");
+const terminalStyles = require("../../../../../../ui/terminal/terminal-styles");
+const { CharacterCharacterOnCharacter } = require("../../../../../adb/entities/character-character-on-character");
+const { CharacterCharacterOnLocation } = require("../../../../../adb/entities/character-character-on-location");
+const { CharacterCharacterOnThing } = require("../../../../../adb/entities/character-character-on-thing");
+const { CharacterThingOnCharacter } = require("../../../../../adb/entities/character-thing-on-character");
+const { CharacterThingOnLocation } = require("../../../../../adb/entities/character-thing-on-location");
+const { CharacterThingOnThing } = require("../../../../../adb/entities/character-thing-on-thing");
+const { ThingCharacterOnCharacter } = require("../../../../../adb/entities/thing-character-on-character");
+const { ThingCharacterOnLocation } = require("../../../../../adb/entities/thing-character-on-location");
+const { ThingCharacterOnThing } = require("../../../../../adb/entities/thing-character-on-thing");
+const { ThingThingOnCharacter } = require("../../../../../adb/entities/thing-thing-on-character");
+const { ThingThingOnLocation } = require("../../../../../adb/entities/thing-thing-on-location");
+const { ThingThingOnThing } = require("../../../../../adb/entities/thing-thing-on-thing");
+const { WordEntityType } = require("../../../../../adb/entities/word");
+const story = require("../../../../../game/story");
+const { mainLog } = require("../../../../../utils/log");
+const { findConsequences, hasConsequences, applyConsequences } = require("../../consequences");
+const { TwoActionExecutor } = require("./two-action-executor");
+
+class TwoActionEntityMap {
+  static entityMap = {
+    [WordEntityType.character]: {
+      [WordEntityType.character]: {
+        [WordEntityType.character]: CharacterCharacterOnCharacter,
+        [WordEntityType.location]: CharacterCharacterOnLocation,
+        [WordEntityType.thing]: CharacterCharacterOnThing,
+      },
+      [WordEntityType.thing]: {
+        [WordEntityType.character]: CharacterThingOnCharacter,
+        [WordEntityType.location]: CharacterThingOnLocation,
+        [WordEntityType.thing]: CharacterThingOnThing,
+      },
+    },
+    [WordEntityType.thing]: {
+      [WordEntityType.character]: {
+        [WordEntityType.character]: ThingCharacterOnCharacter,
+        [WordEntityType.location]: ThingCharacterOnLocation,
+        [WordEntityType.thing]: ThingCharacterOnThing,
+      },
+      [WordEntityType.thing]: {
+        [WordEntityType.character]: ThingThingOnCharacter,
+        [WordEntityType.location]: ThingThingOnLocation,
+        [WordEntityType.thing]: ThingThingOnThing,
+      },
+    },
+  };
+
+  static get(complementType, supplementType) {
+    return this.entityMap[complementType][supplementType];
+  }
+}
+
+class TwoActionDo extends TwoActionExecutor {
+  constructor(terminal, wordMap, toBeConfirmed) {
+    super(terminal, wordMap, toBeConfirmed);
+  }
+
+  executePreamble() {
+    this.subject = story.getMainCharacter();
+    this.resolveComplement();
+    this.checkComplement();
+    this.resolveSupplement();
+    this.checkSupplement();
+    this.checkVerb();
+  }
+
+  executeMain() {
+    let verbCanonical = this.verb.getCanonical();
+    let prepositionCanonical = this.preposition.getCanonical();
+    let supplementStatus = this.supplement.getStatus();
+
+    const entities = TwoActionEntityMap.get(this.cName.entityType, this.sName.entityType);
+    // only the complement inherits: the supplement must be in the exact status
+    const find = (target, status) =>
+      entities[target].findAllByParts(verbCanonical, status, prepositionCanonical, supplementStatus);
+    const consequences = findConsequences(this.complement, (status) => ({
+      thing: find(WordEntityType.thing, status),
+      location: find(WordEntityType.location, status),
+      character: find(WordEntityType.character, status),
+    }));
+    if (hasConsequences(consequences)) this.doable = true;
+    const { refresh, texts, transition, finale } = applyConsequences(consequences);
+
+    let results = null;
+    if (this.doable) {
+      results = this.buildResults({
+        success: true,
+        refresh: refresh,
+        feedback: this.doneFeedback(),
+        transition: transition,
+        finale: finale,
+      });
+    } else {
+      results = this.buildResults({
+        success: false,
+        refresh: refresh,
+        feedback: this.cantDoThat(),
+        transition: transition,
+        finale: finale,
+        style: terminalStyles.ERROR,
+      });
+    }
+    results.texts.push(...texts);
+    return results;
+  }
+
+  doneFeedback() {
+    const complementText = this.nameText(this.cName, this.complementReference);
+    const supplementText = this.nameText(this.sName, this.supplementReference);
+    return i18n.__("done_2", this.verb.text, complementText, this.preposition.text, supplementText);
+  }
+
+  supplementNotInInventory() {
+    return i18n.__("you_do_not_own", this.sName.getCanonical().text);
+  }
+
+  supplementNotInLocation() {
+    return i18n.__("you_must_drop", this.sName.getCanonical().text);
+  }
+
+  noSuchSupplement() {
+    switch (this.sName.entityType) {
+      case "character":
+        return this.noSuchCharacter(this.sName);
+
+      case "location":
+        return i18n.__("cant_see_location", this.sName.getCanonical().text);
+
+      default:
+        return i18n.__("cant_see_thing", this.sName.getCanonical().text);
+    }
+  }
+}
+
+exports.TwoActionDo = TwoActionDo;

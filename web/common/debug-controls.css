@@ -1,0 +1,28 @@
+/* The icons which control the debugger, in the builder and in the game */
+.debug-controls {
+  align-items: center;
+  border: 1px solid #6c757d;
+  border-radius: 8px;
+  display: inline-flex;
+  padding: 0 4px;
+  vertical-align: middle;
+}
+
+.debug-controls button {
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  font-size: 18px;
+  line-height: 1;
+  padding: 5px 7px;
+}
+
+/* brighter than the color of Bootstrap, which the icons have */
+.debug-controls button:is(:hover, :focus-visible):not(:disabled, [aria-disabled="true"]) {
+  filter: brightness(1.6);
+}
+
+.debug-controls button:is(:disabled, [aria-disabled="true"]) {
+  cursor: default;
+  opacity: 0.35;
+}

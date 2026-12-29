@@ -1,0 +1,158 @@
+const { i18n } = require("../../../core/i18n");
+const {
+  sendToWeb,
+  setEnterListener,
+  setTerminalConfirmListener,
+  handleFileOpen,
+  saveLocally,
+} = require("../../../core/ui/controller");
+const { gamePrints, gameWaits, hasPauses } = require("../../../core/ui/game-watch");
+const story = require("../../engine/game/story");
+const { mainLog } = require("../../engine/utils/log");
+const { rasterize } = require("../svg-renderer/renderer");
+const { PixelBatch } = require("../svg-renderer/pixel-batch");
+const { findImages } = require("../../engine/utils/file-finders");
+const { getStatusImageName } = require("../../engine/utils/image-names");
+
+const NBSP = "\u00a0";
+
+module.exports = class TerminalBase {
+  async skip(lines = 1) {
+    for (let i = 0; i < lines; i++) {
+      await this.print(NBSP);
+    }
+  }
+
+  async pull(lines = 1) {
+    sendToWeb("terminal-pull", lines);
+  }
+
+  /** Texts are plain: the page keeps their spaces and line breaks, and shows any markup as it is written */
+  async print(text, classes = null) {
+    // not trimEnd(), which would remove the non-breaking spaces of the empty lines
+    const trimmed = String(text ?? "").replace(/[ \r\n]+$/, "");
+    sendToWeb("terminal-print", trimmed, classes);
+    gamePrints(trimmed);
+  }
+
+  async primary(text) {
+    await this.print(text, ["text-primary"]);
+  }
+
+  async secondary(text) {
+    await this.print(text, ["text-secondary"]);
+  }
+
+  async hilight(text) {
+    await this.print(text, ["text-light"]);
+  }
+
+  async info(text) {
+    await this.print(text, ["text-info"]);
+  }
+
+  async success(text) {
+    await this.print(text, ["text-success"]);
+  }
+
+  async error(text) {
+    await this.print(text, ["text-danger"]);
+  }
+
+  async separator() {
+    await this.hilight(this._separatorString());
+  }
+
+  _separatorString() {
+    return "~ ".repeat(62).trim();
+  }
+
+  async confirm(question, then) {
+    setTerminalConfirmListener(then);
+    sendToWeb("terminal-confirm", question);
+  }
+
+  async pressEnter(then) {
+    setEnterListener(then);
+    sendToWeb("terminal-press-enter");
+    gameWaits("enter");
+  }
+
+  /** @param {boolean} [isRequired] - Waits also if the game has no pauses */
+  async pressEnterTo(then, action, isRequired = false) {
+    if (!isRequired && !hasPauses()) {
+      // as many lines as below, because the listeners remove them
+      await this.skip(3);
+      await then();
+      return;
+    }
+    await this.skip(1);
+    await this.hilight(i18n.__("press_enter_to", action));
+    await this.skip(1);
+    await this.pressEnter(then);
+  }
+
+  async pressEnterToContinue(then) {
+    await this.pressEnterTo(then, i18n.__("continue"));
+  }
+
+  async openInput() {
+    sendToWeb("terminal-open-input", i18n.__("your_action"));
+    gameWaits("prompt");
+  }
+
+  async closeInput() {
+    sendToWeb("terminal-close-input");
+  }
+
+  imgSeen = [];
+  async printLocationImage(location) {
+    const status = location.getStatus();
+    let imgFile = await this.getLocationStatusImage(location.name, status.label);
+    const initial = status.noImage ? null : status.getInitialStatus();
+    if (!imgFile && initial) imgFile = await this.getLocationStatusImage(location.name, initial.label);
+    if (imgFile) {
+      const withDelay = hasPauses() && !this.imgSeen.includes(imgFile.path);
+      if (imgFile.path.endsWith(".svg")) {
+        sendToWeb("clear-picture-canvas");
+        sendToWeb("show-picture-canvas");
+        const batch = new PixelBatch((pixels) => sendToWeb("put-picture-canvas-pixels", pixels), withDelay);
+        await rasterize(imgFile, (x, y, color) => batch.put(x, y, color));
+        batch.flush();
+      } else {
+        sendToWeb("show-picture", imgFile.path);
+      }
+      this.imgSeen.push(imgFile.path);
+    } else {
+      await this.removeTopImage();
+    }
+  }
+
+  async removeTopImage() {
+    sendToWeb("hide-picture");
+  }
+
+  async getLocationStatusImage(locationName, statusLabel) {
+    const imgFiles = await findImages(getStatusImageName(locationName, statusLabel));
+    if (imgFiles.length > 0) {
+      return imgFiles[0];
+    }
+    return null;
+  }
+
+  async openAlert(message) {
+    sendToWeb("open-alert", message);
+  }
+
+  async clearHistory() {
+    sendToWeb("terminal-clear");
+  }
+
+  async chooseOpenFile(then) {
+    return handleFileOpen(then);
+  }
+
+  async saveLocally(contents, then) {
+    return saveLocally(story.descriptor.refId.artifactId, contents, then);
+  }
+};
