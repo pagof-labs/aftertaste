@@ -546,3 +546,6 @@ Aftertaste is distributed under the GNU General Public License, version 3: see [
 The stories created with Aftertaste are not covered by it: their authors choose the license, also when a story is published
 together with the game. This includes the reserved words which the builder copies into each story. The game itself remains under
 the GPL: keep the `LICENSE` file which is in its packages.
+
+The fonts in [web/game/css/fonts](web/game/css/fonts/) are under the SIL Open Font License, and the libraries in
+[web/vendor](web/vendor/) under their own licenses: the texts are next to them.

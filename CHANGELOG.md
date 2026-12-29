@@ -6,6 +6,10 @@ are summarized.
 
 ## [Unreleased]
 
+### Added
+
+- The licenses of the fonts are next to them, also in the packages of the game.
+
 ## [2.2.0] - 2026-12-29
 
 ### Added
