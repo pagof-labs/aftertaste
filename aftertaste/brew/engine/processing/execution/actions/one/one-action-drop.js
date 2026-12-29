@@ -13,13 +13,15 @@ class OneActionDrop extends OneActionDo {
 
     this.doable = true;
 
-    this.complement.setLocation(this.subject.getLocation());
-
     let results = super.executeMain();
-    results.success = true;
+    if (!results.success) return results;
     results.feedback = this.doneFeedback();
     this.mergeFeedbacks(results);
     return results;
+  }
+
+  executeVerb() {
+    this.complement.setLocation(this.subject.getLocation());
   }
 
   noSuchComplement() {

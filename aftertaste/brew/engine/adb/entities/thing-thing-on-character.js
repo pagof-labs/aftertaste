@@ -6,6 +6,7 @@ const { TextGroup } = require("./text-group");
 const { ThingStatus } = require("./thing-status");
 const { Word } = require("./word");
 const { ADBTwoActionConsequenceEntityDecorator } = require("../abstractions/adb-action-consequence-entity-decorators");
+const { addConditionColumns } = require("../abstractions/adb-condition-columns");
 
 class ThingThingOnCharacterDefinition extends ADBEntityDefinition {
   tableName() {
@@ -19,6 +20,7 @@ class ThingThingOnCharacterDefinition extends ADBEntityDefinition {
     columns.afterText = DataTypes.TEXT;
     columns.negated = DataTypes.BOOLEAN;
     columns.anyStatus = DataTypes.BOOLEAN;
+    addConditionColumns(columns);
 
     return columns;
   }

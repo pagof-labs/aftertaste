@@ -20,6 +20,7 @@ let {
   characters = [],
   words = [],
   textGroups = [],
+  variables = [],
   entityFolders = [],
   folderExpansion = {},
   loading = false,
@@ -32,6 +33,7 @@ const thingsArray = $derived(Array.isArray(things) ? things : []);
 const charactersArray = $derived(Array.isArray(characters) ? characters : []);
 const wordsArray = $derived(Array.isArray(words) ? words : []);
 const textGroupsArray = $derived(Array.isArray(textGroups) ? textGroups : []);
+const variablesArray = $derived(Array.isArray(variables) ? variables : []);
 const entityFoldersArray = $derived(Array.isArray(entityFolders) ? entityFolders : []);
 
 // Preference for showing inventory locations
@@ -102,6 +104,7 @@ const found = $derived.by(() => {
     characters: charactersArray,
     words: wordsArray.filter(wordFilter),
     textGroups: textGroupsArray,
+    variables: variablesArray,
     locationStatuses: dataMap.get("location-status"),
     thingStatuses: dataMap.get("thing-status"),
     characterStatuses: dataMap.get("character-status"),
@@ -133,6 +136,7 @@ const shownThings = $derived(filterFound("thing", thingsArray));
 const shownCharacters = $derived(filterFound("character", charactersArray));
 const shownWords = $derived(filterFound("word", wordsArray));
 const shownTextGroups = $derived(filterFound("text-group", textGroupsArray));
+const shownVariables = $derived(filterFound("variable", variablesArray));
 
 // Drag and drop state
 let dragOverFolderPath = $state(null);
@@ -243,7 +247,8 @@ const entitiesWithoutFolders = $derived.by(() => {
     things: shownThings.filter(e => !e.folder || e.folder.trim() === ""),
     characters: shownCharacters.filter(e => !e.folder || e.folder.trim() === ""),
     words: shownWords,
-    textGroups: shownTextGroups
+    textGroups: shownTextGroups,
+    variables: shownVariables
   };
 });
 
@@ -251,7 +256,7 @@ const hasOthers = $derived(Object.values(entitiesWithoutFolders).some(({ length 
 
 // Check if there are any entities at all (including EntityFolder entities), also if the search hides them
 const hasAnyEntities = $derived(
-  [entityFoldersArray, locationsArray, thingsArray, charactersArray, wordsArray, textGroupsArray].some(
+  [entityFoldersArray, locationsArray, thingsArray, charactersArray, wordsArray, textGroupsArray, variablesArray].some(
     ({ length }) => length > 0
   )
 );
@@ -275,6 +280,10 @@ const wordEdit = (entity) => {
 
 const textgroupEdit = (entity) => {
   edit(entity.name, "text group", entity);
+};
+
+const variableEdit = (entity) => {
+  edit(entity.name, "variable", entity);
 };
 
 // Add handlers - create new entities with folder set. They end the search, which could hide the new entity
@@ -387,6 +396,11 @@ const addWord = () => {
 const addTextGroup = () => {
   setQuery("");
   edit("", "text group", null);
+};
+
+const addVariable = () => {
+  setQuery("");
+  edit("", "variable", null);
 };
 
 // Drag and drop handlers for entities
@@ -1019,6 +1033,9 @@ async function moveFolder(entityFolder, oldPath, newPath, { operations = [], err
               <li>
                 <button class="dropdown-item" onclick={(e) => {e.stopPropagation(); addTextGroup()}}><EntityIcon type="text-group" />Add text group</button>
               </li>
+              <li>
+                <button class="dropdown-item" onclick={(e) => {e.stopPropagation(); addVariable()}}><EntityIcon type="variable" />Add variable</button>
+              </li>
             </ul>
           </div>
           {/if}
@@ -1076,6 +1093,17 @@ async function moveFolder(entityFolder, oldPath, newPath, { operations = [], err
                 <div class="d-flex flex-wrap">
                   {#each sortEntities(entitiesWithoutFolders.textGroups) as entity (entity.id)}
                     <EntityButton {entity} onclick={textgroupEdit} entityType="text-group" />
+                  {/each}
+                </div>
+              </div>
+            {/if}
+
+            {#if entitiesWithoutFolders.variables.length > 0}
+              <div class="entity-section">
+                <div class="section-label">Variables</div>
+                <div class="d-flex flex-wrap">
+                  {#each sortEntities(entitiesWithoutFolders.variables) as entity (entity.id)}
+                    <EntityButton {entity} onclick={variableEdit} entityType="variable" />
                   {/each}
                 </div>
               </div>

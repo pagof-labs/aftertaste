@@ -2,10 +2,14 @@
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 import { getContext } from "svelte";
 import ActionSelect from './ActionSelect.svelte';
+import ConditionList from './ConditionList.svelte';
 import InheritanceBadge from './InheritanceBadge.svelte';
 import { isUnsavedStatusId } from './form-utils.js';
 import { isInitial } from "../../../../../../aftertaste/brew/engine/adb/inheritance.js";
 import TextGroupSelect from './TextGroupSelect.svelte';
+import VariableFields from './VariableFields.svelte';
+import VariableName from '../VariableName.svelte';
+import { conditionTypes, isConditionValid, isOperationValid, variableOperations } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
 import { PENDING_CHANGES, getConsequenceType, toConsequenceRow } from './pending-changes.svelte.js';
 
 let {
@@ -19,7 +23,8 @@ let {
 const pendingChanges = getContext(PENDING_CHANGES);
 
 const ACTORS = ['thing', 'character'];
-const TARGETS = ['thing', 'location', 'character'];
+const TARGETS = ['thing', 'location', 'character', 'variable'];
+const OPERATION_LABELS = Object.fromEntries(Object.entries(variableOperations).map(([key, { label }]) => [key, label]));
 const THIS = 'this';
 const ANY_STATUS = 'any';
 
@@ -47,12 +52,20 @@ const emptyForm = () => ({
   ToLocationId: '',
   afterText: '',
   TransitionId: '',
-  FinaleId: ''
+  FinaleId: '',
+  VariableId: null,
+  operator: '+',
+  value: null,
+  conditions: [],
+  otherwiseText: ''
 });
 
 let editingKey = $state(null);
 let original = null; // the consequence before editing it, or null if it was just added
 let form = $state(emptyForm());
+// What a new consequence has from another one is only shown, and can be changed later with "Edit"
+let isActionFixed = $state(false);
+let areConditionsFixed = $state(false);
 
 const getEntities = (type) => {
   const entities = dataMap.get(type) || [];
@@ -102,9 +115,14 @@ let beforeStatusId = $derived.by(() => {
 let isComplete = $derived(Boolean(
   form.ActionId &&
   (!isTwoAction || (form.PrepositionId && form.SupplementStatusId)) &&
-  beforeStatusId &&
-  (target !== 'location' || form.AfterStatusId)
+  (target === 'variable' ? form.VariableId && isOperationValid(form) : beforeStatusId) &&
+  (target !== 'location' || form.AfterStatusId) &&
+  form.conditions.every(isConditionValid)
 ));
+let hasError = $derived(
+  Boolean(pendingChanges.getWordError(Number(form.ActionId))) ||
+  [form, ...form.conditions].some(({ VariableId }) => pendingChanges.getVariableError(VariableId))
+);
 
 // Consequences of the same action are listed together, with the inherited ones
 let groups = $derived(
@@ -120,6 +138,8 @@ let groups = $derived(
 const closeForm = () => {
   editingKey = null;
   original = null;
+  isActionFixed = false;
+  areConditionsFixed = false;
 };
 
 // Close the form when the status changes, after saving, or when another status is deleted
@@ -143,7 +163,7 @@ const resetFields = (...fields) => {
 const handleSupplementTypeChange = () => resetFields('supplementId', 'SupplementStatusId');
 const handleSupplementChange = () => resetFields('SupplementStatusId');
 const handleTargetTypeChange = () =>
-  resetFields('targetId', 'BeforeStatusId', 'AfterStatusId', 'visibility', 'ToLocationId');
+  resetFields('targetId', 'BeforeStatusId', 'AfterStatusId', 'visibility', 'ToLocationId', 'VariableId', 'operator', 'value');
 const handleTargetChange = () => {
   resetFields('AfterStatusId');
   form.BeforeStatusId = ANY_STATUS;
@@ -178,7 +198,12 @@ const toForm = (c) => {
     ToLocationId: toValue(c.ToLocationId),
     afterText: c.afterText || '',
     TransitionId: toValue(c.TransitionId),
-    FinaleId: toValue(c.FinaleId)
+    FinaleId: toValue(c.FinaleId),
+    VariableId: c.VariableId,
+    operator: c.operator ?? '+',
+    value: c.value,
+    conditions: c.conditions ?? [],
+    otherwiseText: c.otherwiseText || ''
   };
 };
 
@@ -212,16 +237,27 @@ const handleFormChange = () => {
     afterText: form.afterText,
     TransitionId: toId(form.TransitionId),
     FinaleId: toId(form.FinaleId),
+    ...(target === 'variable' ? { VariableId: form.VariableId, operator: form.operator, value: form.value } : {}),
+    conditions: $state.snapshot(form.conditions),
+    otherwiseText: form.otherwiseText,
     form: isComplete ? undefined : $state.snapshot(form)
   }));
 };
 
-/** Adds a consequence to an action which the status already has: only its target and its effects are missing */
-const handleAddToAction = ({ items }) => {
-  const { ActionId, PrepositionId, supplementType, supplementId, SupplementStatusId } = toForm(items[0]);
+/** Adds a consequence with the same action as another one */
+const addToActionOf = (c, data = {}) => {
+  const { ActionId, PrepositionId, supplementType, supplementId, SupplementStatusId } = toForm(c);
   handleAdd();
-  Object.assign(form, { ActionId, PrepositionId, supplementType, supplementId, SupplementStatusId });
+  Object.assign(form, { ActionId, PrepositionId, supplementType, supplementId, SupplementStatusId, ...data });
   handleFormChange();
+  // what is wrong or missing must be changed here
+  isActionFixed = !c.form && !pendingChanges.getWordError(c.ActionId);
+};
+
+/** Without the "otherwise" text: the game needs it only once */
+const handleAddWithSameConditions = (c) => {
+  addToActionOf(c, { conditions: toForm(c).conditions });
+  areConditionsFixed = !c.conditions.some(({ VariableId }) => pendingChanges.getVariableError(VariableId));
 };
 
 const handleCancel = () => {
@@ -259,10 +295,32 @@ function getActionLabel(c) {
   return label;
 }
 
-const getTargetLabel = (c) =>
-  isOnThis(c) ? 'this' : getOwnerLabel(c.target, c.BeforeStatusId, c.anyStatus ? 'any status' : undefined);
+const getVariableName = (id) =>
+  (pendingChanges.newVariables.find(variable => variable.id === id) ?? findEntity('variable', id))?.name ?? `variable ${id}`;
+
+const getTargetLabel = (c) => {
+  return isOnThis(c) ? 'this' : getOwnerLabel(c.target, c.BeforeStatusId, c.anyStatus ? 'any status' : undefined);
+};
+
+/**
+ * The consequences of an action with the same conditions, in any order, are shown together. Those without conditions are the
+ * first, and an incomplete one is alone
+ */
+const getBlocks = (items) => {
+  const blocks = new Map();
+  for (const c of items) {
+    const conditions = c.form ? null : c.conditions;
+    const key = c.form
+      ? c.key
+      : JSON.stringify((conditions ?? []).map(condition => JSON.stringify(conditionTypes[condition.type].describe(condition))).toSorted());
+    if (!blocks.has(key)) blocks.set(key, { key, conditions, items: [] });
+    blocks.get(key).items.push(c);
+  }
+  return [...blocks.values()].toSorted((a, b) => Boolean(a.conditions) - Boolean(b.conditions));
+};
 
 const getEffects = (c) => {
+  if (c.target === 'variable') return `${OPERATION_LABELS[c.operator]} ${c.value}`;
   const effects = [];
   if (c.AfterStatusId && (c.anyStatus || c.AfterStatusId !== c.BeforeStatusId)) {
     effects.push(`status changes to ${getStatusLabel(c.target, c.AfterStatusId)}`);
@@ -304,6 +362,12 @@ const plain = (list) => list.map(value => ({ value, label: value }));
   </div>
 {/snippet}
 
+{#snippet conditionsSummary(conditions)}
+  {#each conditions as condition, index (index)}
+    {index > 0 ? ' and ' : ''}{#each conditionTypes[condition.type].describe(condition) as part, i (i)}{#if part.type}<VariableName name={getVariableName(part.id)} />{:else}{part}{/if}{/each}
+  {/each}
+{/snippet}
+
 {#snippet textGroupSelect(field, label)}
   <div class="mb-2">
     <TextGroupSelect
@@ -325,67 +389,101 @@ const plain = (list) => list.map(value => ({ value, label: value }));
     <!-- The events bubble up to here after the form has been updated -->
     <div class="card" onchange={handleFormChange} oninput={handleFormChange}>
       <div class="card-body p-2">
-        <div class="small text-muted mb-1">When the player does</div>
-        <div class="row gx-2">
-          <div class="col-4">
-            <ActionSelect
-              id="consequence-ActionId-{statusId}"
-              value={form.ActionId}
-              types={entityType === 'location' ? ['_0_action'] : undefined}
-              onSelect={(id) => {
-                form.ActionId = id;
-                handleFormChange();
-              }}>
-              {#if entityType !== 'location'}
-                <optgroup label="... this">
-                  {#each oneActionWords as word (word.id)}
-                    <option value={String(word.id)}>{word.text}</option>
-                  {/each}
-                </optgroup>
-                <optgroup label="... this with / to / on something">
-                  {#each twoActionWords as word (word.id)}
-                    <option value={String(word.id)}>{word.text}</option>
-                  {/each}
-                </optgroup>
-              {/if}
-              <optgroup label="... alone">
-                {#each zeroActionWords as word (word.id)}
-                  <option value={String(word.id)}>{word.text}</option>
-                {/each}
-              </optgroup>
-            </ActionSelect>
+        {#if isActionFixed}
+          <div class="mb-2">
+            <span class="small text-muted me-1">When the player does</span>
+            <span class="fw-bold">{getActionLabel(editing)}</span>
+            {#if isZeroAction}{ZERO_ACTION_NOTES[entityType]}{/if}
           </div>
-          {#if isZeroAction}
-            <div class="col-8 d-flex align-items-center mb-2">{ZERO_ACTION_NOTES[entityType]}</div>
-          {:else if entityType !== 'location'}
-            <div class="col-2 d-flex align-items-center mb-2">this</div>
-          {/if}
-          {#if isTwoAction}
-            <div class="col-6">
-              {@render select('PrepositionId', 'Preposition', byText(prepositionWords))}
-            </div>
+        {:else}
+          <div class="small text-muted mb-1">When the player does</div>
+          <div class="row gx-2">
             <div class="col-4">
-              {@render select('supplementType', 'Type', plain(ACTORS), handleSupplementTypeChange)}
+              <ActionSelect
+                id="consequence-ActionId-{statusId}"
+                value={form.ActionId}
+                types={entityType === 'location' ? ['_0_action'] : undefined}
+                onSelect={(id) => {
+                  form.ActionId = id;
+                  handleFormChange();
+                }}>
+                {#if entityType !== 'location'}
+                  <optgroup label="... this">
+                    {#each oneActionWords as word (word.id)}
+                      <option value={String(word.id)}>{word.text}</option>
+                    {/each}
+                  </optgroup>
+                  <optgroup label="... this with / to / on something">
+                    {#each twoActionWords as word (word.id)}
+                      <option value={String(word.id)}>{word.text}</option>
+                    {/each}
+                  </optgroup>
+                {/if}
+                <optgroup label="... alone">
+                  {#each zeroActionWords as word (word.id)}
+                    <option value={String(word.id)}>{word.text}</option>
+                  {/each}
+                </optgroup>
+              </ActionSelect>
             </div>
-            {#if form.supplementType}
-              <div class="col-4">
-                {@render select('supplementId', form.supplementType, byName(getEntities(form.supplementType)), handleSupplementChange)}
-              </div>
+            {#if isZeroAction}
+              <div class="col-8 d-flex align-items-center mb-2">{ZERO_ACTION_NOTES[entityType]}</div>
+            {:else if entityType !== 'location'}
+              <div class="col-2 d-flex align-items-center mb-2">this</div>
             {/if}
-            {#if form.supplementId}
-              <div class="col-4">
-                {@render select('SupplementStatusId', 'in status', byLabel(supplementStatuses))}
+            {#if isTwoAction}
+              <div class="col-6">
+                {@render select('PrepositionId', 'Preposition', byText(prepositionWords))}
               </div>
+              <div class="col-4">
+                {@render select('supplementType', 'Type', plain(ACTORS), handleSupplementTypeChange)}
+              </div>
+              {#if form.supplementType}
+                <div class="col-4">
+                  {@render select('supplementId', form.supplementType, byName(getEntities(form.supplementType)), handleSupplementChange)}
+                </div>
+              {/if}
+              {#if form.supplementId}
+                <div class="col-4">
+                  {@render select('SupplementStatusId', 'in status', byLabel(supplementStatuses))}
+                </div>
+              {/if}
             {/if}
+          </div>
+        {/if}
+
+        {#if areConditionsFixed}
+          <div class="mb-2">
+            <span class="small text-muted me-1">only if</span>
+            {@render conditionsSummary(editing.conditions)}
+          </div>
+        {:else}
+          <ConditionList
+            id="consequence-conditions-{statusId}"
+            conditions={form.conditions}
+            onChange={(conditions) => {
+              form.conditions = conditions;
+              handleFormChange();
+            }} />
+          {#if form.conditions.length > 0}
+            <div class="form-floating mb-2">
+              <textarea
+                id="consequence-otherwiseText-{statusId}"
+                class="form-control"
+                style="min-height: 80px;"
+                bind:value={form.otherwiseText}
+                placeholder="Optional text"></textarea>
+              <label for="consequence-otherwiseText-{statusId}">Otherwise, answer</label>
+            </div>
           {/if}
-        </div>
+        {/if}
 
         <div class="small text-muted mb-1">then</div>
         <div class="row gx-2">
           <div class="col-4">
             {@render select('targetType', 'Target', plain([THIS, ...TARGETS]), handleTargetTypeChange)}
           </div>
-          {#if target && !isThis}
+          {#if target && target !== 'variable' && !isThis}
             <div class="col-4">
               {@render select('targetId', target, byName(getEntities(target)), handleTargetChange)}
             </div>
@@ -397,24 +495,41 @@ const plain = (list) => list.map(value => ({ value, label: value }));
           {/if}
         </div>
 
-        {#if beforeStatusId && target}
-          <div class="small text-muted mb-1">changes as follows</div>
+        {#if target === 'variable'}
           <div class="row gx-2">
-            <div class="col-4">
-              {@render select('AfterStatusId', 'New status', byLabel(targetStatuses), undefined, target === 'location' ? '' : 'No change')}
-            </div>
-            {#if target !== 'location'}
-              <div class="col-4">
-                {@render select('visibility', 'Visibility', [
-                  { value: 'visible', label: 'Becomes visible' },
-                  { value: 'invisible', label: 'Becomes invisible' }
-                ], undefined, 'No change')}
-              </div>
-              <div class="col-4">
-                {@render select('ToLocationId', 'Moves to', byName(getEntities('location')), undefined, 'No change')}
-              </div>
-            {/if}
+            <VariableFields
+              id="consequence-variable-{statusId}"
+              operators={OPERATION_LABELS}
+              VariableId={form.VariableId}
+              operator={form.operator}
+              value={form.value}
+              onChange={(data) => {
+                Object.assign(form, data);
+                handleFormChange();
+              }} />
           </div>
+        {/if}
+
+        {#if target && (beforeStatusId || target === 'variable')}
+          {#if target !== 'variable'}
+            <div class="small text-muted mb-1">changes as follows</div>
+            <div class="row gx-2">
+              <div class="col-4">
+                {@render select('AfterStatusId', 'New status', byLabel(targetStatuses), undefined, target === 'location' ? '' : 'No change')}
+              </div>
+              {#if target !== 'location'}
+                <div class="col-4">
+                  {@render select('visibility', 'Visibility', [
+                    { value: 'visible', label: 'Becomes visible' },
+                    { value: 'invisible', label: 'Becomes invisible' }
+                  ], undefined, 'No change')}
+                </div>
+                <div class="col-4">
+                  {@render select('ToLocationId', 'Moves to', byName(getEntities('location')), undefined, 'No change')}
+                </div>
+              {/if}
+            </div>
+          {/if}
           <div class="row gx-2">
             <div class="col-12">
               <div class="form-floating mb-2">
@@ -439,7 +554,7 @@ const plain = (list) => list.map(value => ({ value, label: value }));
         {#if !isComplete}
           <div class="small text-danger mb-2">Complete the consequence to be able to save</div>
         {/if}
-        <button type="button" class="btn btn-sm btn-success me-2" disabled={!isComplete || Boolean(pendingChanges.getWordError(Number(form.ActionId)))} onclick={closeForm}>
+        <button type="button" class="btn btn-sm btn-success me-2" disabled={!isComplete || hasError} onclick={closeForm}>
           Done
         </button>
         <button type="button" class="btn btn-sm btn-secondary" onclick={handleCancel}>
@@ -486,46 +601,64 @@ const plain = (list) => list.map(value => ({ value, label: value }));
                 type="button"
                 class="btn btn-sm btn-outline-primary ms-1"
                 aria-label="Add Consequence to {group.label}"
-                onclick={() => handleAddToAction(group)}>
+                onclick={() => addToActionOf(group.items[0])}>
                 Add Consequence
               </button>
             {/if}
           </div>
         </div>
-        {#each group.items as consequence (consequence.key)}
-          <div class="list-group-item px-2">
-            <div class="d-flex justify-content-between align-items-start">
-              <div class={['flex-grow-1', !group.isOwn && 'opacity-50']}>
-                <div class={{ 'text-decoration-line-through': group.state === 'negated' }}>
-                  <i class="bi bi-arrow-return-right me-1"></i>
-                  {#if consequence.form}
-                    <span class="badge bg-danger">Incomplete</span>
-                  {:else}
-                    {getTargetLabel(consequence)}: {getEffects(consequence)}
-                  {/if}
-                  {#if consequence.TransitionId}
-                    <span class="badge bg-info ms-1">Transition: {getTextGroupName(consequence.TransitionId)}</span>
-                  {/if}
-                  {#if consequence.FinaleId}
-                    <span class="badge bg-warning ms-1">Finale: {getTextGroupName(consequence.FinaleId)}</span>
-                  {/if}
-                </div>
-                {#if consequence.afterText}
-                  <div class="small text-muted mt-1">{consequence.afterText}</div>
-                {/if}
-              </div>
+        {#each getBlocks(group.items) as block (block.key)}
+          {#if block.conditions}
+            <div class="list-group-item px-2 py-1 d-flex justify-content-between align-items-center">
+              <div class={['small', !group.isOwn && 'opacity-50']}>only if {@render conditionsSummary(block.conditions)}</div>
               {#if group.isOwn}
-                <div class="text-nowrap ms-2">
-                  <button type="button" class="btn btn-sm btn-outline-primary me-1" onclick={() => handleEdit(consequence)}>
-                    Edit
-                  </button>
-                  <button type="button" class="btn btn-sm btn-outline-danger" onclick={() => handleDelete(consequence, group)}>
-                    Delete
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-primary text-nowrap ms-2"
+                  onclick={() => handleAddWithSameConditions(block.items[0])}>
+                  Add with same conditions
+                </button>
               {/if}
             </div>
-          </div>
+          {/if}
+          {#each block.items as consequence (consequence.key)}
+            <div class={['list-group-item pe-2', block.conditions ? 'ps-4' : 'ps-2']}>
+              <div class="d-flex justify-content-between align-items-start">
+                <div class={['flex-grow-1', !group.isOwn && 'opacity-50']}>
+                  <div class={{ 'text-decoration-line-through': group.state === 'negated' }}>
+                    <i class="bi bi-arrow-return-right me-1"></i>
+                    {#if consequence.form}
+                      <span class="badge bg-danger">Incomplete</span>
+                    {:else}
+                      {#if consequence.target === 'variable'}variable <VariableName name={getVariableName(consequence.VariableId)} />{:else}{getTargetLabel(consequence)}{/if}: {getEffects(consequence)}
+                    {/if}
+                    {#if consequence.TransitionId}
+                      <span class="badge bg-info ms-1">Transition: {getTextGroupName(consequence.TransitionId)}</span>
+                    {/if}
+                    {#if consequence.FinaleId}
+                      <span class="badge bg-warning ms-1">Finale: {getTextGroupName(consequence.FinaleId)}</span>
+                    {/if}
+                  </div>
+                  {#if consequence.afterText}
+                    <div class="small text-muted mt-1">{consequence.afterText}</div>
+                  {/if}
+                  {#if consequence.otherwiseText}
+                    <div class="small text-muted mt-1">Otherwise: {consequence.otherwiseText}</div>
+                  {/if}
+                </div>
+                {#if group.isOwn}
+                  <div class="text-nowrap ms-2">
+                    <button type="button" class="btn btn-sm btn-outline-primary me-1" onclick={() => handleEdit(consequence)}>
+                      Edit
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick={() => handleDelete(consequence, group)}>
+                      Delete
+                    </button>
+                  </div>
+                {/if}
+              </div>
+            </div>
+          {/each}
         {/each}
       </div>
     {/each}

@@ -33,7 +33,8 @@ test("the current state is sent as soon as the game is watched, also with the in
   page.send("watch-game", true);
   const [state] = await first;
   assert.equal(state.waitsFor, "prompt");
-  assert.deepEqual(Object.keys(state.entities).sort(), ["character", "character-x-text-group", "location", "thing"]);
+  const types = ["character", "character-x-text-group", "location", "thing", "variable"];
+  assert.deepEqual(Object.keys(state.entities).sort(), types);
   const hero = find(state, "character", HERO);
   assert.deepEqual(
     state.entities["character-x-text-group"].map(({ CharacterId, TextGroupId }) => [CharacterId, TextGroupId]),

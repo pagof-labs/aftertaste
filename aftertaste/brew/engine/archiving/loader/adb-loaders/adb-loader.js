@@ -7,6 +7,7 @@ const { StoryDescriptor, StoryRefId } = require("../../../game/story-descriptor"
 const { i18n, DEFAULT_LOCALE } = require("../../../../../core/i18n");
 const { deltas } = require("../../../../../core/deltas");
 const { consequenceTypes } = require("../../../adb/consequence-types");
+const { checkRules } = require("../../../adb/rule-types");
 
 class AdbLoader {
   constructor() {
@@ -39,6 +40,7 @@ class AdbLoader {
       // This ensures all prototype methods (like getTexts, getLocation, etc.) are available
       this._rehydrateEntities();
       ADB.rebuildIndexes();
+      this._checkRules();
       this._normalizeConsequences();
       
       // Ensure EntityFolder instances exist for all folder paths used by folderable entities
@@ -223,6 +225,14 @@ class AdbLoader {
       for (const folderPath of folderPaths) {
         EntityFolder.findOrCreateByPath(folderPath);
       }
+    }
+  }
+
+  /** A story of a newer version can have conditions which this one would ignore: it is refused instead */
+  _checkRules() {
+    const { getEntityRepo } = require("../../../adb/aftertaste-adb");
+    for (const { entityName, target } of consequenceTypes) {
+      for (const row of getEntityRepo(entityName).findAll()) checkRules(target, row);
     }
   }
 

@@ -44,6 +44,16 @@ class ZeroActionExecutor extends Executor {
     return i18n.__("you_cant_do_that");
   }
 
+  /**
+   * The results of an action which the conditions of its consequences stop
+   * @param {string[]} texts - What the author wrote instead of the message of the engine. It can be empty
+   */
+  refusedResults(texts) {
+    const results = ExecutionResults.from({ success: false, feedback: texts.length > 0 ? null : this.cantDoThat() });
+    results.texts.push(...texts);
+    return results;
+  }
+
   checkVerb() {
     let locationConclusion = null;
     let locationPossibilities = LocationStatusPossibility.findAllByLocation(this.subject.getLocation());

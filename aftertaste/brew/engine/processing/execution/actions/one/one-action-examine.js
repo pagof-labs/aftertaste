@@ -13,6 +13,8 @@ class OneActionExamine extends OneActionDo {
     results.feedback = this.doneFeedback();
     results.texts.unshift(this.complement.getStatus().description);
     results.success = true;
+    // the conditions of the consequences do not prevent the player from looking
+    results.style = null;
     this.mergeFeedbacks(results);
 
     return results;

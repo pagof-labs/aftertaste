@@ -31,6 +31,8 @@ const { ThingThingOnLocation } = require("./entities/thing-thing-on-location");
 const { ThingThingOnThing } = require("./entities/thing-thing-on-thing");
 const { ThingStatus } = require("./entities/thing-status");
 const { ThingStatusPossibility } = require("./entities/thing-status-possibility");
+const { Variable } = require("./entities/variable");
+const { variableConsequences } = require("./entities/variable-consequences");
 const { Word } = require("./entities/word");
 const { zeroActionConsequences } = require("./entities/zero-action-consequences");
 const story = require("../game/story");
@@ -70,8 +72,10 @@ const entities = {
   ThingThingOnCharacter: ThingThingOnCharacter,
   ThingThingOnLocation: ThingThingOnLocation,
   ThingThingOnThing: ThingThingOnThing,
+  Variable: Variable,
   Word: Word,
   ...zeroActionConsequences,
+  ...variableConsequences,
 };
 
 function adbClearAll() {

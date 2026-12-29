@@ -1,6 +1,7 @@
 const { DataTypes } = require("../../../../adb/adb");
 const { ADBEntityDefinition } = require("../../../../adb/adb-entity-definition");
 const { ADBZeroActionConsequenceEntityDecorator } = require("../abstractions/adb-action-consequence-entity-decorators");
+const { addConditionColumns } = require("../abstractions/adb-condition-columns");
 const { consequenceTypes } = require("../consequence-types");
 const { CharacterStatus } = require("./character-status");
 const { Location } = require("./location");
@@ -29,6 +30,7 @@ class ZeroActionConsequenceDefinition extends ADBEntityDefinition {
     columns.afterText = DataTypes.TEXT;
     columns.negated = DataTypes.BOOLEAN;
     columns.anyStatus = DataTypes.BOOLEAN;
+    addConditionColumns(columns);
 
     return columns;
   }
@@ -56,9 +58,12 @@ function createEntity(type) {
   return Entity;
 }
 
-/** The entities of the consequences of the verbs used alone, by name, e.g. ZeroLocationOnCharacter */
+/** The entities of the consequences of the verbs used alone, by name, e.g. ZeroLocationOnCharacter. Those which change a
+ * variable are in variable-consequences.js */
 exports.zeroActionConsequences = Object.freeze(
   Object.fromEntries(
-    consequenceTypes.filter(({ isZeroAction }) => isZeroAction).map((type) => [type.entityName, createEntity(type)])
-  )
+    consequenceTypes
+      .filter(({ isZeroAction, target }) => isZeroAction && target !== "variable")
+      .map((type) => [type.entityName, createEntity(type)]),
+  ),
 );

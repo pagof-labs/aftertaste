@@ -1,6 +1,7 @@
 const { DataTypes } = require("../../../../adb/adb");
 const { ADBEntityDefinition } = require("../../../../adb/adb-entity-definition");
 const { ADBTwoActionConsequenceEntityDecorator } = require("../abstractions/adb-action-consequence-entity-decorators");
+const { addConditionColumns } = require("../abstractions/adb-condition-columns");
 const { Location } = require("./location");
 const { TextGroup } = require("./text-group");
 const { ThingStatus } = require("./thing-status");
@@ -18,6 +19,7 @@ class ThingThingOnThingDefinition extends ADBEntityDefinition {
     columns.afterText = DataTypes.TEXT;
     columns.negated = DataTypes.BOOLEAN;
     columns.anyStatus = DataTypes.BOOLEAN;
+    addConditionColumns(columns);
     columns.ActionId = DataTypes.INTEGER;
     columns.PrepositionId = DataTypes.INTEGER;
     columns.ComplementStatusId = DataTypes.INTEGER;

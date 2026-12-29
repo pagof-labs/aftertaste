@@ -1,0 +1,341 @@
+// The variables, and the consequences which use them
+const { test, before, beforeEach } = require("node:test");
+const assert = require("node:assert/strict");
+const JSZip = require("jszip");
+const {
+  page,
+  nextMessage,
+  startEngine,
+  loadInBuilder,
+  saveChanges,
+  saveEntity,
+  deleteEntity,
+  findEntity,
+  play,
+  answerNext,
+} = require("./helper.cjs");
+const { Location } = require("../aftertaste/brew/engine/adb/entities/location");
+const { Thing } = require("../aftertaste/brew/engine/adb/entities/thing");
+const { ThingOnThing } = require("../aftertaste/brew/engine/adb/entities/thing-on-thing");
+const { ThingOnLocation } = require("../aftertaste/brew/engine/adb/entities/thing-on-location");
+const { ThingThingOnThing } = require("../aftertaste/brew/engine/adb/entities/thing-thing-on-thing");
+const { zeroActionConsequences } = require("../aftertaste/brew/engine/adb/entities/zero-action-consequences");
+const { variableConsequences } = require("../aftertaste/brew/engine/adb/entities/variable-consequences");
+const { Variable } = require("../aftertaste/brew/engine/adb/entities/variable");
+const { Word } = require("../aftertaste/brew/engine/adb/entities/word");
+const SaveGame = require("../aftertaste/brew/engine/game/savegames/save-game");
+const story = require("../aftertaste/brew/engine/game/story");
+const { fillPlaceholders } = require("../aftertaste/brew/engine/utils/variable-names");
+
+const save = async (type, data) => (await saveEntity(type, data)).savedId;
+const labelOf = (Entity, name) => Entity.findByName(name).getStatus().label;
+const money = () => Variable.findByName("money").value;
+const setMoney = (value) => Variable.findByName("money")?.update({ value });
+
+let ids, zip;
+
+const atLeast = (value) => [{ type: "variable", VariableId: ids.money, operator: ">=", value }];
+const spend = (value) => ({ VariableId: ids.money, operator: "-", value });
+
+/** Adds a consequence on the sword itself */
+const add = (ActionId, data = {}) =>
+  save("thing-on-thing", { ActionId, ComplementStatusId: ids.sword, BeforeStatusId: ids.sword, ...data });
+
+/** Adds a consequence of an action on the sword, which changes a variable */
+const addOnVariable = (ActionId, data) =>
+  save("thing-on-variable", { ActionId, ComplementStatusId: ids.sword, ...data });
+
+/** Opens in the game what the builder has */
+async function open(data) {
+  const prompt = nextMessage("terminal-open-input");
+  await page.invoke("load-memory-zip", data);
+  await prompt;
+}
+
+before(async () => {
+  await startEngine();
+  page.on("terminal-press-enter", () => page.send("keypress-enter"));
+  await loadInBuilder(await page.invoke("create-new-story"));
+  ids = {};
+  ids.money = await save("variable", { name: "money", value: 15 });
+  const room = Location.findByName("start");
+  ids.room = room.StatusId;
+  await save("location-status", { id: ids.room, description: "A shop. You have {money} coins, and {nothing}." });
+  const sword = await save("thing", {
+    name: "sword",
+    LocationId: room.id,
+    visible: true,
+    takeable: true,
+    droppable: true,
+  });
+  ids.sword = Thing.findById(sword).StatusId;
+  await save("thing-status", { id: ids.sword, description: "It costs 10 of your {Money} coins." });
+  ids.swordSold = await save("thing-status", { label: "sold", ThingId: sword, description: "Yours." });
+  const purse = await save("thing", { name: "purse", LocationId: room.id, visible: true, takeable: true });
+  ids.purse = Thing.findById(purse).StatusId;
+  ids.buy = await save("word", { text: "buy", type: "_1_action" });
+  ids.count = await save("word", { text: "count", type: "_0_action" });
+  ids.swap = await save("word", { text: "swap", type: "_2_action" });
+  for (const text of ["take", "examine"]) ids[text] = Word.findByText(text).id;
+  ids.with = Word.findByText("with").id;
+  zip = await page.invoke("save-story-zip");
+  await open(zip);
+});
+
+beforeEach(() => {
+  const byName = {
+    ThingOnThing,
+    ThingOnLocation,
+    ThingThingOnThing,
+    ...zeroActionConsequences,
+    ...variableConsequences,
+  };
+  for (const Entity of Object.values(byName)) for (const row of Entity.findAll()) row.destroy();
+  setMoney(15);
+  const LocationId = Location.findByName("start").id;
+  Thing.findByName("sword").update({ StatusId: ids.sword, LocationId, visible: true });
+  Thing.findByName("purse").update({ StatusId: ids.purse, LocationId, visible: true });
+});
+
+test("a condition stops the action, and a change spends the money", async () => {
+  const text = { afterText: "You have {money} left.", otherwiseText: "You only have {money}." };
+  await add(ids.buy, { AfterStatusId: ids.swordSold, conditions: atLeast(10), ...text });
+  await addOnVariable(ids.buy, { ...spend(10), conditions: atLeast(10), otherwiseText: text.otherwiseText });
+  setMoney(9);
+  assert.deepEqual(await play("buy sword"), ["You only have 9."]);
+  assert.equal(money(), 9);
+  assert.equal(labelOf(Thing, "sword"), "initial");
+
+  setMoney(10);
+  assert.deepEqual((await play("buy sword")).slice(1), ["You have 0 left."]);
+  assert.equal(labelOf(Thing, "sword"), "sold");
+});
+
+test("without the otherwise text the engine refuses the action", async () => {
+  await add(ids.buy, { conditions: atLeast(100) });
+  assert.deepEqual(await play("buy sword"), ["You can't do that."]);
+});
+
+test("the conditions are all checked before the changes", async () => {
+  await addOnVariable(ids.buy, { ...spend(10), conditions: atLeast(10), afterText: "Paid." });
+  await addOnVariable(ids.buy, { ...spend(1), conditions: atLeast(10), afterText: "Thanks." });
+  assert.deepEqual((await play("buy sword")).slice(1), ["Paid.", "Thanks."]);
+  assert.equal(money(), 4);
+});
+
+test("a variable can be increased, decreased and set", async () => {
+  for (const [operator, expected] of Object.entries({ "+": 22, "-": 8, "=": 7 })) {
+    for (const row of variableConsequences.ThingOnVariable.findAll()) row.destroy();
+    setMoney(15);
+    await addOnVariable(ids.buy, { VariableId: ids.money, operator, value: 7 });
+    await play("buy sword");
+    assert.equal(money(), expected, operator);
+  }
+});
+
+test("two conditions on the same variable make a range", async () => {
+  const below = { ...atLeast(12)[0], operator: "<=" };
+  await add(ids.buy, { conditions: [...atLeast(10), below], otherwiseText: "No." });
+  assert.deepEqual(await play("buy sword"), ["No."]);
+  for (const [value, isInRange] of [
+    [9, false],
+    [10, true],
+    [12, true],
+    [13, false],
+  ]) {
+    setMoney(value);
+    assert.equal((await play("buy sword")).includes("No."), !isInRange, String(value));
+  }
+});
+
+test("a consequence can still depend on the status set by a previous one", async () => {
+  await add(ids.buy, { AfterStatusId: ids.swordSold });
+  await add(ids.buy, { BeforeStatusId: ids.swordSold, afterText: "Second." });
+  assert.ok((await play("buy sword")).includes("Second."));
+});
+
+test("the other consequences of the action still happen, without the otherwise text", async () => {
+  await add(ids.buy, { conditions: atLeast(100), otherwiseText: "Too expensive." });
+  await add(ids.buy, { afterText: "The shopkeeper smiles." });
+  assert.deepEqual((await play("buy sword")).slice(1), ["The shopkeeper smiles."]);
+});
+
+test("a target in any status can have conditions, and one in the wrong status does not refuse the action", async () => {
+  Thing.findByName("sword").update({ StatusId: ids.swordSold });
+  await add(ids.buy, {
+    ComplementStatusId: ids.swordSold,
+    anyStatus: true,
+    conditions: atLeast(100),
+    otherwiseText: "No.",
+  });
+  assert.deepEqual(await play("buy sword"), ["No."]);
+
+  for (const row of ThingOnThing.findAll()) row.destroy();
+  await add(ids.buy, { ComplementStatusId: ids.swordSold, conditions: atLeast(100), otherwiseText: "No." });
+  assert.ok(!(await play("buy sword")).includes("No."));
+});
+
+test("take does not move the thing if its conditions are false", async () => {
+  await add(ids.take, { conditions: atLeast(100), otherwiseText: "Pay first." });
+  assert.deepEqual(await play("take sword"), ["Pay first."]);
+  assert.equal(Thing.findByName("sword").getLocation().name, "start");
+  assert.ok((await play("take all")).includes("Pay first."));
+  assert.equal(Thing.findByName("sword").getLocation().name, "start");
+
+  setMoney(100);
+  assert.deepEqual(await play("take sword"), ["You take the sword."]);
+  assert.equal(Thing.findByName("sword").LocationId, story.getMainCharacter().InventoryId);
+});
+
+test("examine always describes the thing", async () => {
+  await add(ids.examine, { conditions: atLeast(100), otherwiseText: "You cannot afford it." });
+  const printed = await play("examine sword");
+  assert.deepEqual(printed.slice(1), ["It costs 10 of your 15 coins.", "You cannot afford it."]);
+});
+
+test("the verbs used alone, and those with two names, have conditions too", async () => {
+  const effects = { conditions: atLeast(10), ...spend(10), otherwiseText: "No." };
+  await save("zero-location-on-variable", { ActionId: ids.count, StatusId: ids.room, ...effects });
+  assert.deepEqual(await play("count"), ["Done."]);
+  assert.ok((await play("look")).some((text) => text.startsWith("A shop. You have 5 coins, and {nothing}.")));
+  assert.deepEqual(await play("count"), ["No."]);
+
+  await save("thing-thing-on-variable", {
+    ActionId: ids.swap,
+    PrepositionId: ids.with,
+    ComplementStatusId: ids.sword,
+    SupplementStatusId: ids.purse,
+    ...effects,
+  });
+  assert.deepEqual(await play("swap sword with purse"), ["No."]);
+  setMoney(10);
+  assert.ok(!(await play("swap sword with purse")).includes("No."));
+  assert.equal(money(), 0);
+});
+
+test("a status inherits the conditions, and can negate the action", async () => {
+  await add(ids.buy, { conditions: atLeast(100), otherwiseText: "No." });
+  Thing.findByName("sword").update({ StatusId: ids.swordSold });
+  assert.deepEqual(await play("buy sword"), ["No."]);
+  await add(ids.buy, { ComplementStatusId: ids.swordSold, BeforeStatusId: ids.swordSold, negated: true });
+  assert.deepEqual(await play("buy sword"), ["You can't do that."]);
+});
+
+test("the values are in the saved games, and restart brings them back", async () => {
+  setMoney(3);
+  const saved = JSON.parse(SaveGame.saveFileContents());
+  setMoney(4);
+  SaveGame.loadFromFile(JSON.stringify(saved));
+  assert.equal(money(), 3);
+
+  answerNext(true);
+  await play("restart");
+  assert.equal(money(), 15);
+  // saved before the story had variables
+  delete saved.deltas.Variable;
+  SaveGame.loadFromFile(JSON.stringify(saved));
+  assert.equal(money(), 15);
+});
+
+test("only the names of the variables are replaced in a text", () => {
+  const variables = [
+    { name: "gold_2", value: -3 },
+    { name: "お金", value: 7 },
+  ];
+  assert.equal(fillPlaceholders("{GOLD_2} {お金} { gold_2 } {x} {}", variables), "-3 7 { gold_2 } {x} {}");
+  assert.equal(fillPlaceholders(null, variables), null);
+});
+
+// from here on the story is open in the builder
+
+test("variables: the pages of the texts have the values", async () => {
+  await loadInBuilder(zip);
+  await save("text-group", {
+    id: story.introId,
+    name: "intro",
+    texts: [{ text: "You start with {money}.", position: 0 }],
+  });
+  const printed = [];
+  const listener = (text) => printed.push(text);
+  page.on("terminal-print", listener);
+  await open(await page.invoke("save-story-zip"));
+  page.off("terminal-print", listener);
+  assert.ok(printed.includes("You start with 15."));
+  assert.ok((await play("memory 1")).some((text) => text.includes("You start with 15.")));
+});
+
+test("variables: what cannot be saved", async () => {
+  await loadInBuilder(zip);
+  for (const name of ["", " ", "two words", "{x}", "MONEY"]) await assert.rejects(save("variable", { name }), name);
+  await assert.rejects(save("variable", { name: "half", value: 0.5 }), /whole number/);
+  const [rule] = atLeast(1);
+  for (const wrong of [{ operator: "~" }, { value: "1" }, { VariableId: 999 }, { type: "magic" }]) {
+    await assert.rejects(add(ids.buy, { conditions: [{ ...rule, ...wrong }] }), JSON.stringify(wrong));
+  }
+  for (const wrong of [{ operator: "~" }, { value: null }, { VariableId: 999 }, { VariableId: null }]) {
+    await assert.rejects(addOnVariable(ids.buy, { ...spend(1), ...wrong }), JSON.stringify(wrong));
+  }
+  assert.equal(ThingOnThing.findAll().length, 0);
+  assert.equal(variableConsequences.ThingOnVariable.findAll().length, 0);
+});
+
+test("variables: renaming changes the texts, and undo brings them back", async () => {
+  await loadInBuilder(zip);
+  const id = await add(ids.buy, { conditions: atLeast(1), otherwiseText: "{money}!" });
+  await save("variable", { id: ids.money, name: "coins" });
+  assert.equal((await findEntity("thing-status", ids.sword)).description, "It costs 10 of your {coins} coins.");
+  assert.equal((await findEntity("thing-on-thing", id)).otherwiseText, "{coins}!");
+  await page.invoke("undo");
+  assert.equal((await findEntity("variable", ids.money)).name, "money");
+  assert.equal((await findEntity("thing-on-thing", id)).otherwiseText, "{money}!");
+});
+
+test("variables: one which is used cannot be deleted", async () => {
+  await loadInBuilder(zip);
+  const change = await addOnVariable(ids.buy, spend(1));
+  await assert.rejects(deleteEntity("variable", ids.money), /used by a consequence of "sword"/);
+  await deleteEntity("thing-on-variable", change);
+  const id = await add(ids.buy, { conditions: atLeast(1) });
+  await assert.rejects(deleteEntity("variable", ids.money), /used by a consequence of "sword" \(initial\)/);
+  await save("thing-on-thing", { id, conditions: [] });
+  assert.equal((await findEntity("thing-on-thing", id)).conditions, null);
+  await deleteEntity("variable", ids.money);
+  assert.equal(await findEntity("variable", ids.money), null);
+});
+
+test("variables: a new one can be saved together with the consequence which uses it", async () => {
+  await loadInBuilder(zip);
+  const conditions = [{ type: "variable", VariableId: -1, operator: "<", value: 3 }];
+  const change = { VariableId: -1, operator: "+", value: 1, conditions };
+  const data = { ActionId: ids.buy, ComplementStatusId: ids.sword, ...change };
+  const { savedIds } = await saveChanges(
+    { action: "save", type: "variable", data: { id: -1, name: "score" } },
+    { action: "save", type: "thing-on-variable", data },
+  );
+  assert.equal((await findEntity("variable", savedIds[0])).value, 0);
+  const saved = await findEntity("thing-on-variable", savedIds[1]);
+  assert.deepEqual([saved.VariableId, saved.conditions[0].VariableId], [savedIds[0], savedIds[0]]);
+});
+
+test("variables: a story without them can be opened, and one with unknown conditions is refused", async () => {
+  await loadInBuilder(zip);
+  const id = await add(ids.buy, { conditions: atLeast(1) });
+  const change = async (edit) => {
+    const files = await JSZip.loadAsync(await page.invoke("save-story-zip"));
+    const [file] = files.file(/story.json$/);
+    const content = JSON.parse(await file.async("string"));
+    edit(content.db.tables);
+    files.file(file.name, JSON.stringify(content));
+    return files.generateAsync({ type: "arraybuffer" });
+  };
+  const older = await change((tables) => {
+    delete tables.Variable;
+    for (const table of Object.keys(variableConsequences)) delete tables[table];
+    for (const field of ["conditions", "otherwiseText"]) delete tables.ThingOnThing.by.id[id][field];
+  });
+  const newer = await change((tables) => (tables.ThingOnThing.by.id[id].conditions[0].type = "magic"));
+  await assert.rejects(loadInBuilder(newer), /"magic" is not a condition/);
+  await loadInBuilder(older);
+  assert.deepEqual(Variable.findAll(), []);
+  await save("variable", { name: "money" });
+});

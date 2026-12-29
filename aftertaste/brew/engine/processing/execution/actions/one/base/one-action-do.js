@@ -6,16 +6,27 @@ const { CharacterOnThing } = require("../../../../../adb/entities/character-on-t
 const { ThingOnCharacter } = require("../../../../../adb/entities/thing-on-character");
 const { ThingOnLocation } = require("../../../../../adb/entities/thing-on-location");
 const { ThingOnThing } = require("../../../../../adb/entities/thing-on-thing");
+const { variableConsequences } = require("../../../../../adb/entities/variable-consequences");
 const { WordEntityType } = require("../../../../../adb/entities/word");
 const story = require("../../../../../game/story");
 const { mainLog } = require("../../../../../utils/log");
-const { findConsequences, hasConsequences, applyConsequences } = require("../../consequences");
+const { findConsequences, hasConsequences, planConsequences, applyConsequences } = require("../../consequences");
 const { OneActionExecutor } = require("./one-action-executor");
 
 /** The entities of the consequences, by type of the complement and of the target */
 const CONSEQUENCES = {
-  [WordEntityType.thing]: { thing: ThingOnThing, location: ThingOnLocation, character: ThingOnCharacter },
-  [WordEntityType.character]: { thing: CharacterOnThing, location: CharacterOnLocation, character: CharacterOnCharacter },
+  [WordEntityType.thing]: {
+    thing: ThingOnThing,
+    location: ThingOnLocation,
+    character: ThingOnCharacter,
+    variable: variableConsequences.ThingOnVariable,
+  },
+  [WordEntityType.character]: {
+    thing: CharacterOnThing,
+    location: CharacterOnLocation,
+    character: CharacterOnCharacter,
+    variable: variableConsequences.CharacterOnVariable,
+  },
 };
 
 class OneActionDo extends OneActionExecutor {
@@ -38,10 +49,14 @@ class OneActionDo extends OneActionExecutor {
           thing: entities.thing.findAllByParts(verbCanonical, status),
           location: entities.location.findAllByParts(verbCanonical, status),
           character: entities.character.findAllByParts(verbCanonical, status),
+          variable: entities.variable.findAllByParts(verbCanonical, status),
         }))
-      : { thing: [], location: [], character: [] };
+      : { thing: [], location: [], character: [], variable: [] };
+    const plan = planConsequences(consequences);
+    if (plan.isRefused) return this.refusedResults(plan.texts);
+    this.executeVerb();
     if (hasConsequences(consequences)) this.doable = true;
-    const { refresh, texts, transition, finale } = applyConsequences(consequences);
+    const { refresh, texts, transition, finale } = applyConsequences(plan.consequences);
 
     let results = null;
     if (this.doable) {
@@ -65,6 +80,9 @@ class OneActionDo extends OneActionExecutor {
     results.texts.push(...texts);
     return results;
   }
+
+  /** What the verb does by itself, before the consequences. It is not called if their conditions stop the action */
+  executeVerb() {}
 
   doneFeedback() {
     return i18n.__("done_1", this.verb.getCanonical().text, this.nameText(this.cName, this.complementReference));

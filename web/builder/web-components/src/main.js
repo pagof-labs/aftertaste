@@ -17,6 +17,7 @@ import EditTextForm from "./lib/edit/EditTextForm.svelte";
 import EditTextGroupForm from "./lib/edit/EditTextGroupForm.svelte";
 import EditThingForm from "./lib/edit/EditThingForm.svelte";
 import EditThingStatus from "./lib/edit/EditThingStatus.svelte";
+import EditVariableForm from "./lib/edit/EditVariableForm.svelte";
 import EditWordForm from "./lib/edit/EditWordForm.svelte";
 import EntityTreeView from "./lib/EntityTreeView.svelte";
 import EntityListCard from "./lib/EntityListCard.svelte";

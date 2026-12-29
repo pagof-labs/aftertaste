@@ -6,6 +6,20 @@ are summarized.
 
 ## [Unreleased]
 
+### Added
+
+- Variables: numbers of the story, such as the money or a score. The texts show them with `{money}`, and the saved games keep
+  them. Version 2.2.2 and the previous ones open a story which has them, but ignore them.
+- Builder: a consequence can have a variable as its target, to change its value. All the consequences can have conditions on the
+  variables, and an answer for when they are false.
+- Builder: the consequences of an action with the same conditions are shown together, and "Add with same conditions" adds another
+  one.
+- Builder: while you debug a story, the values of the variables are next to the script.
+
+### Changed
+
+- Builder: "Add Consequence" next to an action shows the action as a text, instead of the fields which are already filled in.
+
 ## [2.2.2] - 2026-12-29
 
 ### Changed

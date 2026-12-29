@@ -4,6 +4,8 @@
  */
 
 import { consequenceTypes } from "../../../../../../aftertaste/brew/engine/adb/consequence-types.js";
+import { usesVariable } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
+import { isSameVariable, isVariableName } from "../../../../../../aftertaste/brew/engine/utils/variable-names.js";
 import { INITIAL_STATUS, isInitial, resolveInherited, retargetThis } from "../../../../../../aftertaste/brew/engine/adb/inheritance.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 
@@ -55,9 +57,15 @@ export const toConsequenceRow = (c) => ({
     c.target !== "location" && !c.anyStatus && c.AfterStatusId === c.BeforeStatusId ? null : (c.AfterStatusId ?? null),
   afterVisibility: c.afterVisibility ?? null,
   ToLocationId: c.ToLocationId ?? null,
+  // only if the target is a variable
+  VariableId: c.VariableId ?? null,
+  operator: c.operator ?? null,
+  value: c.value ?? null,
   afterText: c.afterText || "",
   TransitionId: c.TransitionId ?? null,
   FinaleId: c.FinaleId ?? null,
+  conditions: c.conditions?.length > 0 ? c.conditions : null,
+  otherwiseText: (c.conditions?.length > 0 && c.otherwiseText) || "",
   negated: c.negated ?? false,
   form: c.form
 });
@@ -143,6 +151,8 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
   let newTextGroups = $state.raw([]);
   // Words created from the actions, as newLocations: { id, name, type }
   let newWords = $state.raw([]);
+  // Variables created from the consequences, as newLocations
+  let newVariables = $state.raw([]);
   // Changed images of the location statuses: { statusId, dataUrl }, where dataUrl is null if the image was removed
   let images = $state.raw([]);
   // Statuses deleted by the user, but still saved
@@ -209,14 +219,15 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
             )
         ),
     isRowValid: (row) => !row.form,
-    toSaveOperation: ({ key, savedType, type, isZeroAction, supplement, target, form, afterText, ...data }, statusId) => ({
+    toSaveOperation: ({ key, savedType, type, isZeroAction, supplement, target, form, afterText, otherwiseText, ...data }, statusId) => ({
       action: "save",
       type,
       data: {
         ...data,
         id: type === savedType ? data.id : null,
         [getOwnerColumn(type)]: statusId,
-        afterText: afterText || null
+        afterText: afterText || null,
+        otherwiseText: otherwiseText || null
       }
     }),
     toDeleteOperation: ({ savedType, id }) => ({ action: "delete", type: savedType, id })
@@ -247,6 +258,20 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
     return isUsed ? "A word with this text already exists" : "";
   };
 
+  const usedNewVariables = $derived.by(() => {
+    if (newVariables.length === 0) return newVariables;
+    return newVariables.filter(({ id }) => consequences.changedRows.some((row) => usesVariable(row, id)));
+  });
+
+  /** What is wrong with the name of a new variable, or an empty string */
+  const getVariableError = (id) => {
+    const variable = newVariables.find((other) => other.id === id);
+    if (!variable) return "";
+    if (!isVariableName(variable.name)) return "Only letters, digits and _";
+    const others = [...(dataMap.get("variable") || []), ...usedNewVariables.filter((other) => other.id !== id)];
+    return others.some(({ name }) => isSameVariable(name, variable.name)) ? "A variable with this name already exists" : "";
+  };
+
   const isDirty = $derived(
     directions.length > 0 || images.length > 0 || possibilities.isDirty || consequences.isDirty
   );
@@ -254,7 +279,8 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
     directions.every((d) => d.locationId || !d.verbId) &&
       possibilities.isValid &&
       consequences.isValid &&
-      usedNewWords.every(({ id }) => !getWordError(id))
+      usedNewWords.every(({ id }) => !getWordError(id)) &&
+      usedNewVariables.every(({ id }) => !getVariableError(id))
   );
 
   const withoutDirection = (statusId, directionId) =>
@@ -354,6 +380,7 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
     newLocations = [];
     newTextGroups = [];
     newWords = [];
+    newVariables = [];
     images = [];
     possibilities.reset();
     consequences.reset();
@@ -364,7 +391,7 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
     get isDirty() {
       return isDirty;
     },
-    /** False if a direction has no location, a possibility has no action, a consequence is incomplete, or a new word already exists */
+    /** False if a direction has no location, a possibility has no action, a consequence is incomplete, or a new word or variable is wrong */
     get isValid() {
       return isValid;
     },
@@ -435,6 +462,21 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
       return word && { id, text: word.name, type: word.type, CanonicalId: id };
     },
     getWordError,
+
+    /** The variables which will be created when the form is saved, because a consequence uses them: { id, name } */
+    get newVariables() {
+      return usedNewVariables;
+    },
+    /** Creates a variable for a consequence, and returns its temporary id */
+    createVariable(name) {
+      const id = --lastTemporaryId;
+      newVariables = [...newVariables, { id, name }];
+      return id;
+    },
+    renameVariable(id, name) {
+      newVariables = newVariables.map((variable) => (variable.id === id ? { id, name } : variable));
+    },
+    getVariableError,
 
     /** The changed image of a status, or undefined if it has not changed */
     getImage: (statusId) => images.find((i) => i.statusId === statusId),
@@ -574,10 +616,11 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
       version++;
     },
 
-    /** The new text groups and words, to save before the statuses and what they have, which refer to their temporary ids */
+    /** The new text groups, words and variables, to save before the statuses and what they have, which refer to their temporary ids */
     getNewEntityOperations: () => [
       ...usedNewTextGroups.map(({ id, name }) => ({ action: "save", type: "text-group", data: { id, name } })),
-      ...usedNewWords.map(({ id, name, type }) => ({ action: "save", type: "word", data: { id, text: name, type } }))
+      ...usedNewWords.map(({ id, name, type }) => ({ action: "save", type: "word", data: { id, text: name, type } })),
+      ...usedNewVariables.map(({ id, name }) => ({ action: "save", type: "variable", data: { id, name } }))
     ],
     /**
      * What to save, after the statuses. The new ones are referred to by their temporary ids

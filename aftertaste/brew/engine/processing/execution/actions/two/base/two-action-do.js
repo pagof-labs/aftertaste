@@ -12,10 +12,11 @@ const { ThingCharacterOnThing } = require("../../../../../adb/entities/thing-cha
 const { ThingThingOnCharacter } = require("../../../../../adb/entities/thing-thing-on-character");
 const { ThingThingOnLocation } = require("../../../../../adb/entities/thing-thing-on-location");
 const { ThingThingOnThing } = require("../../../../../adb/entities/thing-thing-on-thing");
+const { variableConsequences } = require("../../../../../adb/entities/variable-consequences");
 const { WordEntityType } = require("../../../../../adb/entities/word");
 const story = require("../../../../../game/story");
 const { mainLog } = require("../../../../../utils/log");
-const { findConsequences, hasConsequences, applyConsequences } = require("../../consequences");
+const { findConsequences, hasConsequences, planConsequences, applyConsequences } = require("../../consequences");
 const { TwoActionExecutor } = require("./two-action-executor");
 
 class TwoActionEntityMap {
@@ -25,11 +26,13 @@ class TwoActionEntityMap {
         [WordEntityType.character]: CharacterCharacterOnCharacter,
         [WordEntityType.location]: CharacterCharacterOnLocation,
         [WordEntityType.thing]: CharacterCharacterOnThing,
+        variable: variableConsequences.CharacterCharacterOnVariable,
       },
       [WordEntityType.thing]: {
         [WordEntityType.character]: CharacterThingOnCharacter,
         [WordEntityType.location]: CharacterThingOnLocation,
         [WordEntityType.thing]: CharacterThingOnThing,
+        variable: variableConsequences.CharacterThingOnVariable,
       },
     },
     [WordEntityType.thing]: {
@@ -37,11 +40,13 @@ class TwoActionEntityMap {
         [WordEntityType.character]: ThingCharacterOnCharacter,
         [WordEntityType.location]: ThingCharacterOnLocation,
         [WordEntityType.thing]: ThingCharacterOnThing,
+        variable: variableConsequences.ThingCharacterOnVariable,
       },
       [WordEntityType.thing]: {
         [WordEntityType.character]: ThingThingOnCharacter,
         [WordEntityType.location]: ThingThingOnLocation,
         [WordEntityType.thing]: ThingThingOnThing,
+        variable: variableConsequences.ThingThingOnVariable,
       },
     },
   };
@@ -78,9 +83,12 @@ class TwoActionDo extends TwoActionExecutor {
       thing: find(WordEntityType.thing, status),
       location: find(WordEntityType.location, status),
       character: find(WordEntityType.character, status),
+      variable: find("variable", status),
     }));
+    const plan = planConsequences(consequences);
+    if (plan.isRefused) return this.refusedResults(plan.texts);
     if (hasConsequences(consequences)) this.doable = true;
-    const { refresh, texts, transition, finale } = applyConsequences(consequences);
+    const { refresh, texts, transition, finale } = applyConsequences(plan.consequences);
 
     let results = null;
     if (this.doable) {

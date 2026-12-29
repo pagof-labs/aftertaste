@@ -16,6 +16,7 @@ let {
   characters = [],
   words = [],
   textGroups = [],
+  variables = [],
   edit = (name, type, entity) => {}
 } = $props();
 
@@ -117,6 +118,14 @@ const textgroupEdit = (entity) => {
 const textgroupAdd = () => {
   edit("", "text group", null);
 }
+
+const variableEdit = (entity) => {
+  edit(entity.name, "variable", entity);
+}
+
+const variableAdd = () => {
+  edit("", "variable", null);
+}
 </script>
 
 <div class="container-fluid">
@@ -148,7 +157,7 @@ const textgroupAdd = () => {
                       edit={characterEdit}
                       add={characterAdd} />
     </div>
-    <div class="col-8">
+    <div class="col-6">
       <EntityListCard collectionLabel="Words"
                       entityLabel="Word"
                       entityType="word"
@@ -159,7 +168,7 @@ const textgroupAdd = () => {
                       add={wordAdd}
                       filter={wordFilter} />
     </div>
-    <div class="col-4">
+    <div class="col-3">
       <EntityListCard collectionLabel="Text groups"
                       entityLabel="Text group"
                       entityType="text-group"
@@ -167,6 +176,15 @@ const textgroupAdd = () => {
                       {loading}
                       edit={textgroupEdit}
                       add={textgroupAdd} />
+    </div>
+    <div class="col-3">
+      <EntityListCard collectionLabel="Variables"
+                      entityLabel="Variable"
+                      entityType="variable"
+                      entities={variables}
+                      {loading}
+                      edit={variableEdit}
+                      add={variableAdd} />
     </div>
   </div>
 </div>

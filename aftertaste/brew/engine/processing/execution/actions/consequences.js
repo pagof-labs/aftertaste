@@ -1,4 +1,6 @@
+const { Variable } = require("../../../adb/entities/variable");
 const { retargetThis } = require("../../../adb/inheritance");
+const { conditionTypes, variableOperations } = require("../../../adb/rule-types");
 const story = require("../../../game/story");
 
 /**
@@ -64,18 +66,81 @@ const applyConsequenceOnCharacter = (action, before) => {
   }
 };
 
+const applyConsequenceOnVariable = ({ operator, value }, before) => {
+  before.update({ value: variableOperations[operator].apply(before.value, value) });
+};
+
+/** Whether a target with statuses is in the right one, or can be in any */
+const isInStatus = (action, entity) => action.anyStatus || entity.StatusId == action.BeforeStatusId;
+
 const TARGETS = [
-  { target: "thing", getEntity: (status) => status.getThing(), apply: applyConsequenceOnThing },
-  { target: "location", getEntity: (status) => status.getLocation(), apply: applyConsequenceOnLocation },
-  { target: "character", getEntity: (status) => status.getCharacter(), apply: applyConsequenceOnCharacter },
+  {
+    target: "thing",
+    getEntity: (action) => action.getBeforeStatus().getThing(),
+    isReady: isInStatus,
+    apply: applyConsequenceOnThing,
+  },
+  {
+    target: "location",
+    getEntity: (action) => action.getBeforeStatus().getLocation(),
+    isReady: isInStatus,
+    apply: applyConsequenceOnLocation,
+  },
+  {
+    target: "character",
+    getEntity: (action) => action.getBeforeStatus().getCharacter(),
+    isReady: isInStatus,
+    apply: applyConsequenceOnCharacter,
+  },
+  {
+    target: "variable",
+    getEntity: (action) => action.getVariable(),
+    isReady: (action, entity) => entity != null,
+    apply: applyConsequenceOnVariable,
+  },
 ];
 
 /** Whether there is any consequence, also if it cannot happen because its target has another status */
 exports.hasConsequences = (consequences) => TARGETS.some(({ target }) => consequences[target].length > 0);
 
+/** What the conditions can read: see rule-types.js */
+const game = { getValue: (id) => Variable.findById(id)?.value };
+
+/**
+ * Checks the conditions of all the consequences of a command. To be called before anything changes: a consequence which
+ * spends the money must not make the conditions of the next ones false
+ * @param {Object<string, Object[]>} consequences - By type of the target
+ * @returns {{ isRefused: boolean, texts: string[], consequences: Object<string, Object[]> }} The consequences without those
+ *   whose conditions are false. If nothing else can happen now the action is refused, and `texts` has the reasons which the
+ *   author wrote: then nothing must be applied
+ */
+exports.planConsequences = (consequences) => {
+  const allowed = {};
+  const texts = [];
+  let isStopped = false;
+  let isPossible = false;
+
+  for (const { target, getEntity, isReady } of TARGETS) {
+    allowed[target] = consequences[target].filter((action) => {
+      const isTrue = (action.conditions ?? []).every((condition) => conditionTypes[condition.type].test(condition, game));
+      if (isReady(action, getEntity(action))) {
+        if (isTrue) {
+          isPossible = true;
+        } else {
+          isStopped = true;
+          if (action.otherwiseText && !texts.includes(action.otherwiseText)) texts.push(action.otherwiseText);
+        }
+      }
+      return isTrue;
+    });
+  }
+
+  return { isRefused: isStopped && !isPossible, texts, consequences: allowed };
+};
+
 /**
  * Applies the consequences whose target is in the right status, or can be in any
- * @param {Object<string, Object[]>} consequences - By type of the target
+ * @param {Object<string, Object[]>} consequences - By type of the target, from planConsequences
  * @returns {{ refresh: boolean, texts: string[], transition: TextGroup|null, finale: TextGroup|null }} refresh is true if
  *   the location must be described again
  */
@@ -84,10 +149,10 @@ exports.applyConsequences = (consequences) => {
   const locationId = mainCharacter.LocationId;
   const results = { refresh: false, texts: [], transition: null, finale: null };
 
-  for (const { target, getEntity, apply } of TARGETS) {
+  for (const { target, getEntity, isReady, apply } of TARGETS) {
     for (const action of consequences[target]) {
-      const before = getEntity(action.getBeforeStatus());
-      if (!action.anyStatus && before.StatusId != action.BeforeStatusId) continue;
+      const before = getEntity(action);
+      if (!isReady(action, before)) continue;
       apply(action, before);
       if (action.afterText != null) results.texts.push(action.afterText);
       results.transition = action.getTransition() ?? results.transition;

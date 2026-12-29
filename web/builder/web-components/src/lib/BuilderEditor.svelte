@@ -23,6 +23,7 @@ const things = $derived(dataMap.get("thing") ?? []);
 const characters = $derived(dataMap.get("character") ?? []);
 const words = $derived(dataMap.get("word") ?? []);
 const textGroups = $derived(dataMap.get("text-group") ?? []);
+const variables = $derived(dataMap.get("variable") ?? []);
 const locationStatuses = $derived(dataMap.get("location-status") ?? []);
 const thingStatuses = $derived(dataMap.get("thing-status") ?? []);
 const characterStatuses = $derived(dataMap.get("character-status") ?? []);
@@ -175,6 +176,7 @@ $effect(() => {
             {characters}
             {words}
             {textGroups}
+            {variables}
             {entityFolders}
             folderExpansion={story?.folderExpansion}
             {loading}
@@ -189,6 +191,7 @@ $effect(() => {
           {characters}
           {words}
           {textGroups}
+          {variables}
           {loading}
           {edit}
         ></bwc-entity-card-view>

@@ -47,8 +47,9 @@ const canDelete = $derived(!entity?.protected && !entity?.reserved);
 const handleDelete = async () => {
   if (isSaving) return;
   const name = `${type.replace(/-/g, " ")} "${entity.name ?? entity.text}"`;
-  const list = DELETED_WITH[type].map((item) => `- ${item}`).join("\n");
-  if (!confirm(`Are you sure you want to delete the ${name}?\n\nThese will be deleted as well, if present:\n${list}`)) return;
+  const list = DELETED_WITH[type]?.map((item) => `- ${item}`).join("\n");
+  const others = list ? `\n\nThese will be deleted as well, if present:\n${list}` : "";
+  if (!confirm(`Are you sure you want to delete the ${name}?${others}`)) return;
   isSaving = true;
   try {
     const deleted = await saveChanges([{ action: "delete", type, id: entity.id }], `Failed to delete the ${name}`);

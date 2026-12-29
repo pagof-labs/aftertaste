@@ -1,0 +1,77 @@
+const { DataTypes } = require("../../../../adb/adb");
+const { ADBEntityDefinition } = require("../../../../adb/adb-entity-definition");
+const {
+  ADBOneActionConsequenceEntityDecorator,
+  ADBTwoActionConsequenceEntityDecorator,
+  ADBZeroActionConsequenceEntityDecorator,
+} = require("../abstractions/adb-action-consequence-entity-decorators");
+const { addConditionColumns } = require("../abstractions/adb-condition-columns");
+const { consequenceTypes } = require("../consequence-types");
+const { CharacterStatus } = require("./character-status");
+const { LocationStatus } = require("./location-status");
+const { TextGroup } = require("./text-group");
+const { ThingStatus } = require("./thing-status");
+const { Variable } = require("./variable");
+const { Word } = require("./word");
+
+const STATUSES = { thing: ThingStatus, location: LocationStatus, character: CharacterStatus };
+
+function getDecorator({ isZeroAction, supplement }) {
+  if (isZeroAction) return ADBZeroActionConsequenceEntityDecorator;
+  return supplement ? ADBTwoActionConsequenceEntityDecorator : ADBOneActionConsequenceEntityDecorator;
+}
+
+class VariableConsequenceDefinition extends ADBEntityDefinition {
+  constructor(type) {
+    super();
+    this.type = type;
+  }
+
+  tableName() {
+    return this.type.entityName;
+  }
+
+  definition() {
+    let columns = super.definition();
+
+    // how the variable changes: see variableOperations in rule-types.js
+    columns.operator = DataTypes.STRING;
+    columns.value = DataTypes.INTEGER;
+    columns.afterText = DataTypes.TEXT;
+    columns.negated = DataTypes.BOOLEAN;
+    addConditionColumns(columns);
+
+    return columns;
+  }
+
+  decorators() {
+    let decorators = super.decorators();
+
+    decorators.push(getDecorator(this.type));
+
+    return decorators;
+  }
+}
+
+function createEntity(type) {
+  const Entity = new VariableConsequenceDefinition(type).createTable();
+
+  Entity.belongsTo(Word, { as: "Action" });
+  Entity.belongsTo(STATUSES[type.owner], { as: type.ownerColumn.replace(/Id$/, "") });
+  if (type.supplement) {
+    Entity.belongsTo(Word, { as: "Preposition" });
+    Entity.belongsTo(STATUSES[type.supplement], { as: "SupplementStatus" });
+  }
+  Entity.belongsTo(Variable, { as: "Variable" });
+  Entity.belongsTo(TextGroup, { as: "Transition" });
+  Entity.belongsTo(TextGroup, { as: "Finale" });
+
+  return Entity;
+}
+
+/** The entities of the consequences which change a variable, by name, e.g. ThingOnVariable or ZeroLocationOnVariable */
+exports.variableConsequences = Object.freeze(
+  Object.fromEntries(
+    consequenceTypes.filter(({ target }) => target === "variable").map((type) => [type.entityName, createEntity(type)]),
+  ),
+);

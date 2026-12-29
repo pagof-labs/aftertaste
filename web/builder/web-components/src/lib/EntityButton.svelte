@@ -93,6 +93,13 @@ function handleDrag() {
         --dark: 10%;
     }
 
+    .btn-entity[data-type="variable"] { /* green */
+        --hue: 150;
+        --saturation: 60%;
+        --light: 65%;
+        --dark: 10%;
+    }
+
     .btn-entity.protected {
         --text-color: #ffd60a;
     }

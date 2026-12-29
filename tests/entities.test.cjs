@@ -186,10 +186,14 @@ for (const { type, owner, ownerColumn, supplement, target } of consequenceTypes)
     const data = {
       ActionId: action.id,
       [ownerColumn]: await statusOf(owner),
-      BeforeStatusId: await statusOf(target),
-      AfterStatusId: await statusOf(target),
       afterText: "Done.",
     };
+    if (target === "variable") {
+      const variable = (await all("variable"))[0] ?? (await save("variable", { name: "counter" }));
+      Object.assign(data, { VariableId: variable.id, operator: "+", value: 1 });
+    } else {
+      Object.assign(data, { BeforeStatusId: await statusOf(target), AfterStatusId: await statusOf(target) });
+    }
     if (supplement)
       Object.assign(data, { PrepositionId: preposition.id, SupplementStatusId: await statusOf(supplement) });
     await remove(type, await createAndUpdate(type, data, { afterText: "Changed." }));

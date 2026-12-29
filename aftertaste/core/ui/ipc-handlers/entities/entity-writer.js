@@ -2,6 +2,7 @@ const { getEntityRepo } = require("../../../../brew/engine/adb/aftertaste-adb");
 const { Character } = require("../../../../brew/engine/adb/entities/character");
 const { normalizePath } = require("../../../../brew/engine/adb/entities/entity-folder");
 const { Location } = require("../../../../brew/engine/adb/entities/location");
+const { mapReferences } = require("../../../../brew/engine/adb/rule-types");
 const { LocationStatus } = require("../../../../brew/engine/adb/entities/location-status");
 const story = require("../../../../brew/engine/game/story");
 const { getStatusImageName } = require("../../../../brew/engine/utils/image-names");
@@ -158,12 +159,15 @@ class TemporaryIds {
     return resolved;
   }
 
-  /** The data of an entity, with the ids of its relations */
+  /** The data of an entity, with the ids of its relations and of its conditions */
   resolveRelations(type, data) {
     const resolved = { ...data };
     for (const { name, type: relatedType } of getDefinition(type).relations ?? []) {
       const column = `${name}Id`;
       if (column in resolved) resolved[column] = this.resolve(relatedType, resolved[column]);
+    }
+    if (Array.isArray(resolved.conditions)) {
+      resolved.conditions = mapReferences(resolved.conditions, (relatedType, id) => this.resolve(relatedType, id));
     }
     return resolved;
   }

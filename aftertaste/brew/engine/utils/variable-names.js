@@ -1,0 +1,31 @@
+// The names of the variables, and their values in the texts of the story: "You have {money} coins". Shared by the worker and
+// the page
+
+const NAME = /^[\p{L}\p{M}\p{N}_]+$/u;
+const PLACEHOLDER = /\{([\p{L}\p{M}\p{N}_]+)\}/gu;
+
+const isVariableName = (name) => NAME.test(name);
+
+/** Upper and lower case are the same, as in the other names */
+const isSameVariable = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+/**
+ * Writes the values in a text. What is not the name of a variable stays as it is
+ * @param {string|null} text
+ * @param {Array<{ name: string, value: number }>} variables
+ */
+function fillPlaceholders(text, variables) {
+  if (!text?.includes("{")) return text;
+  return text.replace(PLACEHOLDER, (all, name) => {
+    const variable = variables.find((other) => isSameVariable(other.name, name));
+    return variable ? String(variable.value) : all;
+  });
+}
+
+const renamePlaceholders = (text, from, to) =>
+  text.replace(PLACEHOLDER, (all, name) => (isSameVariable(name, from) ? `{${to}}` : all));
+
+exports.isVariableName = isVariableName;
+exports.isSameVariable = isSameVariable;
+exports.fillPlaceholders = fillPlaceholders;
+exports.renamePlaceholders = renamePlaceholders;

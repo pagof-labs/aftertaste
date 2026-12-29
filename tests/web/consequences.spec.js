@@ -346,8 +346,9 @@ test("a consequence is added to an action, which is already filled in", async ({
   const { length: before } = await group(actions, label).getByRole("button", { name: "Edit" }).all();
 
   await add.click();
-  const filled = { Action: "unlock", Preposition: "with", Type: "thing", thing: "key", "in status": "initial" };
-  for (const [name, text] of Object.entries(filled)) await expect(chosen(actions, name)).toHaveText(text);
+  // the action is only shown
+  await expect(actions.getByText(label, { exact: true })).toBeVisible();
+  for (const name of ["Action", "Preposition", "Type"]) await expect(field(actions, name)).toHaveCount(0);
   await expect(field(actions, "Target")).toHaveValue("");
   await expect(button(actions, "Done")).toBeDisabled();
   await expect(builder.saveButton()).toBeDisabled();
@@ -378,6 +379,7 @@ test("a consequence can be added only to the actions which the status has itself
   await button(wait, "Restore inherited").click();
   await button(wait, "Override").click();
   await add.click();
-  await expect(chosen(actions, "Action")).toHaveText("wait");
+  await expect(actions.getByText("wait", { exact: true })).toBeVisible();
+  await expect(field(actions, "Action")).toHaveCount(0);
   await expect(actions.getByText("while being here")).toBeVisible();
 });

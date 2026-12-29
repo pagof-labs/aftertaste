@@ -25,6 +25,7 @@ const thingStatuses = $derived(dataMap.get("thing-status") ?? []);
 const words = $derived(dataMap.get("word") ?? []);
 const memories = $derived(dataMap.get("character-x-text-group") ?? []);
 const textGroups = $derived(dataMap.get("text-group") ?? []);
+const variables = $derived(dataMap.get("variable") ?? []);
 
 // The entity as it is now, after the last save. The types of the modal have spaces instead of dashes
 const current = $derived(
@@ -50,6 +51,7 @@ function modalSizeClass(type) {
       case 'text group':
         return 'lg';
       case 'word':
+      case 'variable':
         return 'sm';
       default:
         return 'md';
@@ -161,6 +163,12 @@ function showOnMap() {
         entity={current}
         texts={texts}
         save={(entity) => saveEntity("text-group", entity)}></bwc-edit-text-group-form>
+    {:else if type === 'variable'}
+      <bwc-edit-variable-form
+        entity={current}
+        {variables}
+        save={(data) => saveEntity("variable", data)}
+        openEntity={openInstead}></bwc-edit-variable-form>
     {:else}
       {JSON.stringify(current)}
     {/if}

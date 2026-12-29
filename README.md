@@ -102,7 +102,7 @@ The stories in [resources/brew/stories](resources/brew/stories/) are examples: l
 | `test.zip`              | A short adventure which uses most of the features |
 | `test_ja.zip`           | A story in Japanese                               |
 | `test-presence.zip`     | Characters whose name is not known at first       |
-| `test-consequences.zip` | All the types of consequences                     |
+| `test-consequences.zip` | All the types of consequences, and a variable     |
 | `test-map.zip`          | All the kinds of exits, on the map of the builder |
 
 ## What a story is made of
@@ -115,6 +115,7 @@ The stories in [resources/brew/stories](resources/brew/stories/) are examples: l
   with it, and follows it when it is renamed or deleted.
 - **Text groups** are longer texts, divided in pages: the introduction, the transitions and the finales. The
   player sees their names in the list of `memory`.
+- **Variables** are numbers of the story, such as the money or a score: see [Variables](#variables).
 
 The name of a location, a thing or a character is exactly what the player types: the form shows it under the name. Names have no
 dots, which become spaces. Two things cannot have the same name, nor two locations or two characters, but a thing and a location
@@ -228,7 +229,8 @@ uses a verb alone, such as `sleep`. Each consequence has:
 
 - the **action**: a verb, alone or used with that thing or character, and for the verbs with two names also the preposition and the other thing or character, with its
   status
-- the **target**: the thing, location or character which is affected, and the status in which it must be. Choose "Any
+- the **target**: the thing, location or character which is affected, and the status in which it must be, or a
+  [variable](#variables). Choose "Any
   status" if it does not matter: for example, reading a book can make a character visible whatever its status is
 - the **effects**: a new status, a text, a transition or a finale. Things and characters can also move to a location, or
   become visible or invisible
@@ -272,6 +274,32 @@ the verb. `take all` also takes the things which no description mentions.
 
 `it`, `them`, `all`, `everything`, `again`, `g` and, in an answer, `one` need no words. If a story has a word with one of
 these texts, that word comes first.
+
+## Variables
+
+A variable is a whole number which changes during the game, such as `money`. To create one, choose "Add variable" in the menu of
+"other entities", or "New variable…" in the form of a consequence. Its name can only have letters, digits and `_`. A game starts
+with the initial value, which is 0 if you do not choose another one.
+
+- **Change it**: add a consequence with the target "variable", which adds a number, subtracts it, or sets the variable to it.
+- **Require it**: "Add condition" makes a consequence happen only if a variable has, for example, a value of at least 10. If there
+  are more conditions, all of them must be true: for a range, add "at least 5" and "at most 10".
+- **Show it**: write `{money}` in a description, in the text of a consequence or of a possibility, or in a text group. The game
+  writes the value there. If you rename the variable, the texts change too.
+
+For example, `buy sword` can have two consequences: one changes the status of the sword to `sold`, and the other subtracts 10
+from `money`, with the text "You have {money} coins left.". Both need the condition "`money` at least 10". To add the
+second one, choose "Add with same conditions": the form shows them together. Write "Otherwise, answer" in only one of them. If
+you change the conditions later, do it in each consequence.
+
+If the conditions stop all that an action can do, the action fails: the game prints the text in "Otherwise, answer" or, without
+it, "You can't do that.". Nothing changes, so a sword which cannot be paid is not taken by `take sword` either. Only `examine`
+always describes the thing, and then adds that text. If another consequence of the same action can happen, the action
+succeeds, and that text is not printed.
+
+The conditions are checked before any consequence of the action happens: they do not see the money which the action spends.
+
+The form of a variable shows what uses it. A variable which is used by a consequence cannot be deleted. The values are in the saved games.
 
 ## Possibilities
 
@@ -366,6 +394,8 @@ The script is at the bottom of the builder, with its file and the controls, whic
 - "Restart" starts the game again, and goes back to the first command.
 - "Exit" ends the session, as closing the game does: the builder shows your story again, and the game goes on as a normal one.
   If the script has unsaved changes, the builder asks whether to save them.
+
+The [variables](#variables) are next to the script, with their current values. A value which is not the initial one is yellow.
 
 "Open game" and "Open builder", next to the controls, switch between the two tabs.
 

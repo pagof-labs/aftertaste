@@ -4,6 +4,7 @@
 }}" />
 
 <script>
+import VariableName from "../VariableName.svelte";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 import { GAME_TAB, showTab } from "../../../../../common/live-link.js";
 import { liveMode } from "../../../../core/live-mode.svelte.js";
@@ -29,6 +30,13 @@ const progress = $derived(
   runner && { next: runner.position, done: runner.done, failed: runner.failed, unexpected: runner.unexpected }
 );
 const words = $derived((dataMap.get("word") ?? []).filter(({ text }) => text));
+const variables = $derived.by(() => {
+  if (!runner) return [];
+  const written = new Map((liveMode.getWritten("variable") ?? []).map(({ id, value }) => [id, value]));
+  return (dataMap.get("variable") ?? [])
+    .map(({ id, name, value }) => ({ id, name, value, initialValue: written.get(id) }))
+    .toSorted((a, b) => a.name.localeCompare(b.name));
+});
 const storyId = $derived(dataMap.get("story")?.descriptor?.refId?.artifactId ?? "story");
 
 // The rest of the page, and the forms, end where the panel starts: see app.css
@@ -110,6 +118,14 @@ const saveAndExit = async () => {
 .editor {
   height: calc(100% - 40px);
 }
+.script {
+  min-width: 0; /* the long lines scroll inside the editor */
+}
+.variables {
+  border-left: 1px solid #444;
+  overflow-y: auto;
+  width: 220px;
+}
 </style>
 
 <!-- not disabled while a command is executed: it would lose the focus at each step -->
@@ -137,7 +153,7 @@ const saveAndExit = async () => {
       <!-- it keeps its place, or the controls would move under the mouse -->
       <small class={["text-info text-nowrap", { invisible: !isScriptChanged(script) }]}>unsaved changes</small>
       <ScriptFileButtons {script} {isBusy} {save} />
-      <div class="debug-controls" role="group" aria-label="Debugger controls">
+      <div class="debug-controls mx-3" role="group" aria-label="Debugger controls">
         {#if runner.isRunning}
           {@render control("Pause", "pause-fill", "primary", () => liveMode.pause())}
         {:else}
@@ -160,6 +176,8 @@ const saveAndExit = async () => {
       >
     </div>
     <div class="editor" hidden={isCollapsed}>
+      <div class="d-flex h-100">
+      <div class="script flex-grow-1 h-100">
       {#key runner}
         <ScriptEditor
           text={runner.text}
@@ -172,6 +190,20 @@ const saveAndExit = async () => {
           onBreakpoints={(lines) => (runner.breakpoints = lines)}
         />
       {/key}
+      </div>
+      {#if variables.length > 0}
+        <ul class="variables list-unstyled small flex-shrink-0 mb-0 px-3 py-1" aria-label="Variables">
+          {#each variables as { id, name, value, initialValue } (id)}
+            <li
+              class="d-flex justify-content-between gap-2"
+              title="Initial value: {initialValue}">
+              <span class="text-truncate"><VariableName {name} /></span>
+              <strong class={{ "text-warning": value !== initialValue }}>{value}</strong>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      </div>
     </div>
   </section>
 {:else if liveMode.notice}

@@ -5,6 +5,7 @@ const { TextGroup } = require("./text-group");
 const { ADBEntityDefinition } = require("../../../../adb/adb-entity-definition");
 const { DataTypes } = require("../../../../adb/adb");
 const { ADBOneActionConsequenceEntityDecorator } = require("../abstractions/adb-action-consequence-entity-decorators");
+const { addConditionColumns } = require("../abstractions/adb-condition-columns");
 
 class CharacterOnLocationDefinition extends ADBEntityDefinition {
   tableName() {
@@ -17,6 +18,7 @@ class CharacterOnLocationDefinition extends ADBEntityDefinition {
     columns.afterText = DataTypes.TEXT;
     columns.negated = DataTypes.BOOLEAN;
     columns.anyStatus = DataTypes.BOOLEAN;
+    addConditionColumns(columns);
 
     return columns;
   }

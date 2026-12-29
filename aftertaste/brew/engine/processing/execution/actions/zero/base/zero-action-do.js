@@ -1,6 +1,7 @@
+const { variableConsequences } = require("../../../../../adb/entities/variable-consequences");
 const { zeroActionConsequences } = require("../../../../../adb/entities/zero-action-consequences");
 const { Thing } = require("../../../../../adb/entities/thing");
-const { findConsequences, hasConsequences, applyConsequences } = require("../../consequences");
+const { findConsequences, hasConsequences, planConsequences, applyConsequences } = require("../../consequences");
 const { ZeroActionExecutor } = require("./zero-action-executor");
 
 /** A verb without a complement which has no executor of its own: the possibilities or the consequences of the statuses allow it */
@@ -23,6 +24,7 @@ class ZeroActionDo extends ZeroActionExecutor {
         thing: zeroActionConsequences[`${name}Thing`].findAllByParts(verbCanonical, status),
         location: zeroActionConsequences[`${name}Location`].findAllByParts(verbCanonical, status),
         character: zeroActionConsequences[`${name}Character`].findAllByParts(verbCanonical, status),
+        variable: variableConsequences[`${name}Variable`].findAllByParts(verbCanonical, status),
       }));
     };
     const owners = [
@@ -35,6 +37,7 @@ class ZeroActionDo extends ZeroActionExecutor {
       thing: found.flatMap(({ thing }) => thing),
       location: found.flatMap(({ location }) => location),
       character: found.flatMap(({ character }) => character),
+      variable: found.flatMap(({ variable }) => variable),
     };
   }
 
@@ -43,7 +46,9 @@ class ZeroActionDo extends ZeroActionExecutor {
     if (hasConsequences(consequences)) this.doable = true;
     if (!this.doable) return this.buildResults({ success: false, feedback: this.cantDoThat() });
 
-    const { texts, ...changes } = applyConsequences(consequences);
+    const plan = planConsequences(consequences);
+    if (plan.isRefused) return this.refusedResults(plan.texts);
+    const { texts, ...changes } = applyConsequences(plan.consequences);
     const results = this.buildResults({ success: true, feedback: this.doneFeedback(), ...changes });
     results.texts.push(...texts);
     return results;

@@ -107,6 +107,22 @@ The statuses inherit from the one labelled `initial` of the same entity: directi
   only says what the target is, so never compare it with the current status, or with `AfterStatusId`, without checking this.
 - An inherited consequence on "this" applies to the status which inherits it (`retargetThis`), not to `initial`.
 
+### Variables and conditions
+
+- `Variable` has only `value`: the initial one in the story, and the current one in a game. The names and the `{name}` in the texts
+  are in `brew/engine/utils/variable-names.js`.
+- A consequence can have a variable as its target (`thing-on-variable`): it has `VariableId`, `operator` and `value` instead of the
+  statuses. These entities are created together in `variable-consequences.js`.
+- All the consequences have the list `conditions`, which must be all true. The types of the conditions, and what can be done to a
+  variable, are in the tables of `brew/engine/adb/rule-types.js`, which the engine and the page share: add a new mechanic there,
+  and its fields in `ConditionList.svelte`. A story with an unknown type is refused. The steps of undo share the lists: replace
+  them, never change them.
+- `planConsequences` checks the conditions before anything changes. A verb which does something by itself, such as `take`, does it
+  in `executeVerb`, which is not called if the conditions stop the action.
+- Every text of the story which is printed in a new way must go through `Variable.fillValues`, before `knowledge.read`. Never the
+  feedback of the engine, which can repeat what the player typed. If a new field can have `{name}`, add it to `TEXT_FIELDS` of
+  `entity-types.js`, for the renames.
+
 ### Command processing
 
 In `brew/engine/processing/`, `parsing/` maps input to typed words. `execution/base/executor-factory.js` then picks an executor by matching the exact sequence of word types, with separate tables for ASCII and Japanese word order. A new sentence shape needs an entry in both tables.
@@ -135,7 +151,7 @@ What can be saved is in the table `core/ui/ipc-handlers/entities/entity-types.js
 
 To make a new entity type editable, add it to that table: this also loads it into `dataMap`. Types are in kebab-case: `thing-status` is the `ThingStatus` entity.
 
-The 27 consequence types come from `brew/engine/adb/consequence-types.js`, which drives their part of the table (`ownerColumn` is the column with the status which has the consequence); `EditStatusConsequencesForm.svelte` edits all of them. Their `afterVisibility` has three values: `true`, `false` (becomes invisible) and `null` (no change).
+The 36 consequence types come from `brew/engine/adb/consequence-types.js`, which drives their part of the table (`ownerColumn` is the column with the status which has the consequence); `EditStatusConsequencesForm.svelte` edits all of them. Their `afterVisibility` has three values: `true`, `false` (becomes invisible) and `null` (no change).
 
 ### Live mode and game scripts
 

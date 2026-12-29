@@ -12,9 +12,12 @@
  *
  * `BeforeStatusId` of a row says what the target is, and the status in which it must be. With `anyStatus` it only says what
  * the target is, and it is the initial status, which cannot be deleted.
+ *
+ * A variable has no statuses: `VariableId` is the target, and `operator` and `value` say how it changes. See rule-types.js.
  */
 const ACTORS = ["thing", "character"];
-const TARGETS = ["thing", "location", "character"];
+const OWNERS = ["thing", "location", "character"];
+const TARGETS = [...OWNERS, "variable"];
 
 const ucFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -35,12 +38,12 @@ for (const complement of ACTORS) {
           complement,
           supplement,
           target,
-        })
+        }),
       );
     }
   }
 }
-for (const owner of TARGETS) {
+for (const owner of OWNERS) {
   for (const target of TARGETS) {
     consequenceTypes.push(
       createType(["zero", owner, "on", target], {
@@ -50,7 +53,7 @@ for (const owner of TARGETS) {
         complement: null,
         supplement: null,
         target,
-      })
+      }),
     );
   }
 }

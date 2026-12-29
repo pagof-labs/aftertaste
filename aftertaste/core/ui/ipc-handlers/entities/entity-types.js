@@ -19,12 +19,15 @@
 const { getEntityRepo } = require("../../../../brew/engine/adb/aftertaste-adb");
 const { INITIAL_STATUS, isInitial } = require("../../../../brew/engine/adb/inheritance");
 const { consequenceTypes } = require("../../../../brew/engine/adb/consequence-types");
+const { checkRules, conditionTypes, usesVariable } = require("../../../../brew/engine/adb/rule-types");
 const { Character } = require("../../../../brew/engine/adb/entities/character");
 const { EntityFolder, normalizePath } = require("../../../../brew/engine/adb/entities/entity-folder");
 const { Location } = require("../../../../brew/engine/adb/entities/location");
 const { Text } = require("../../../../brew/engine/adb/entities/text");
+const { Variable } = require("../../../../brew/engine/adb/entities/variable");
 const { KIND_FLAGS, getKinds, hasKind } = require("../../../../brew/engine/adb/word-kinds");
 const { isSameName, normalizeName } = require("../../../../brew/engine/utils/entity-names");
+const { isSameVariable, isVariableName, renamePlaceholders } = require("../../../../brew/engine/utils/variable-names");
 const { Word, WordType } = require("../../../../brew/engine/adb/entities/word");
 const story = require("../../../../brew/engine/game/story");
 
@@ -314,25 +317,60 @@ const createPossibilityType = (kind) => ({
 
 // consequences ///////////////////////////////////////////////////////////////////////////////////
 
-function createConsequenceType({ owner, ownerColumn, supplement, target }) {
+/** A beforeSave for the conditions, and for the change of a variable. An empty list is the same as none */
+const checkConsequence = (target) => (data, row) => {
+  checkRules(target, { ...row, ...data });
+  for (const condition of data.conditions ?? []) {
+    for (const { name, type } of conditionTypes[condition.type].relations) {
+      const id = condition[`${name}Id`];
+      if (!getEntityRepo(type).findById(id)) throw new Error(`${type} ${id} not found`);
+    }
+  }
+  return data.conditions?.length === 0 ? { ...data, conditions: null } : data;
+};
+
+/** What a consequence can do to its target: { fields, relations } */
+function getEffects(target) {
+  if (target === "variable") {
+    return {
+      fields: { operator: null, value: null },
+      relations: [{ name: "Variable", type: "variable", required: true }],
+    };
+  }
   const isOnLocation = target === "location";
   return {
     fields: {
-      afterText: null,
-      // the status does not inherit the action. The row has no effects, and its target is the owner itself
-      negated: false,
       // the target can be in any status, and BeforeStatus is its initial one
       anyStatus: false,
       // true: becomes visible, false: becomes invisible, null: does not change
       ...(isOnLocation ? {} : { afterVisibility: null }),
     },
-    beforeSave: checkNegated(`${owner}-status`, ownerColumn),
     relations: [
-      { name: "Action", type: "word", required: true },
-      { name: ownerColumn.replace(/Id$/, ""), type: `${owner}-status`, required: true },
       { name: "BeforeStatus", type: `${target}-status`, required: true },
       // a status change is the only possible effect on a location
       { name: "AfterStatus", type: `${target}-status`, required: isOnLocation },
+      ...(isOnLocation ? [] : [{ name: "ToLocation", type: "location" }]),
+    ],
+  };
+}
+
+function createConsequenceType({ owner, ownerColumn, supplement, target }) {
+  const effects = getEffects(target);
+  return {
+    fields: {
+      afterText: null,
+      // the status does not inherit the action. The row has no effects, and its target is the owner itself
+      negated: false,
+      // see rule-types.js
+      conditions: null,
+      otherwiseText: null,
+      ...effects.fields,
+    },
+    beforeSave: (data, row) => checkConsequence(target)(checkNegated(`${owner}-status`, ownerColumn)(data, row), row),
+    relations: [
+      { name: "Action", type: "word", required: true },
+      { name: ownerColumn.replace(/Id$/, ""), type: `${owner}-status`, required: true },
+      ...effects.relations,
       ...PAGES,
       ...(supplement
         ? [
@@ -340,11 +378,62 @@ function createConsequenceType({ owner, ownerColumn, supplement, target }) {
             { name: "SupplementStatus", type: `${supplement}-status`, required: true },
           ]
         : []),
-      ...(isOnLocation ? [] : [{ name: "ToLocation", type: "location" }]),
     ],
     deletable: true,
   };
 }
+
+// variables //////////////////////////////////////////////////////////////////////////////////////
+
+// where the values of the variables can be written, by type
+const TEXT_FIELDS = Object.freeze({
+  "thing-status": ["description"],
+  "location-status": ["description"],
+  "character-status": ["description", "brief", "presence"],
+  ...Object.fromEntries(Object.keys(OWNER_COLUMNS).map((kind) => [`${kind}-status-possibility`, ["feedback"]])),
+  ...Object.fromEntries(consequenceTypes.map(({ type }) => [type, ["afterText", "otherwiseText"]])),
+  text: ["text"],
+});
+
+const variable = {
+  fields: { name: null, value: 0, builder_notes: null },
+  beforeSave(data, row) {
+    if (data.value != null && data.value !== "" && !Number.isSafeInteger(data.value)) {
+      throw new Error("the value of a variable must be a whole number");
+    }
+    if (row && (data.name === undefined || data.name === row.name)) return data;
+    const name = (data.name ?? "").trim();
+    if (!name) throw new Error("missing name");
+    if (!isVariableName(name)) throw new Error("the name of a variable can only have letters, digits and _");
+    const isTaken = Variable.findAll().some((other) => other.id !== row?.id && isSameVariable(other.name, name));
+    if (isTaken) throw new Error(`a variable named "${name}" already exists`);
+    return { ...data, name };
+  },
+  afterSave({ row, before, save }) {
+    if (!before || before.name === row.name) return;
+    for (const [type, fields] of Object.entries(TEXT_FIELDS)) {
+      for (const other of getEntityRepo(type).findAll()) {
+        const renamed = fields
+          .filter((field) => other[field])
+          .map((field) => [field, renamePlaceholders(other[field], before.name, row.name)])
+          .filter(([field, text]) => text !== other[field]);
+        if (renamed.length > 0) save(type, { id: other.id, ...Object.fromEntries(renamed) });
+      }
+    }
+  },
+  deletable: true,
+  beforeDelete({ id, name }) {
+    for (const { type, owner, ownerColumn } of consequenceTypes) {
+      const user = getEntityRepo(type)
+        .findAll()
+        .find((row) => usesVariable(row, id));
+      if (!user) continue;
+      const status = getEntityRepo(`${owner}-status`).findById(user[ownerColumn]);
+      const ownerName = getEntityRepo(owner).findById(status?.[OWNER_COLUMNS[owner]])?.name;
+      throw new Error(`"${name}" is used by a consequence of "${ownerName}" (${status?.label})`);
+    }
+  },
+};
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -441,6 +530,8 @@ const entityTypes = Object.freeze({
     ],
     deletable: true,
   },
+
+  variable,
 
   "entity-folder": {
     fields: { path: "" },

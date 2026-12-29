@@ -1,0 +1,178 @@
+// The variables: their form, the consequences which use them, and the values in the texts and in the debugger
+import { test, expect, GamePage } from "./fixtures.js";
+
+const field = (scope, name) => scope.getByLabel(name, { exact: true });
+const button = (scope, name) => scope.getByRole("button", { name, exact: true });
+
+test.beforeEach(async ({ builder }) => {
+  await builder.start("test-consequences.zip");
+  await builder.openFolders();
+});
+
+test("variables: one is created, renamed and deleted from the folders", async ({ builder, dialogs }) => {
+  const { modal } = builder;
+  await builder.add("variable");
+  await expect(builder.saveButton()).toBeDisabled();
+  for (const wrong of ["two words", "TOKENS"]) {
+    await field(modal, "Unique name *").fill(wrong);
+    await expect(modal.locator(".invalid-feedback")).toBeVisible();
+    await expect(builder.saveButton()).toBeDisabled();
+  }
+  await field(modal, "Unique name *").fill("score");
+  await field(modal, "Initial value").fill("1.5");
+  await expect(builder.saveButton()).toBeDisabled();
+  await field(modal, "Initial value").fill("-3");
+  await builder.saveButton("Save and continue").click();
+  await expect(builder.saveButton("Save and continue")).toBeDisabled();
+  await field(modal, "Builder notes").fill("Only a test.");
+  await builder.save();
+  await builder.edit("score", "variable");
+  await expect(field(modal, "Initial value")).toHaveValue("-3");
+  await expect(field(modal, "Builder notes")).toHaveValue("Only a test.");
+  dialogs.expect(/delete the variable "score"/);
+  await button(modal, "Delete").click();
+  await expect(modal).toBeHidden();
+  await expect(builder.entity("score", "variable")).toHaveCount(0);
+
+  // the texts follow the name
+  await builder.edit("tokens", "variable");
+  await field(modal, "Unique name *").fill("coins");
+  await builder.save();
+  await builder.edit("bell");
+  const actions = await builder.openStatus("initial", "Actions");
+  await expect(actions.getByText("Otherwise: It costs 10 tokens, and you have {coins}.")).toBeVisible();
+  await expect(actions.getByText("only if coins >= 10")).toBeVisible();
+  await builder.close();
+
+  await builder.edit("coins", "variable");
+  dialogs.expect(/delete the variable "coins"/);
+  dialogs.expect(/used by a consequence of/);
+  await button(modal, "Delete").click();
+  await expect(builder.saveButton()).toBeVisible();
+  await builder.close();
+  await expect(builder.entity("coins", "variable")).toHaveCount(1);
+});
+
+test("variables: one is created from a consequence, and the game uses it", async ({ builder, page }, testInfo) => {
+  await builder.edit("chest");
+  const actions = await builder.openStatus("initial", "Actions");
+  await button(actions, "Add Consequence").last().click();
+  await field(actions, "Action").selectOption({ label: "push" });
+  await field(actions, "Target").selectOption({ label: "variable" });
+  await expect(field(actions, "New status")).toHaveCount(0);
+  await expect(field(actions, "Otherwise, answer")).toHaveCount(0);
+  await field(actions, "Variable").selectOption({ label: "tokens" });
+  await field(actions, "Value").fill("1");
+  const done = button(actions, "Done");
+  await expect(done).toBeEnabled();
+
+  await button(actions, "Add condition").click();
+  const condition = actions.getByRole("group", { name: "only if 1" });
+  await expect(done).toBeDisabled();
+  await field(condition, "Variable").selectOption({ label: "New variable…" });
+  await field(condition, "New variable").fill("tokens");
+  await field(condition, "New variable").press("Enter");
+  await expect(condition.getByText("A variable with this name already exists")).toBeVisible();
+  await field(condition, "Variable").selectOption({ label: 'Rename "tokens"…' });
+  await field(condition, "New variable").fill("pushes");
+  await field(condition, "New variable").press("Enter");
+  await field(condition, "Operation").selectOption({ label: "< less than" });
+  await expect(done).toBeDisabled();
+  await field(condition, "Value").fill("1");
+  await expect(done).toBeEnabled();
+  await field(actions, "Otherwise, answer").fill("Enough: {pushes}.");
+
+  await field(actions, "Variable").last().selectOption({ label: "pushes" });
+  await field(actions, "Feedback").fill("Pushed.");
+  await done.click();
+  await expect(actions.getByText("variable pushes: add 1")).toBeVisible();
+  await expect(actions.getByText("only if pushes < 1")).toBeVisible();
+
+  // another consequence of the same action, without the conditions or with them
+  await button(actions, "Add Consequence to push this").click();
+  await expect(actions.getByText("push this", { exact: true })).toBeVisible();
+  await expect(field(actions, "Action")).toHaveCount(0);
+  await expect(actions.getByText("pushes < 1")).toHaveCount(0);
+  await expect(button(actions, "Add condition")).toBeVisible();
+  await button(actions, "Cancel").click();
+  await button(actions, "Add with same conditions").click();
+  await expect(actions.getByText("push this", { exact: true })).toBeVisible();
+  await expect(actions.getByText("pushes < 1")).toBeVisible();
+  for (const name of ["Action", "Otherwise, answer"]) await expect(field(actions, name)).toHaveCount(0);
+  await expect(button(actions, "Add condition")).toHaveCount(0);
+  await field(actions, "Target").selectOption({ label: "variable" });
+  await field(actions, "Variable").last().selectOption({ label: "tokens" });
+  await field(actions, "Operation").last().selectOption({ label: "set to" });
+  await field(actions, "Value").last().fill("7");
+  await done.click();
+  await expect(actions.getByText("variable tokens: set to 7")).toBeVisible();
+  // they are together, under the same conditions
+  await expect(actions.getByText("only if pushes < 1")).toHaveCount(1);
+  await expect(button(actions, "Add with same conditions")).toHaveCount(1);
+  await builder.save();
+  await expect(builder.entity("pushes", "variable")).toHaveCount(1);
+
+  await builder.edit("pushes", "variable");
+  const users = builder.modal.getByRole("group", { name: "Used by the things" });
+  await users.getByRole("button", { name: "chest" }).click();
+
+  // the conditions can be edited and removed, and two make a range
+  const again = await builder.openStatus("initial", "Actions");
+  for (const text of ["variable pushes: add 1", "variable tokens: set to 7"]) {
+    await button(again.locator(".list-group-item").filter({ hasText: text }), "Edit").click();
+    await field(again.getByRole("group", { name: "only if 1" }), "Value").fill("2");
+    await button(again, "Add condition").click();
+    const second = again.getByRole("group", { name: "only if 2" });
+    await expect(field(second, "Variable").locator("option:checked")).toHaveText("pushes");
+    await field(second, "Value").fill("0");
+    await button(again, "Add condition").click();
+    await button(again.getByRole("group", { name: "only if 3" }), "Remove").click();
+    await button(again, "Done").click();
+    await expect(again.getByText("only if pushes < 1")).toHaveCount(text.includes("tokens") ? 0 : 1);
+  }
+  await expect(again.getByText("only if pushes < 2 and pushes >= 0")).toHaveCount(1);
+  await builder.save();
+
+  const file = await builder.saveZip(testInfo);
+  const game = new GamePage(page);
+  await game.open();
+  await game.chooseStory(file);
+  await game.skipIntro();
+  expect(await game.command("push chest")).toContain("Pushed.");
+  expect(await game.command("push chest")).toContain("Pushed.");
+  expect(await game.command("push chest")).toBe("Enough: 2.");
+});
+
+test("variables: the debugger shows the values of the game", async ({ builder, context }) => {
+  const { page, modal } = builder;
+  await builder.menu("Story", "Debug");
+  const opening = context.waitForEvent("page");
+  await button(page, "Start debugging").click();
+  const game = new GamePage(await opening);
+  await game.waitForPrompt();
+
+  const tokens = page.getByRole("list", { name: "Variables" }).getByRole("listitem");
+  await expect(tokens).toHaveText(/^tokens\s*5$/);
+  const value = tokens.locator("strong");
+  await expect(value).not.toHaveClass(/text-warning/);
+  expect(await game.command("buy bell")).toBe("It costs 10 tokens, and you have 5.");
+  await game.command("wipe lamp");
+  await expect(tokens).toHaveText(/^tokens\s*10$/);
+  await expect(value).toHaveClass(/text-warning/);
+
+  await builder.openFolders();
+  await builder.edit("tokens", "variable");
+  await expect(field(modal, "Value in the game")).toHaveValue("10");
+  await expect(field(modal, "Value in the game")).toBeDisabled();
+  await expect(modal.getByText("Initial value: 5")).toBeVisible();
+  await game.command("buy bell");
+  await expect(field(modal, "Value in the game")).toHaveValue("0");
+  await page.screenshot({ path: test.info().outputPath("debugger.png") });
+
+  await page.locator(".debug-controls").getByRole("button", { name: "Exit", exact: true }).click();
+  await button(page.getByRole("dialog", { name: "Save the script?" }), "Don't save").click();
+  await expect(field(modal, "Initial value")).toHaveValue("5");
+  await expect(tokens).toHaveCount(0);
+  await builder.close();
+  await builder.expectNoChanges();
+});

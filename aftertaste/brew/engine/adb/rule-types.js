@@ -1,0 +1,108 @@
+/**
+ * What the consequences can require and do with the variables, shared by the worker and the page.
+ * Plain data and pure functions: do not require entities here, or they end up in the page bundles.
+ *
+ * Every consequence has the list `conditions`, or null if there are none: it happens only if they are all true. A condition is
+ * a plain object: `{ type: "variable", VariableId, operator, value }`. The lists are shared by the steps of undo: replace them,
+ * never change them.
+ *
+ * `conditionTypes` is the table of the conditions. A new kind of condition is a new entry:
+ * - `relations`: relation `name` has the `${name}Id` field, which refers to an entity of `type`. It is always required
+ * - `operators`: those which `operator` can be, with their names in the builder
+ * - `test(condition, game)`: whether it is true. `game.getValue(variableId)` returns undefined if there is no such variable
+ * - `describe(condition)`: for the builder, a list of texts and of entities: `{ type, id }`, shown with their names
+ *
+ * `variableOperations` is the table of what a consequence can do to its target, if it is a variable.
+ */
+const COMPARISONS = {
+  ">=": (a, b) => a >= b,
+  "<=": (a, b) => a <= b,
+  ">": (a, b) => a > b,
+  "<": (a, b) => a < b,
+  "=": (a, b) => a === b,
+  "!=": (a, b) => a !== b,
+};
+
+const conditionTypes = Object.freeze({
+  variable: {
+    relations: [{ name: "Variable", type: "variable" }],
+    operators: {
+      ">=": "≥ at least",
+      "<=": "≤ at most",
+      ">": "> more than",
+      "<": "< less than",
+      "=": "= equal to",
+      "!=": "≠ different from",
+    },
+    test({ VariableId, operator, value }, { getValue }) {
+      const current = getValue(VariableId);
+      return current !== undefined && COMPARISONS[operator](current, value);
+    },
+    describe: ({ VariableId, operator, value }) => [{ type: "variable", id: VariableId }, ` ${operator} ${value}`],
+  },
+});
+
+/** The largest numbers which are still exact */
+const limit = (value) => Math.max(Number.MIN_SAFE_INTEGER, Math.min(Number.MAX_SAFE_INTEGER, value));
+
+/** By operator: `label` is for the builder, and `apply` returns the new value */
+const variableOperations = Object.freeze({
+  "+": { label: "add", apply: (current, value) => limit(current + value) },
+  "-": { label: "subtract", apply: (current, value) => limit(current - value) },
+  "=": { label: "set to", apply: (current, value) => value },
+});
+
+/** Whether a condition is complete. It does not check that what it refers to exists */
+function isConditionValid(condition) {
+  if (!Object.hasOwn(conditionTypes, condition?.type ?? "")) return false;
+  const { relations, operators } = conditionTypes[condition.type];
+  return (
+    Object.hasOwn(operators, condition.operator) &&
+    Number.isSafeInteger(condition.value) &&
+    relations.every(({ name }) => Number.isInteger(condition[`${name}Id`]))
+  );
+}
+
+/** Whether it is complete what a consequence does to a variable */
+const isOperationValid = ({ operator, value }) =>
+  Object.hasOwn(variableOperations, operator ?? "") && Number.isSafeInteger(value);
+
+/** Throws if a consequence has something which this version cannot execute */
+function checkRules(target, row) {
+  const conditions = row.conditions ?? [];
+  if (!Array.isArray(conditions)) throw new Error("wrong conditions of a consequence");
+  for (const condition of conditions) {
+    if (condition?.type && !Object.hasOwn(conditionTypes, condition.type)) {
+      throw new Error(`"${condition.type}" is not a condition which this version of Aftertaste knows`);
+    }
+    if (!isConditionValid(condition)) throw new Error("wrong conditions of a consequence");
+  }
+  if (target === "variable" && !isOperationValid(row)) throw new Error("wrong change of a variable");
+}
+
+/** Whether a consequence changes a variable, or has a condition on it */
+const usesVariable = ({ VariableId, conditions }, id) =>
+  VariableId === id ||
+  (conditions ?? []).some((condition) =>
+    conditionTypes[condition.type].relations.some(
+      ({ name, type }) => type === "variable" && condition[`${name}Id`] === id,
+    ),
+  );
+
+/** The conditions, with the ids changed by `getId(type, id)` */
+const mapReferences = (conditions, getId) =>
+  conditions.map((condition) => {
+    const relations = conditionTypes[condition.type]?.relations ?? [];
+    return {
+      ...condition,
+      ...Object.fromEntries(relations.map(({ name, type }) => [`${name}Id`, getId(type, condition[`${name}Id`])])),
+    };
+  });
+
+exports.conditionTypes = conditionTypes;
+exports.variableOperations = variableOperations;
+exports.isConditionValid = isConditionValid;
+exports.isOperationValid = isOperationValid;
+exports.checkRules = checkRules;
+exports.usesVariable = usesVariable;
+exports.mapReferences = mapReferences;

@@ -1,6 +1,7 @@
 const { i18n } = require("../../core/i18n");
 const { setTerminalInputListener, injectServices } = require("../../core/ui/controller");
 const { commandDone, commandIsBuiltIn, finaleStarts, hasPauses, storyAnswers, transitionStarts } = require("../../core/ui/game-watch");
+const { Variable } = require("../engine/adb/entities/variable");
 const { Word } = require("../engine/adb/entities/word");
 const story = require("../engine/game/story");
 const { ExecutionResults } = require("../engine/processing/execution/base/executor");
@@ -217,7 +218,7 @@ class Terminal extends TerminalBase {
   async showLocation() {
     let location = story.getMainCharacter().getLocation();
     await this.printLocationImage(location);
-    this.lastLocationDescription = await location.getDescription();
+    this.lastLocationDescription = Variable.fillValues(location.getDescription());
     await this.primary(this.lastLocationDescription);
     knowledge.read(this.lastLocationDescription);
     story.addLocation(location.name);
@@ -252,7 +253,9 @@ class Terminal extends TerminalBase {
   }
 
   /** Prints the answer to a command */
-  async printResults({ feedback, style, texts, hasUnknownWords }) {
+  async printResults({ feedback, style, texts: storyTexts, hasUnknownWords }) {
+    // not the feedback, which can repeat what the player typed
+    const texts = storyTexts.map(Variable.fillValues);
     storyAnswers(texts);
     for (const text of hasUnknownWords ? texts : [feedback, ...texts]) knowledge.read(text);
     if (feedback) {
@@ -284,7 +287,9 @@ class Terminal extends TerminalBase {
       for (const step of results.steps ?? [results]) await this.printResults(step);
 
       let lastLineSkipped = false;
-      const currentLocationDescription = story.getMainCharacter().getLocation().getDescription();
+      const currentLocationDescription = Variable.fillValues(
+        story.getMainCharacter().getLocation().getDescription()
+      );
       if (results.refresh && currentLocationDescription != this.lastLocationDescription) {
         // await this.skip();
         await this.showLocation();
@@ -412,7 +417,7 @@ class TextPlayer {
   }
 
   async next() {
-    const page = this.pages.shift();
+    const page = Variable.fillValues(this.pages.shift());
     await terminal.secondary(page);
     knowledge.read(page);
 

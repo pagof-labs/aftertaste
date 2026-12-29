@@ -7,8 +7,9 @@ const { consequenceTypes } = require("../aftertaste/brew/engine/adb/consequence-
 const { Thing } = require("../aftertaste/brew/engine/adb/entities/thing");
 const { Location } = require("../aftertaste/brew/engine/adb/entities/location");
 const { Character } = require("../aftertaste/brew/engine/adb/entities/character");
+const { Variable } = require("../aftertaste/brew/engine/adb/entities/variable");
 
-/** What a consequence can change in each entity: { name: { status, visible, location } } */
+/** What a consequence can change in each entity: { name: { status, visible, location } }, or { value } for a variable */
 function getState() {
   const state = {};
   for (const Entity of [Thing, Location, Character]) {
@@ -18,6 +19,7 @@ function getState() {
         Entity === Location ? { status } : { status, visible: row.visible, location: row.getLocation().name };
     }
   }
+  for (const { name, value } of Variable.findAll()) state[name] = { value };
   return state;
 }
 
@@ -237,6 +239,70 @@ const STEPS = [
     reply: "Done.",
     text: "[C27] Consequence 27 happened.",
     changes: { "hero": { status: "rested" } },
+  },
+  // they start with 5 tokens
+  {
+    type: "thing-on-variable",
+    input: "wipe lamp",
+    reply: "You wipe the lamp.",
+    text: "[C28] Consequence 28 happened.",
+    changes: { "tokens": { value: 10 } },
+  },
+  {
+    type: "thing-thing-on-variable",
+    input: "hit staff with hammer",
+    reply: "You hit the staff with the hammer.",
+    text: "[C29] Consequence 29 happened.",
+    changes: { "tokens": { value: 9 } },
+  },
+  {
+    type: "thing-character-on-variable",
+    input: "give staff to king",
+    reply: "You give the staff to King.",
+    text: "[C30] Consequence 30 happened.",
+    changes: { "tokens": { value: 3 } },
+  },
+  {
+    type: "character-on-variable",
+    input: "search king",
+    reply: "You search King.",
+    text: "[C31] Consequence 31 happened.",
+    changes: { "tokens": { value: 4 } },
+  },
+  {
+    type: "character-thing-on-variable",
+    input: "hit king with hammer",
+    reply: "You hit King with the hammer.",
+    text: "[C32] Consequence 32 happened.",
+    changes: { "tokens": { value: 2 } },
+  },
+  {
+    type: "character-character-on-variable",
+    input: "introduce king to mage",
+    reply: "You introduce King to Mage.",
+    text: "[C33] Consequence 33 happened.",
+    changes: { "tokens": { value: 10 } },
+  },
+  {
+    type: "zero-thing-on-variable",
+    input: "pray",
+    reply: "Done.",
+    text: "[C34] Consequence 34 happened.",
+    changes: { "tokens": { value: 11 } },
+  },
+  {
+    type: "zero-location-on-variable",
+    input: "count",
+    reply: "Done.",
+    text: "[C35] Consequence 35 happened.",
+    changes: { "tokens": { value: 8 } },
+  },
+  {
+    type: "zero-character-on-variable",
+    input: "bow",
+    reply: "Done.",
+    text: "[C36] Consequence 36 happened.",
+    changes: { "tokens": { value: 0 } },
   },
 ];
 

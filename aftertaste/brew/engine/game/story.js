@@ -5,6 +5,7 @@ const { Character } = require("../adb/entities/character");
 const { CharacterXTextGroup } = require("../adb/entities/character-x-text-group");
 const { Location } = require("../adb/entities/location");
 const { Thing } = require("../adb/entities/thing");
+const { Variable } = require("../adb/entities/variable");
 const { mainLog } = require("../utils/log");
 const { StorySaveInfo } = require("./story-save-info");
 
@@ -13,6 +14,7 @@ const entityMap = Object.freeze({
   CharacterXTextGroup: CharacterXTextGroup,
   Location: Location,
   Thing: Thing,
+  Variable: Variable,
 });
 
 class StoryStats {
@@ -175,6 +177,7 @@ class Story {
       thing: Thing.findAll(),
       character: Character.findAll(),
       "character-x-text-group": CharacterXTextGroup.findAll(),
+      variable: Variable.findAll(),
     };
   }
 

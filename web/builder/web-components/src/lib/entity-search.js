@@ -22,11 +22,11 @@ export const isEmptyQuery = (query) => getWords(query).length === 0;
 export function getStatusTexts(getRows) {
   const wordTexts = new Map((getRows("word") ?? []).map(({ id, text }) => [id, text]));
 
-  const collect = (type, kind, statusColumn, field) =>
+  const collect = (type, kind, statusColumn, ...fields) =>
     (getRows(type) ?? [])
       .filter(({ negated }) => !negated)
       .flatMap((row) =>
-        [wordTexts.get(row.ActionId), row[field]]
+        [wordTexts.get(row.ActionId), ...fields.map((field) => row[field])]
           .filter(Boolean)
           .map((text) => ({ kind, statusId: row[statusColumn], text })),
       );
@@ -35,7 +35,9 @@ export function getStatusTexts(getRows) {
     ...["location", "character", "thing"].flatMap((kind) =>
       collect(`${kind}-status-possibility`, kind, "StatusId", "feedback"),
     ),
-    ...consequenceTypes.flatMap(({ type, owner, ownerColumn }) => collect(type, owner, ownerColumn, "afterText")),
+    ...consequenceTypes.flatMap(({ type, owner, ownerColumn }) =>
+      collect(type, owner, ownerColumn, "afterText", "otherwiseText"),
+    ),
   ];
 }
 
@@ -54,6 +56,7 @@ export function searchEntities(
     characters = [],
     words: wordRows = [],
     textGroups = [],
+    variables = [],
     locationStatuses = [],
     thingStatuses = [],
     characterStatuses = [],
@@ -105,6 +108,7 @@ export function searchEntities(
     ...search("thing", things, thingStatuses, "ThingId", ["description"]),
     ...search("word", wordRows, [], "", []),
     ...search("text-group", textGroups, texts, "TextGroupId", ["text"]),
+    ...search("variable", variables, [], "", []),
   ]
     .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name))
     .map(({ type, entity }) => ({ type, entity }));

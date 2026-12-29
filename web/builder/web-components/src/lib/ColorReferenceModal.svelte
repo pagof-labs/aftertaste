@@ -17,6 +17,7 @@ const ENTITIES = [
   { type: "word", label: "Protected word", state: { protected: true } },
   { type: "word", label: "Reserved word", state: { reserved: true } },
   { type: "text-group", label: "Text group" },
+  { type: "variable", label: "Variable" },
 ];
 
 const STATUSES = [

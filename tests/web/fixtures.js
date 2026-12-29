@@ -236,6 +236,7 @@ class BuilderPage {
       character: ["person-fill", "person-arms-up"],
       word: ["chat-dots"],
       "text-group": ["card-text"],
+      variable: ["123"],
     };
     const defaultTypes = ["garden", "toolshed"].includes(name) ? ["location"] : ["location", "thing", "character"];
     const icons = (type ? [type] : defaultTypes).flatMap((other) => ICONS[other]);
@@ -251,8 +252,8 @@ class BuilderPage {
   }
 
   /**
-   * Opens the form of a new entity, from the tab of the folders: "location", "thing" or "character" in a folder, "word" or
-   * "text group" without it
+   * Opens the form of a new entity, from the tab of the folders: "location", "thing" or "character" in a folder, "word",
+   * "text group" or "variable" without it
    */
   async add(type, folder) {
     const bar = folder ? this.folder(folder) : this.otherEntities;
