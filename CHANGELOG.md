@@ -6,6 +6,10 @@ are summarized.
 
 ## [Unreleased]
 
+### Changed
+
+- The game and the builder have new logos.
+
 ## [2.2.1] - 2026-12-29
 
 ### Added
