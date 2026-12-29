@@ -6,6 +6,8 @@ are summarized.
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-29
+
 ### Added
 
 - The licenses of the fonts are next to them, also in the packages of the game.
@@ -135,5 +137,6 @@ are summarized.
 
 - First version for the browser: the engine and the game in the browser.
 
-[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.2.0...devel
+[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.2.1...devel
+[2.2.1]: https://github.com/pagof-labs/aftertaste/compare/2.2.0...2.2.1
 [2.2.0]: https://github.com/pagof-labs/aftertaste/releases/tag/2.2.0
