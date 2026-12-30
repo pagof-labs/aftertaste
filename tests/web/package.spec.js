@@ -41,6 +41,25 @@ async function servePackage(page, output) {
   return missing;
 }
 
+/** Checks that the zip next to a package contains its folder, with the same files */
+async function expectZip(output) {
+  const zip = await JSZip.loadAsync(fs.readFileSync(`${output}.zip`));
+  const files = fs
+    .readdirSync(output, { recursive: true })
+    .filter((file) => fs.statSync(path.join(output, file)).isFile());
+  const names = files.map((file) => `${path.basename(output)}/${file}`);
+  expect(
+    zip
+      .file(/./)
+      .map(({ name }) => name)
+      .sort(),
+  ).toEqual(names.sort());
+  for (const file of files) {
+    const content = await zip.file(`${path.basename(output)}/${file}`).async("nodebuffer");
+    expect(content.equals(fs.readFileSync(path.join(output, file))), file).toBe(true);
+  }
+}
+
 test("a packaged game without a story loads one from a file", async ({ game }, testInfo) => {
   const missing = await openPackage(game.page, testInfo);
   await expect(game.page.locator("#start")).toBeVisible();
@@ -110,6 +129,7 @@ test("the web bundle downloaded from the builder starts the open story", async (
   // the same files as the command
   const expected = testInfo.outputPath("expected");
   await packageGame(expected, storyPath("test_ja.zip"));
+  await expectZip(expected);
   const list = (folder) => fs.readdirSync(folder, { recursive: true }).sort();
   expect(list(output)).toEqual(list(expected));
   expect(fs.readFileSync(path.join(output, "LICENSE"))).toEqual(fs.readFileSync("LICENSE"));
@@ -140,7 +160,8 @@ test("the package of the whole software has the game and the builder, which open
 }, testInfo) => {
   const { page } = game;
   const output = testInfo.outputPath("package");
-  packageAll(output);
+  await packageAll(output);
+  await expectZip(output);
   const missing = await servePackage(page, output);
 
   await page.goto(FOLDER);
@@ -167,8 +188,10 @@ test("a file which is not a story is not packaged, and the previous package is k
   const output = testInfo.outputPath("package");
   fs.mkdirSync(output);
   fs.writeFileSync(path.join(output, "index.html"), "previous");
+  fs.writeFileSync(`${output}.zip`, "previous zip");
   const wrong = testInfo.outputPath("wrong.zip");
   fs.writeFileSync(wrong, "not a zip");
   await expect(packageGame(output, wrong)).rejects.toThrow();
   expect(fs.readFileSync(path.join(output, "index.html"), "utf8")).toBe("previous");
+  expect(fs.readFileSync(`${output}.zip`, "utf8")).toBe("previous zip");
 });

@@ -2,11 +2,12 @@
 //
 //   npm run package-all
 //
-// The folder is dist/all, which is replaced each time. For the game without the builder see package-game.js
+// The folder is dist/all, also zipped in dist/all.zip: both are replaced each time. For the game without the builder see
+// package-game.js
 
 import path from "node:path";
 import { GAME_FILES } from "../web/common/game-package.js";
-import { createPackage } from "./package-game.js";
+import { createPackage, zipFolder } from "./package-game.js";
 
 const OUTPUT = path.resolve(import.meta.dirname, "../dist/all");
 
@@ -19,16 +20,18 @@ const FILES = [
   "web/builder/images/aftertaste-logo.png",
 ];
 
-/** @param {string} output - The folder, which is deleted if it exists */
-export function packageAll(output) {
+/** @param {string} output - The folder, which is deleted if it exists, with its zip */
+export async function packageAll(output) {
   createPackage(output, ["main", "game", "builder"], FILES);
+  await zipFolder(output);
 }
 
 if (import.meta.main) {
   try {
     if (process.argv.length > 2) throw new Error("this command has no arguments");
-    packageAll(OUTPUT);
-    console.log(`The game and the builder are in ${path.relative(process.cwd(), OUTPUT)}`);
+    await packageAll(OUTPUT);
+    const folder = path.relative(process.cwd(), OUTPUT);
+    console.log(`The game and the builder are in ${folder} and ${folder}.zip`);
   } catch (error) {
     console.error(`Unable to package the game and the builder: ${error.message}`);
     process.exitCode = 1;

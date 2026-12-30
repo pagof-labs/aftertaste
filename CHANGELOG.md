@@ -10,6 +10,11 @@ are summarized.
 
 - Game: the images can have clip paths (`clip-path`), for example to hide the lines which are behind something.
 
+### Changed
+
+- `npm run package-game` and `npm run package-all` also create a zip of the folder, next to it.
+- `npm version` creates the package of the game and the builder at the end.
+
 ### Fixed
 
 - Game: the images can have nested groups, colors set on a group, rectangles, symbols used several times (`<use>`), and any

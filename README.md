@@ -7,7 +7,8 @@ places, things and characters, and types what the main character does: `take the
 `hit window with hammer`. Stories can be written (and played, accordingly) in English or in Japanese.
 
 Everything runs in the browser, without a server which keeps data. A story is a `.zip` file, and a saved game is a
-`.save` file: you keep both on your computer.
+`.save` file: you keep both on your computer. A game can also be [published with its story](#publishing-a-game): then the
+player has only the saved games to keep.
 
 | Page           | What it is                             | Read                        |
 | -------------- | -------------------------------------- | --------------------------- |
@@ -19,7 +20,8 @@ To run them from the source code, see [Getting started](#getting-started). What 
 
 # For players
 
-Open the game, choose "Load story from .zip file...", and press ENTER to read the introduction. Then type your actions:
+Open the game, choose "Load story from .zip file...", and press ENTER to read the introduction. A game published with its
+story has no such button, and starts by itself. Then type your actions:
 
 ```
 > examine tools
@@ -450,8 +452,8 @@ server works, for example Live Server in VS Code.
 | ------------------------- | ---------------------------------------------------------------------------------- |
 | `npm run watch`           | Builds each bundle again when its sources change                                   |
 | `npm run build`           | Builds the three bundles. `build-main`, `build-game` and `build-builder` build one |
-| `npm run package-game`    | Creates a folder with the game only: see [Publishing a game](#publishing-a-game)   |
-| `npm run package-all`     | Creates a folder with the [game and the builder](#publishing-the-builder-too)      |
+| `npm run package-game`    | Packages the game, in a folder and a zip: see [Publishing](#publishing-a-game)     |
+| `npm run package-all`     | Packages the [game and the builder](#publishing-the-builder-too) in the same way   |
 | `npm test`                | Tests the engine, with the test runner of Node                                     |
 | `npm run test:web`        | Tests the pages in Chromium, with Playwright. Build the bundles first              |
 | `npm run test:web:ui`     | Opens the interactive mode of Playwright                                           |
@@ -486,8 +488,8 @@ To use the commands:
    npm run package-game -- "/path/to/my story.zip"
    ```
 
-   The package is in `dist/game/`, and replaces the previous one. If the file is not a valid story, the command says why and
-   the previous package stays as it was.
+   The package is in `dist/game/`, and `dist/game.zip` contains the same folder. They replace the previous ones. If the file is
+   not a valid story, the command says why and the previous package stays as it was.
 
 4. Try it on <http://localhost:5501>:
 
@@ -510,7 +512,7 @@ players do not work with the new story, first increase its [save file version](#
 npm run package-all
 ```
 
-This creates `dist/all/`, with the whole software: the game is `index.html`, which has the button that opens the builder, and
+This creates `dist/all/`, and `dist/all.zip` which contains that folder, with the whole software: the game is `index.html`, which has the button that opens the builder, and
 the builder is `builder.html`. It contains no stories: they are loaded from files, or created in the builder. Try it and
 upload it as in steps 4 and 5, with `dist/all` instead of `dist/game`. It needs a web server too.
 
@@ -567,7 +569,7 @@ git push --follow-tags
 `npm version` runs the engine and the web tests, sets the version in `package.json`, which the game and the builder show, moves what is
 under "Unreleased" in the changelog to the new version, commits and adds the tag. For a candidate, such as
 `npm version 1.5.0-rc.1`, the changelog does not change. At the end it creates the [package](#publishing-the-builder-too) of the new
-version in `dist/all`. If only this last step fails, the release is already complete: run `npm run package-all` again.
+version in `dist/all` and `dist/all.zip`. If only this last step fails, the release is already complete: run `npm run package-all` again.
 
 Do not create the tag with `git tag`: the version in `package.json` would not change.
 
