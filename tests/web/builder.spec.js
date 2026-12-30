@@ -33,6 +33,8 @@ test("the about panel has the changelog, collapsed", async ({ builder, page }) =
 
   await panel.getByRole("button", { name: "Changelog" }).click();
   await expect(newest.getByRole("listitem").first()).toBeVisible();
+  // the end of the transition: a click on what is still moving can be lost
+  await expect(panel.locator("#about-changelog")).toHaveClass(/\bshow\b/);
   await expect(oldest.getByRole("listitem")).toBeHidden();
   await oldest.locator("summary").click();
   await expect(oldest).toContainText("1.2.0");
