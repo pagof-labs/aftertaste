@@ -110,6 +110,18 @@ The statuses inherit from the one labelled `initial` of the same entity: directi
   only says what the target is, so never compare it with the current status, or with `AfterStatusId`, without checking this.
 - An inherited consequence on "this" applies to the status which inherits it (`retargetThis`), not to `initial`.
 
+### Containers
+
+- `Thing.container` is `"in"`, `"on"` or `null`. The contents are in a hidden location, `Thing.ContentsId`, which only the hooks of
+  `entity-types.js` create, rename and delete. The rules are in `brew/engine/adb/containers.js`, shared with the page.
+- The inventories and the contents are not places: exclude them with `getHiddenLocationIds` from every list, map or search of the
+  locations. A thing can be moved to the contents of another one, but never inside itself (`isInside`), and a character cannot.
+- `ThingStatus.contents` says if the contents are `hidden`, `visible` or `reachable`; `null` inherits from `initial`, where it means
+  `reachable`. Never read it: use `thing.getContentsAccess()`.
+- For what the main character carries use `Thing.findAllCarried`, which includes what is in the carried containers, not
+  `LocationId`. For what the player can name use `names.js`: what is visible but not reachable can only be examined.
+- The older stories have no `put`: their first container adds the missing `CONTAINER_WORDS`, with `reservedWords.loadOnly`.
+
 ### Variables and conditions
 
 - `Variable` has only `value`: the initial one in the story, and the current one in a game. The names and the `{name}` in the texts

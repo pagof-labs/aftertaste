@@ -8,6 +8,7 @@ const { saveChanges, saveEntity, deleteEntity } = helper;
 const story = require("../aftertaste/brew/engine/game/story");
 const knowledge = require("../aftertaste/brew/engine/processing/parsing/knowledge");
 const { getEntityRepo } = require("../aftertaste/brew/engine/adb/aftertaste-adb");
+const { getHiddenLocationIds } = require("../aftertaste/brew/engine/adb/containers");
 const { getKinds, KINDS } = require("../aftertaste/brew/engine/adb/word-kinds");
 const { Character } = require("../aftertaste/brew/engine/adb/entities/character");
 const { Location } = require("../aftertaste/brew/engine/adb/entities/location");
@@ -33,11 +34,11 @@ async function addSynonym(text, canonical, flags) {
 test("each name of the test stories is a word", async () => {
   for (const file of storyFiles()) {
     await loadInBuilder(readStory(file));
-    const inventories = new Set(Character.findAll().map(({ InventoryId }) => InventoryId));
+    const hiddenIds = getHiddenLocationIds(Character.findAll(), Thing.findAll());
     for (const kind of KINDS) {
       for (const { id, name } of getEntityRepo(kind).findAll()) {
         assert.doesNotMatch(name, /\./, file);
-        if (kind !== "location" || !inventories.has(id)) assert.ok(Word.findNameWord(name, kind), `${file}: ${kind} ${name}`);
+        if (kind !== "location" || !hiddenIds.has(id)) assert.ok(Word.findNameWord(name, kind), `${file}: ${kind} ${name}`);
       }
     }
   }

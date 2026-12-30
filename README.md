@@ -45,11 +45,14 @@ A story to try is [test.zip](resources/brew/stories/test.zip).
 | A verb and a name                              | `examine door`, `take key`                   |
 | A verb, a name, a preposition and another name | `unlock door with key`, `give hammer to imp` |
 | `take` or `drop`, with `all` or `everything`   | `take all`, `drop everything`                |
+| `put` or `take`, with what contains the thing  | `put lamp in chest`, `take lamp from chest`  |
 
 - The directions are `north`, `northeast`, `east`, `southeast`, `south`, `southwest`, `west`, `northwest`, `up` and
   `down`, or `n`, `ne`, `e`, `se`, `s`, `sw`, `w`, `nw`, `u` and `d`.
 - Every story understands `examine` (`x`, `ex`), `take` (`get`, `pick`, `pick up`), `drop`, `open`, `close` (`shut`),
   `go` (`walk`, `run`, `move`) and `fly`. Each story adds its own verbs.
+- `take lamp` also takes the lamp from an open chest, and `drop` and `put` also work with what is in a bag that you carry. To
+  put a thing somewhere you must have it.
 - Upper and lower case are the same: `Take Key` works like `take key`.
 - Words such as `the`, `a` and `please` are ignored.
 - `it`, or `them`, is the last thing, character or place which a command was about: `examine key`, and then `take it`.
@@ -104,14 +107,14 @@ The stories in [resources/brew/stories](resources/brew/stories/) are examples: l
 | `test.zip`              | A short adventure which uses most of the features |
 | `test_ja.zip`           | A story in Japanese                               |
 | `test-presence.zip`     | Characters whose name is not known at first       |
-| `test-consequences.zip` | All the types of consequences, and a variable     |
+| `test-consequences.zip` | The types of consequences, a variable and a chest |
 | `test-map.zip`          | All the kinds of exits, on the map of the builder |
 
 ## What a story is made of
 
 - **Locations** are the places. They are connected by directions, and contain things and characters.
-- **Things** are the objects. Each one is in a location, or in the inventory of a character. A thing can be visible,
-  takeable and droppable, and its name can be plural.
+- **Things** are the objects. Each one is in a location, in the inventory of a character, or in another thing: see
+  [Containers](#containers). A thing can be visible, takeable and droppable, and its name can be plural.
 - **Characters** have an inventory. One of them is the main character, moved by the player.
 - **Words** are what the player can type: names, verbs, prepositions. The word of a location, a thing or a character is created
   with it, and follows it when it is renamed or deleted.
@@ -133,7 +136,7 @@ statuses. The first one is always called `initial`.
 | A status of a | contains                                                                   |
 | ------------- | -------------------------------------------------------------------------- |
 | location      | description, image, directions, actions, possibilities, transition, finale |
-| thing         | description, actions, possibilities                                        |
+| thing         | description, actions, possibilities, [contents](#containers)               |
 | character     | description, brief, names, actions, possibilities, transition, finale      |
 
 - **Directions** say where each exit leads. An exit can require a verb, for example `fly`. The builder also adds the way
@@ -151,7 +154,8 @@ statuses. The first one is always called `initial`.
 ### What a status inherits
 
 You do not have to repeat in each status what does not change: the other statuses inherit the **image**, the **directions**,
-the **actions** and the **possibilities** of the `initial` one. If you change them in `initial`, they change also there.
+the **actions** and the **possibilities** of the `initial` one, and what the player can do with the
+[contents](#containers). If you change them in `initial`, they change also there.
 Descriptions, transitions and finales are not inherited.
 
 The builder shows what a status inherits, marked as "Inherited". For each item you can:
@@ -243,7 +247,7 @@ and also the location to a status which has an exit.
 A verb used **alone** has the consequences of what surrounds the main character, in the current statuses:
 
 - those of the current location, whose "Actions" can only be verbs used alone
-- those of the things in the inventory of the main character
+- those of the things in the inventory of the main character, also inside a thing which is there
 - those of the main character. The other characters do not count.
 
 If more than one of them has consequences for the same verb, they all happen.
@@ -276,6 +280,39 @@ the verb. `take all` also takes the things which no description mentions.
 
 `it`, `them`, `all`, `everything`, `again`, `g` and, in an answer, `one` need no words. If a story has a word with one of
 these texts, that word comes first.
+
+## Containers
+
+A thing can contain other things, such as a chest or a bag, or have them on top, such as a table. In its form, choose "Things go in
+it" or "Things go on it" as "Container", and save. Then add the things with "Add thing" under "Contents", or choose the
+container as the "Location" of a thing which already exists: for a chest it is called `chest contents`.
+
+For a thing with others inside, "Contents" in each status says what the player can do with them:
+
+| Contents                   | The player                                                                | Example      |
+| -------------------------- | ------------------------------------------------------------------------- | ------------ |
+| Hidden                     | does not know what is inside                                              | closed chest |
+| Visible, but not reachable | reads what is inside and can examine it, but not take it or add something | glass case   |
+| Reachable                  | can also take what is inside, and put other things there                  | open chest   |
+
+What is on top of a thing can always be reached.
+
+For example, a chest has the contents "Hidden" in `initial` and "Reachable" in `open`, and the action "open" which changes its
+status to `open`. When the player opens it, the game adds the list of what is inside after your text. The descriptions of
+the locations, `inventory` and `examine chest` list it too, so do not write it in your descriptions.
+
+- `put lamp in chest`, `put lamp on table` and `take lamp from chest` need no consequences, but can have them: `put` those of a
+  verb with two names, and `take ... from` those of `take`. The player can put only what they carry and is droppable.
+- The contents move with their container. In a bag which the player carries, they have the same effects as in the inventory: their
+  [possibilities](#possibilities), and their actions with a verb used alone.
+- A consequence can move a thing to a container. Nothing can be inside itself, and characters cannot be in a container.
+- There is no limit on what a container can hold. To refuse a single thing, add a consequence of `put` which
+  moves it elsewhere, for example back to the inventory, and says why.
+- A container which is not empty cannot be deleted, or become a normal thing.
+- An older story gets the verb `put` with its first container. If it already uses that word for something else, the form of the
+  container says so.
+
+The story `test-consequences.zip` has a chest which is unlocked with a key.
 
 ## Variables
 
@@ -320,7 +357,7 @@ of the main character, in their current statuses and also [inherited](#what-a-st
 - If more than one forbids it, the player reads the reason closest to the character: "you cannot fly", not "the ceiling is
   low".
 - A verb without names needs a possibility which allows it, or a [consequence](#actions-and-consequences). A verb with names
-  always needs a consequence, except the built-in `examine`, `take` and `drop`.
+  always needs a consequence, except the built-in `examine`, `take` and `drop`, and `put` with a container.
 - A possibility which forbids a verb also stops its consequences.
 
 ## Characters without a name
@@ -344,7 +381,8 @@ Until the name in the replies contains `john`, or a text of the story mentions i
 The game does not understand the name of a thing, a character or a location which the player has not discovered, so the
 replies do not reveal that it exists. A name is known, with its synonyms, when one of these is true:
 
-- The thing or the character is visible where the main character is, or was before. A thing in the inventory counts too.
+- The thing or the character is visible where the main character is, or was before. A thing in the inventory counts too,
+  and what is in a container only if its contents are not hidden.
 - The main character has been in the location.
 - One of its words was in a text which the player has read, such as a description, a transition or a reply. If a letter is
   about a "crimson gem", add `crimson gem` as a synonym of `ruby`: otherwise `take ruby` and `take crimson gem` are not

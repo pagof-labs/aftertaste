@@ -53,12 +53,15 @@ A direction works alone (`北`) or with a verb of movement (`北へ行く`, `北
 | | 拾う, 拾って, ひろう, ひろって | 鍵を拾う |
 | Drop | 捨てる, 捨てて, すてる, すてて | 鍵を捨てる |
 | | 落とす, 落として, おとす, おとして | 鍵を落とす |
+| Put | 入れる, 入れて, いれる, いれて | 鍵を箱に入れる |
+| | 置く, 置いて, おく, おいて | 鍵を机に置く |
 
 ## Rules
 
 - **Word order:** the verb comes last: `鍵を取る`.
 - **Particles are required:** `鍵を取る` works, `鍵取る` does not. The known particles are を, に, へ, で, と, から and が. に and へ are interchangeable.
 - **Two objects:** some verbs added by a story need two objects. Mark the one acted upon with を; the order is free. `扉を鍵で解錠する` and `鍵で扉を解錠する` both mean "unlock the door with the key".
+- **From a container:** `箱から鍵を取る` and `鍵を箱から取る` take the key only from the box. `箱から取る` asks 何を？.
 - **Everything:** 全部, ぜんぶ, すべて or 全て, only to take or drop: `全部を取る`. Here the particle can be omitted: `全部取る`.
 - **What is already known can be omitted:** after `鍵を調べる`, `取る` alone takes the key, and so does `それを取る`. If nothing has been named yet, the game asks 何を？, and `鍵` is enough as an answer. This is only for the verbs with one object.
 - **Again:** もう一度 or もういちど repeats the last command.

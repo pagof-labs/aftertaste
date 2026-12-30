@@ -1,6 +1,6 @@
 # Containers
 
-Status: steps 1 to 5 of the order below are done on 2026-12-30. Planned on the same day.
+Status: done on 2026-12-30. Planned on the same day.
 
 ## Goal
 
@@ -168,7 +168,7 @@ Each step can be committed alone, and leaves everything working.
 3. (done) `put`, with the reserved words also for the existing stories.
 4. (done) `take ... from`.
 5. (done) Builder: form of the thing, of the statuses, and lists of the locations.
-6. `README.md`, `CLAUDE.md`, a container in one of the `test*.zip` stories. `CHANGELOG.md` with each step.
+6. (done) `README.md`, `JAPANESE.md`, `CLAUDE.md`, a chest in `test-consequences.zip`. `CHANGELOG.md` with each step.
 
 Before step 5 the containers could only be created with `save-changes`, as the engine tests do.
 

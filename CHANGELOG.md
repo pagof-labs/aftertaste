@@ -11,7 +11,7 @@ are summarized.
 - The game can show a status line above the picture, with texts and variables chosen in the panel of the story.
 - Things can contain other things, or have them on top: choose "Container" in the form of a thing.
 - Each status of a container says if its contents are hidden, visible or reachable.
-- Game: `put lamp in chest` and `take lamp from chest` are built-in.
+- Game: `put lamp in chest` and `take lamp from chest` are built-in, also in Japanese.
 
 ### Changed
 

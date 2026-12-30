@@ -2,13 +2,10 @@
 
 Known problems and improvements which are not scheduled yet. Longer entries have a plan in `docs/plans/`.
 
-- **Containers.** A thing can contain others: a chest, a bag, a glass case, or a table with something on it. `put lamp in chest`
-  and `take lamp from chest` are built-in, and the statuses of the thing say if the contents can be seen and reached. No limits on
-  the contents. To do before the variables which can be taken: see [the plan](docs/plans/containers.md).
 - **Variables in the inventory.** A variable can have an optional text, such as `{money} gold coins`, which `inventory` lists after
   the things, and the option to hide it when the value is 0. It is only a text: `drop coins` does not work, and the form says so.
 - **Condition on where a thing is.** For example "the lamp is in the chest", also for locations and inventories: a new type in
-  `rule-types.js`, to do soon after the containers.
+  `rule-types.js`, to do soon, because the containers make it more useful.
 - **Variables which can be taken and dropped (TO BE DISCUSSED FURTHER).** After the variables in the inventory: `take coins`,
   `drop 5 coins`, also with `all`. The value is what the hero carries, and the variable has a separate amount for each location,
   shown in its description; the inventories of the other characters are locations too. The variable needs a name which the player

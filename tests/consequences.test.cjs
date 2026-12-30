@@ -69,6 +69,7 @@ const STEPS = [
     reply: "You unlock the chest with the key.",
     text: "[C04] Consequence 4 happened.",
     changes: { "chest": { status: "open" } },
+    contents: "In the chest: a pearl.",
     examine: ["examine chest", "CHEST OPEN."],
   },
   {
@@ -334,11 +335,12 @@ test("all the types are played", () => {
 
 test("what is revealed later cannot be seen at the beginning", async () => {
   assert.deepEqual(await play("examine hatch"), ['I do not understand the following words: "hatch"']);
+  assert.deepEqual(await play("take pearl"), ['I do not understand the following words: "pearl"']);
   assert.deepEqual(await play("hit mage with sword"), ['I do not understand the following words: "sword"']);
   assert.deepEqual(getState(), initialState);
 });
 
-for (const { type, input, reply, text, transition, changes, examine } of STEPS) {
+for (const { type, input, reply, text, transition, changes, contents, examine } of STEPS) {
   test(`${type}: ${input}`, async () => {
     const before = getState();
     const printed = await play(input);
@@ -352,11 +354,22 @@ for (const { type, input, reply, text, transition, changes, examine } of STEPS) 
     } else if (transition) {
       assert.ok(printed.includes(transition), printed.join("\n"));
     } else {
-      assert.equal(printed.length, 2);
+      assert.deepEqual(printed.slice(2), contents ? [contents] : []);
     }
-    if (examine) assert.equal((await play(examine[0])).at(-1), examine[1]);
+    if (examine) {
+      const [sentence, description] = examine;
+      const expected = contents ? [description, contents] : [description];
+      assert.deepEqual((await play(sentence)).slice(-expected.length), expected);
+    }
   });
 }
+
+test("the chest shows what it contains only after it is unlocked", async () => {
+  const before = getState();
+  assert.deepEqual(await play("take pearl from chest"), ["You take the pearl."]);
+  assert.deepEqual(await play("put pearl in chest"), ["You put the pearl in the chest."]);
+  assert.deepEqual(getState(), before);
+});
 
 test("a consequence does not happen again if its target has another status", async () => {
   const before = getState();
