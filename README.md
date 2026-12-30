@@ -565,7 +565,8 @@ git push --follow-tags
 
 `npm version` runs the engine and the web tests, sets the version in `package.json`, which the game and the builder show, moves what is
 under "Unreleased" in the changelog to the new version, commits and adds the tag. For a candidate, such as
-`npm version 1.5.0-rc.1`, the changelog does not change.
+`npm version 1.5.0-rc.1`, the changelog does not change. At the end it creates the [package](#publishing-the-builder-too) of the new
+version in `dist/all`. If only this last step fails, the release is already complete: run `npm run package-all` again.
 
 Do not create the tag with `git tag`: the version in `package.json` would not change.
 

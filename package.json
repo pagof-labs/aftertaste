@@ -17,7 +17,8 @@
         "package-game": "node scripts/package-game.js",
         "package-all": "node scripts/package-all.js",
         "preversion": "npm test && npm run test:web",
-        "version": "node scripts/release-changelog.js && git add CHANGELOG.md"
+        "version": "node scripts/release-changelog.js && git add CHANGELOG.md",
+        "postversion": "npm run package-all"
     },
     "homepage": "https://github.com/pagof-labs/aftertaste",
     "author": "Riccardo Mazzei",
