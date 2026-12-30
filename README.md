@@ -301,6 +301,10 @@ For example, a chest has the contents "Hidden" in `initial` and "Reachable" in `
 status to `open`. When the player opens it, the game adds the list of what is inside after your text. The descriptions of
 the locations, `inventory` and `examine chest` list it too, so do not write it in your descriptions.
 
+A container which is not takeable is not in the list "You see: ..." of its location, as any other thing which is not takeable. While
+its contents are hidden, or if it is empty, `look` does not mention it: write in the description of the location that it is there,
+but not if it is open or closed, which is for the descriptions of its own statuses.
+
 - `put lamp in chest`, `put lamp on table` and `take lamp from chest` need no consequences, but can have them: `put` those of a
   verb with two names, and `take ... from` those of `take`. The player can put only what they carry and is droppable.
 - The contents move with their container. In a bag which the player carries, they have the same effects as in the inventory: their

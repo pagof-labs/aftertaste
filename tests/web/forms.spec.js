@@ -409,6 +409,7 @@ test.describe("locations", () => {
   test("the form lists what is in the location, and opens it", async ({ builder, page }) => {
     await builder.edit("garden");
     await expect(contents(builder, "Things").getByRole("button")).toHaveText([
+      "bag",
       "flowers",
       "garden door",
       "glass shard",
