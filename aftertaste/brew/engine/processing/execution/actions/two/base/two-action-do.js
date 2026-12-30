@@ -134,16 +134,7 @@ class TwoActionDo extends TwoActionExecutor {
   }
 
   noSuchSupplement() {
-    switch (this.sName.entityType) {
-      case "character":
-        return this.noSuchCharacter(this.sName);
-
-      case "location":
-        return i18n.__("cant_see_location", this.sName.getCanonical().text);
-
-      default:
-        return i18n.__("cant_see_thing", this.sName.getCanonical().text);
-    }
+    return this.noSuchEntity(this.sName);
   }
 }
 

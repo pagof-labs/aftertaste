@@ -1,6 +1,6 @@
 # Containers
 
-Status: steps 1, 2 and 3 of the order below are done on 2026-12-30. Planned on the same day.
+Status: steps 1 to 4 of the order below are done on 2026-12-30. Planned on the same day.
 
 ## Goal
 
@@ -124,7 +124,8 @@ The new messages go in both `core/translations/*.json`.
 
 Its executor accepts only `take` with `from` (から), and otherwise gives the same answer as a sentence which is not understood. It
 finds the container first, then looks for the thing only inside it, and runs `OneActionTake`: so possibilities and consequences are
-those of `take lamp`. If the thing is not there, "There is no lamp in the chest." only if the player knows the lamp.
+those of `take lamp`. If the thing is not there, "You can't see any lamp in the chest.", or "You can't take anything from the chest." if it is closed: the
+player cannot know what is inside.
 
 ### 6. Existing stories
 
@@ -163,7 +164,7 @@ Each step can be committed alone, and leaves everything working.
 1. (done) Data: fields, `containers.js`, hooks of `entity-types.js`, folders, hidden locations out of the map and the lists.
 2. (done) Engine: names, reach, effects of what is carried, texts, the consequences which would put a container in itself, and `take` without `from`. A chest prepared by the author is playable.
 3. (done) `put`, with the reserved words also for the existing stories.
-4. `take ... from`.
+4. (done) `take ... from`.
 5. Builder: form of the thing, of the statuses, and lists of the locations.
 6. `README.md`, `CLAUDE.md`, a container in one of the `test*.zip` stories. `CHANGELOG.md` with each step.
 

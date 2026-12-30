@@ -12,6 +12,8 @@ class OneActionExecutor extends ZeroActionExecutor {
   complement;
   complementPlace;
   complementReference;
+  // if it is not null, the complement can only be something inside this thing
+  container = null;
 
   constructor(terminal, wordMap, toBeConfirmed) {
     super(terminal, wordMap, toBeConfirmed);
@@ -23,8 +25,8 @@ class OneActionExecutor extends ZeroActionExecutor {
    * @returns {{ name: Object, entity: Object|null, place: Object, reference: string|undefined }} place is where
    *   the entity is: see findNameable
    */
-  resolveName(name, position) {
-    const candidates = findCandidates(name, this.subject, position);
+  resolveName(name, position, container = null) {
+    const candidates = findCandidates(name, this.subject, position, container);
     if (candidates.length > 1) {
       const question = askWhichOne(name, candidates);
       const results = this.buildResults({ success: true, feedback: question.text });
@@ -41,7 +43,11 @@ class OneActionExecutor extends ZeroActionExecutor {
   }
 
   resolveComplement() {
-    const { name, entity, place, reference } = this.resolveName(this.cName, this.verb.complementPosition);
+    const { name, entity, place, reference } = this.resolveName(
+      this.cName,
+      this.verb.complementPosition,
+      this.container,
+    );
     this.cName = name;
     this.complement = entity;
     this.complementPlace = place;
@@ -101,16 +107,21 @@ class OneActionExecutor extends ZeroActionExecutor {
   }
 
   noSuchComplement() {
-    let cNameCanonicalText = this.cName.getCanonical().text;
-    switch (this.cName.entityType) {
+    return this.noSuchEntity(this.cName);
+  }
+
+  /** What a name means is not here */
+  noSuchEntity(name) {
+    const canonicalText = name.getCanonical().text;
+    switch (name.entityType) {
       case "character":
-        return this.noSuchCharacter(this.cName);
+        return this.noSuchCharacter(name);
 
       case "location":
-        return i18n.__("cant_see_location", cNameCanonicalText);
+        return i18n.__("cant_see_location", canonicalText);
 
       default:
-        return i18n.__("cant_see_thing", cNameCanonicalText);
+        return i18n.__("cant_see_thing", canonicalText);
     }
   }
 }

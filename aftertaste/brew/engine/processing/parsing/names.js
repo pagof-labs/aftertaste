@@ -8,7 +8,7 @@
 const { i18n } = require("../../../../core/i18n");
 const { Character } = require("../../adb/entities/character");
 const { Location } = require("../../adb/entities/location");
-const { ACCESS } = require("../../adb/containers");
+const { ACCESS, isInside } = require("../../adb/containers");
 const { Thing } = require("../../adb/entities/thing");
 const { Word, WordEntityType, WordPosition, WordType } = require("../../adb/entities/word");
 const { KINDS, hasKind } = require("../../adb/word-kinds");
@@ -131,13 +131,17 @@ function addLabels(candidates) {
  * @param {Object} name - See createName
  * @param {Character} subject - The main character
  * @param {string} [position] - Where the verb needs it to be: see WordPosition
+ * @param {Thing|null} [container] - If it is not null, only what is inside it, also in other containers
  * @returns {Object[]} As those of findNameable, also with a `label` if the player must choose. None if it is not here
  */
-function findCandidates(name, subject, position) {
-  const nameable = findNameable(subject);
-  const location = subject.getLocation();
+function findCandidates(name, subject, position, container = null) {
+  const things = container ? Thing.findAll() : [];
+  const nameable = findNameable(subject).filter(
+    ({ entity }) => !container || (entity instanceof Thing && isInside(entity.LocationId, container, things)),
+  );
+  const location = container ? null : subject.getLocation();
   if (name.chosen) {
-    if (isSame(name.chosen, location)) return [createNameable(location)];
+    if (location && isSame(name.chosen, location)) return [createNameable(location)];
     return nameable.filter(({ entity }) => isSame(entity, name.chosen));
   }
 
@@ -150,7 +154,7 @@ function findCandidates(name, subject, position) {
   const found = inPosition.length > 0 ? inPosition : matching;
   if (found.length > 0) return found.length > 1 ? addLabels(found) : found;
 
-  return isNameOf(name, location) ? [createNameable(location)] : [];
+  return location && isNameOf(name, location) ? [createNameable(location)] : [];
 }
 
 /** The name to use in the replies: what the player typed, unless it can mean something else too */

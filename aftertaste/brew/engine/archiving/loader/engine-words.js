@@ -4,7 +4,8 @@ const RESERVED_WORDS_URL = "resources/brew/reserved.json";
 /**
  * The reserved words which the code refers to by their text, by section of reserved.json. The builder does not let the
  * user rename or delete them. A new executor for a built-in word must be added here too: see the resolvers in
- * processing/execution/. を is in processing/parsing/word-mapping.js, and に in two-action-put.js.
+ * processing/execution/. を is in processing/parsing/word-mapping.js, に in two-action-put.js and から in
+ * one-action-from-dispatch-executor.js.
  */
 const ENGINE_WORDS = Object.freeze({
   commands: ["dump", "inventory", "load", "look", "memory", "quit", "restart", "save", "stats"],
@@ -23,12 +24,12 @@ const ENGINE_WORDS = Object.freeze({
   directionActions: ["go", "fly"],
   oneActions: ["examine", "open", "close", "take", "drop"],
   twoActions: ["put"],
-  prepositions: ["in", "on"],
-  particles: ["を", "に"],
+  prepositions: ["in", "on", "from"],
+  particles: ["を", "に", "から"],
 });
 
 /** What a story needs for its containers. The older ones do not have all these words: see addContainerWords */
-const CONTAINER_WORDS = Object.freeze(["put", "in", "on", "に"]);
+const CONTAINER_WORDS = Object.freeze(["put", "in", "on", "from", "に", "から"]);
 
 /** Sections where a new word would do nothing, because it has no executor. The others have a generic one. */
 const CLOSED_SECTIONS = Object.freeze(["commands", "directions", "directionActions"]);

@@ -3,6 +3,9 @@ const { AmbiguousTokenExecutor } = require("./ambiguous-token-executor");
 const { CommandDispatchExecutor } = require("../commands/base/command-dispatch-executor");
 const { DirectionActionDispatchExecutor } = require("../actions/direction/base/direction-action-dispatch-executor");
 const { OneActionDispatchExecutor } = require("../actions/one/base/one-action-dispatch-executor");
+const {
+  OneActionFromDispatchExecutor,
+} = require("../actions/one/base/one-action-from-dispatch-executor");
 const { TwoActionDispatchExecutor } = require("../actions/two/base/two-action-dispatch-executor");
 const { UnknownTokensExecutor } = require("./unknown-tokens-executor");
 const { WordType } = require("../../../adb/entities/word");
@@ -50,6 +53,11 @@ class ExecutorFactory {
       executor: OneActionDispatchExecutor,
     });
     asciiMap.push({
+      types: [WordType._1_action, WordType.name, WordType.preposition, WordType.name],
+      executor: OneActionFromDispatchExecutor,
+      accepts: OneActionFromDispatchExecutor.accepts,
+    });
+    asciiMap.push({
       types: [WordType._2_action, WordType.name, WordType.preposition, WordType.name],
       executor: TwoActionDispatchExecutor,
     });
@@ -92,6 +100,11 @@ class ExecutorFactory {
       executor: OneActionDispatchExecutor,
     });
     japaneseMap.push({
+      types: [WordType._1_action, WordType.particle, WordType.name, WordType.particle, WordType.name],
+      executor: OneActionFromDispatchExecutor,
+      accepts: OneActionFromDispatchExecutor.accepts,
+    });
+    japaneseMap.push({
       types: [WordType._2_action, WordType.particle, WordType.name, WordType.particle, WordType.name],
       executor: TwoActionDispatchExecutor,
     });
@@ -117,6 +130,8 @@ class ExecutorFactory {
           }
         }
         if (!found) continue;
+        // optional: whether the sentence has a meaning with these words
+        if (executorEntry.accepts && !executorEntry.accepts(wordMap)) continue;
         return new executorEntry.executor(terminal, wordMap, toBeConfirmed);
       }
     }

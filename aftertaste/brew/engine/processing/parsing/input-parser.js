@@ -190,6 +190,9 @@ class JapaneseTokenizer {
   }
 }
 
+// 箱から: see one-action-from-take.js
+const SOURCE_PARTICLE = "から";
+
 /** Words with a meaning of their own, unless the story has a word with the same text. In lower case */
 const SPECIAL_WORDS = {
   [ParseLocale.ASCII]: { again: ["again", "g"], all: ["all", "everything"], it: ["it", "them"], one: ["one"] },
@@ -263,6 +266,7 @@ module.exports = class InputParser {
     let words = InputParser._resolveNames(results.sequence);
     if (i18n.isJapanese) {
       words = InputParser._addVerb(words);
+      if (InputParser._isWithoutObject(words)) return new AskObjectExecutor(terminal, words[2], words.slice(0, 2));
       words = InputParser._addObject(words);
       if (!words) return new AskObjectExecutor(terminal, results.sequence[0]);
     }
@@ -297,13 +301,21 @@ module.exports = class InputParser {
     });
   }
 
+  /** 箱から取る, which does not say what to take: it is not about the box */
+  static _isWithoutObject(words) {
+    if (words.length != 3 || words.some(({ isUnknown }) => isUnknown)) return false;
+    const [name, particle, verb] = words;
+    const isName = name.type == WordType.name || name.isIt;
+    return isName && particle.text == SOURCE_PARTICLE && verb.type == WordType._1_action && verb.getCanonical()?.text == "take";
+  }
+
   /** The answer to 何を？, such as 鍵を, completes the verb which was typed before */
   static _addVerb(words) {
-    const verb = conversation.question?.verb;
+    const { verb, source } = conversation.question ?? {};
     const [name, particle, ...others] = words;
     const isObject = (name?.type == WordType.name || name?.isIt) && others.length == 0;
     if (!verb || !isObject || (particle && particle.text != OBJECT_PARTICLE)) return words;
-    return [name, Word.findByText(OBJECT_PARTICLE), verb];
+    return [...source, name, Word.findByText(OBJECT_PARTICLE), verb];
   }
 
   /** A verb alone, such as 取る, is about the last thing of which one spoke. Returns null if there is none */

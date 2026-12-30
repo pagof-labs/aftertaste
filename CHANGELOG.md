@@ -12,6 +12,7 @@ are summarized.
 
 ### Changed
 
+- Game: in Japanese, 箱から取る asks what to take, instead of taking the box.
 - Game: "Otherwise, answer" is printed whenever its conditions are false, even if other consequences of the action happen.
 - Builder: the forms no longer repeat under the name what the player types.
 

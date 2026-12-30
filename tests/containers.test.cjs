@@ -514,6 +514,101 @@ test("put in Japanese, with the two names in both orders", async () => {
   assert.deepEqual(await play("袋を袋に入れる"), ["袋をそれ自身の中に入れることはできません。"]);
 });
 
+// take ... from ////////////////////////////////////////////////////////////////////////////////////
+
+test("take from a container takes only what is inside it, at any depth", async () => {
+  await createThings({ closed: ACCESS.reachable });
+  await startGame();
+  assert.deepEqual(await play("take ring from chest"), ["You can't see any ring in the chest."]);
+  assert.deepEqual(await play("take can of beer from chest"), ["You can't see any can of beer in the chest."]);
+  assert.deepEqual(await play("take coin from chest"), ["You take the coin."]);
+  assert.deepEqual(await play("get lamp from chest"), ["You take the lamp."]);
+  assert.deepEqual(await play("take lamp from chest"), ["You can't see any lamp in the chest."]);
+  assert.deepEqual(await play("take ring from sack"), ["You take the ring."]);
+  assert.deepEqual(["coin", "lamp", "ring"].map(placeOf), Array(3).fill("hero inventory"));
+});
+
+test("take from what is closed, out of reach, not here or not a container", async () => {
+  const { chest, lamp } = await createThings();
+  await save("thing", { name: "stone", LocationId: chest.LocationId, visible: true });
+  await startGame();
+  await play("open chest");
+  Thing.findByName("chest").getStatus().update({ contents: ACCESS.hidden });
+  // it does not say if the lamp is there
+  assert.deepEqual(await play("take lamp from chest"), ["You can't take anything from the chest."]);
+  assert.deepEqual(await play("take lamp from stone"), ["You can't do that."]);
+  assert.deepEqual(await play("take lamp from start"), ["You can't do that."]);
+  Thing.findByName("chest").getStatus().update({ contents: ACCESS.visible });
+  assert.deepEqual(await play("take lamp from chest"), ["You can't reach the lamp."]);
+  assert.deepEqual(await play("take coin from bag"), ["You can't reach the bag."]);
+  Thing.findByName("chest").update({ visible: false });
+  assert.deepEqual(await play("take lamp from chest"), ["You can't see any chest here."]);
+  assert.equal(Thing.findById(lamp.id).getLocation().name, "chest contents");
+});
+
+test("take from chooses between two things with the same synonym, and between two containers", async () => {
+  const { chest, bag, lamp, coin, ring } = await createThings({ closed: ACCESS.reachable });
+  await save("thing", { id: bag.id, LocationId: chest.LocationId });
+  const addSynonym = async (text, { name }) => {
+    const canonical = (await all("word")).find((word) => word.text === name);
+    await save("word", { text, type: "name", CanonicalId: canonical.id, isThing: true });
+  };
+  for (const thingWithSynonym of [lamp, coin, ring]) await addSynonym("treasure", thingWithSynonym);
+  for (const container of [chest, bag]) await addSynonym("box", container);
+  await startGame();
+  assert.match((await play("take treasure")).join(), /^Which one do you mean/);
+  assert.deepEqual(await play("take treasure from sack"), ["You take the ring."]);
+  assert.match((await play("take treasure from box")).join(), /^Which one do you mean: the chest or the bag\?/);
+  assert.deepEqual(await play("the bag"), ["You take the coin."]);
+});
+
+test("take from has the consequences and the possibilities of take", async () => {
+  const { lamp, wordId } = await createThings({ chest: { container: "on" } });
+  await save("thing-on-thing", {
+    ActionId: wordId("take"),
+    ComplementStatusId: lamp.StatusId,
+    BeforeStatusId: lamp.StatusId,
+    afterText: "It is hot!",
+  });
+  await startGame();
+  await play("examine chest");
+  assert.deepEqual(await play("take ring from it"), ["You can't see any ring on the chest."]);
+  await play("examine chest");
+  assert.deepEqual(await play("take lamp from it"), ["You take the lamp.", "It is hot!"]);
+});
+
+test("the other verbs with one name do not accept a second one", async () => {
+  await createThings({ closed: ACCESS.reachable });
+  await startGame();
+  for (const input of ["examine lamp from chest", "take lamp with chest", "drop ring in chest"]) {
+    assert.deepEqual(await play(input), ["I can't understand."], input);
+  }
+});
+
+test("take from in Japanese, with the two names in both orders", async () => {
+  await page.invoke("update-story-descriptor", { locale: "japanese" });
+  const { ring, chest, lamp } = await createThings({ closed: ACCESS.reachable });
+  for (const [{ id }, name] of [[ring, "指輪"], [chest, "箱"], [lamp, "鍵"]]) await save("thing", { id, name });
+  await startGame();
+  assert.deepEqual(await play("箱から指輪を取る"), ["箱の中に指輪はありません。"]);
+  for (const input of ["箱から鍵を取る", "鍵を箱から取って"]) {
+    await play(input);
+    assert.equal(placeOf("鍵"), "hero inventory", input);
+    await play("箱に鍵を入れる");
+  }
+  assert.equal(placeOf("鍵"), "箱 contents");
+
+  // it is not the box which is taken, and the answer completes the sentence
+  for (const input of ["箱から取る", "箱から取って"]) {
+    assert.deepEqual(await play(input), ["何を？"], input);
+    assert.deepEqual(await play("指輪"), ["箱の中に指輪はありません。"]);
+    await play(input);
+    await play("鍵を");
+    assert.equal(placeOf("鍵"), "hero inventory");
+    await play("箱に鍵を入れる");
+  }
+});
+
 test("the contents in Japanese", async () => {
   const { i18n } = require("../aftertaste/core/i18n");
   await createThings({ closed: ACCESS.reachable });
