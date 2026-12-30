@@ -9,6 +9,8 @@ are summarized.
 ### Added
 
 - Builder: a consequence can have conditions on where a thing is: in a location, an inventory or a container.
+- Builder: conditions and texts can use the automatic variables `location`, where the hero is, and `turns`.
+- Game: the `score` command prints the variables `score` and `max_score`, and the turns.
 
 ## [2.4.1] - 2026-12-30
 

@@ -1,6 +1,5 @@
 const { DataTypes } = require("../../../../adb/adb");
 const { ADBEntityDefinition } = require("../../../../adb/adb-entity-definition");
-const { fillPlaceholders } = require("../../utils/variable-names");
 const { ADBDeltableEntityDecorator } = require("../abstractions/adb-deltable-entity-decorator");
 
 /** A number of the story, such as money. `value` is the initial one in the story, and the current one in a game */
@@ -44,8 +43,5 @@ Variable.prototype.toDelta = function () {
 };
 
 Variable.findByName = (name) => Variable.findByField("name", name);
-
-/** A text of the story, with the values of the variables instead of their names: see variable-names.js */
-Variable.fillValues = (text) => fillPlaceholders(text, Variable.findAll());
 
 exports.Variable = Variable;

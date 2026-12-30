@@ -74,6 +74,7 @@ In a Japanese story, see [Playing in Japanese](JAPANESE.md).
 | `look`      | `l`              | Describes again the place where you are                                  |
 | `inventory` | `i`              | Lists what you own                                                       |
 | `memory`    | `m`              | Lists the texts that you have read. `memory 1` shows the first one again |
+| `score`     |                  | Shows your score and the turns, if the story has a score                 |
 | `stats`     |                  | Shows the actions, the places visited and the time played                |
 | `save`      |                  | Saves the game in a `.save` file                                         |
 | `load`      |                  | Loads a `.save` file. Open its story first                               |
@@ -340,9 +341,26 @@ second one, choose "Add with same conditions": the form shows them together. Wri
 
 The form of a variable shows what uses it. A variable which is used by a consequence cannot be deleted. The values are in the saved games.
 
+### Automatic variables
+
+The game computes these variables. They are in the lists of the conditions and of the status line, and no consequence can
+change them:
+
+- `location` is the place where the hero is. A condition chooses it from a list, and `{location}` writes its name.
+- `turns` is the number of actions which succeeded, as in `stats`. Commands such as `look` and `inventory` do not count. A
+  condition does not count the action which is being done, but the texts printed after it do.
+
+You cannot give these names to a variable. An older story which already has one keeps it, instead of the automatic one.
+
+### Score
+
+The command `score` prints the variable `score`, the maximum if there is a variable `max_score`, and the turns: "Your score is 25
+out of 100, in 12 turns.". They are normal variables: create them, and change `score` with the consequences. An older story gets
+the command when you save one of them, unless it already uses the word `score` for something else: the form of the variable says so.
+
 ## Conditions
 
-A consequence can have conditions on the [variables](#variables), and on where the things are: "Add condition on a thing" makes it
+A consequence can have conditions on the [variables](#variables), also the [automatic ones](#automatic-variables), and on where the things are: "Add condition on a thing" makes it
 happen only if a thing is, or is not, in a location. The location can also be an inventory, such as `hero inventory`, or what is
 in a [container](#containers), such as `chest contents`.
 
@@ -456,6 +474,7 @@ The script is at the bottom of the builder, with its file and the controls, whic
   If the script has unsaved changes, the builder asks whether to save them.
 
 The [variables](#variables) are next to the script, with their current values. A value which is not the initial one is yellow.
+The [automatic](#automatic-variables) ones are at the end.
 
 "Open game" and "Open builder", next to the controls, switch between the two tabs.
 

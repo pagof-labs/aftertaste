@@ -3,7 +3,7 @@ const { mainLog } = require("../../../utils/log");
 const { Executor, ExecutionResults } = require("../base/executor");
 const { Thing } = require("../../../adb/entities/thing");
 const { i18n } = require("../../../../../core/i18n");
-const { Variable } = require("../../../adb/entities/variable");
+const { fillValues } = require("../../../game/story-texts");
 const { CharacterXTextGroup } = require("../../../adb/entities/character-x-text-group");
 
 class CommandMemory extends Executor {
@@ -25,7 +25,7 @@ class CommandMemory extends Executor {
       if (texts.length > 0) {
         await this.terminal.success(i18n.__("you_remember", group.name) + i18n.__("_colon") + "\n");
         for (let text of texts) {
-          await this.terminal.secondary('\n  "' + Variable.fillValues(text.trim()) + '"');
+          await this.terminal.secondary('\n  "' + fillValues(text.trim()) + '"');
         }
         await this.terminal.skip(1);
       }

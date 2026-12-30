@@ -126,6 +126,9 @@ The statuses inherit from the one labelled `initial` of the same entity: directi
 
 - `Variable` has only `value`: the initial one in the story, and the current one in a game. The names and the `{name}` in the texts
   are in `brew/engine/utils/variable-names.js`.
+- The automatic variables, `location` and `turns`, are not rows of `Variable`: `story-texts.js` computes them for the texts, and
+  each one is a type of condition. The page reads them from `web/builder/core/automatic-variables.js`. A variable of the story
+  with the same name, which only older stories have, comes first.
 - A consequence can have a variable as its target (`thing-on-variable`): it has `VariableId`, `operator` and `value` instead of the
   statuses. These entities are created together in `variable-consequences.js`.
 - All the consequences have the list `conditions`, which must be all true. The types of the conditions, and what can be done to a
@@ -138,7 +141,7 @@ The statuses inherit from the one labelled `initial` of the same entity: directi
   in `executeVerb`, which is not called if the conditions stop the action.
 - `showStatusLine` (`brew/ui/terminal/terminal-base.js`) sends the status line to the page. `openInput` calls it: do it also
   before anything else which waits for the player after the variables changed, such as a finale.
-- Every text of the story which is printed in a new way must go through `Variable.fillValues`, before `knowledge.read`. Never the
+- Every text of the story which is printed in a new way must go through `fillValues` (`brew/engine/game/story-texts.js`), before `knowledge.read`. Never the
   feedback of the engine, which can repeat what the player typed. If a new field can have `{name}`, add it to `TEXT_FIELDS` of
   `entity-types.js`, for the renames.
 

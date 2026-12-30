@@ -217,3 +217,14 @@ test("the Japanese commands have the same canonical names", async () => {
   assert.partialDeepStrictEqual(results, [{ text: "やり直す", success: true, builtIn: "restart" }]);
   page.send("watch-game", false);
 });
+
+test("the state has the turns, for the automatic variables", async () => {
+  page.on("terminal-press-enter", pressEnter);
+  page.send("watch-game", true);
+  const prompt = nextMessage("game-state", ({ waitsFor }) => waitsFor === "prompt");
+  await page.invoke("load-memory-zip", readStory("test.zip"));
+  assert.equal((await prompt)[0].turns, 0);
+  assert.equal((await step("look")).turns, 0);
+  assert.equal((await step("take cans of paint")).turns, 1);
+  page.send("watch-game", false);
+});

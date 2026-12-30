@@ -9,6 +9,8 @@ import { ScriptRunner } from "./script/script-runner.svelte.js";
  */
 class LiveMode {
   isOn = $state(false);
+  /** Those passed in the game: the other automatic variables come from the entities */
+  turns = $state(0);
   /** Why it ended, if the user did not end it from here */
   notice = $state("");
   /** The script of a session which the game ended, if it has unsaved changes: the panel asks what to do with it */
@@ -105,12 +107,14 @@ class LiveMode {
     for (const [type, rows] of Object.entries(this.#written)) dataMap.set(type, rows);
     this.#written = {};
     this.runner = null;
+    this.turns = 0;
     this.isOn = false;
   }
 
   #receive({ type, ...message }) {
     switch (type) {
       case "state":
+        this.turns = message.turns;
         this.#show(message.entities);
         this.runner?.handleState(message.waitsFor);
         break;

@@ -3,6 +3,7 @@ import { tick, untrack } from "svelte";
 import { STATUS_LINE_PARTS, normalizeStatusLine } from "../../../../../../aftertaste/brew/engine/utils/status-line.js";
 import { fillPlaceholders, findUnknownPlaceholders } from "../../../../../../aftertaste/brew/engine/utils/variable-names.js";
 import { mainAPI } from "../../../../../main/main-worker.js";
+import { getAutomaticVariables } from "../../../../core/automatic-variables.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 import { entityServices } from "../../../../core/entities/entity-services.js";
 import { notifySaved } from "../../../../core/entities/entity-utils.js";
@@ -11,7 +12,9 @@ import { liveMode } from "../../../../core/live-mode.svelte.js";
 // The texts which the player always sees above the picture. Each one is saved when it loses the focus
 
 const story = $derived(dataMap.get("story") ?? null);
-const variables = $derived((dataMap.get("variable") ?? []).toSorted((a, b) => a.name.localeCompare(b.name)));
+const ownVariables = $derived((dataMap.get("variable") ?? []).toSorted((a, b) => a.name.localeCompare(b.name)));
+const automaticVariables = $derived(getAutomaticVariables());
+const variables = $derived([...ownVariables, ...automaticVariables]);
 
 const toFields = (statusLine) => Object.fromEntries(STATUS_LINE_PARTS.map((part) => [part, statusLine?.[part] ?? ""]));
 
@@ -113,11 +116,18 @@ const insertVariable = async (event) => {
   {/each}
   <div class="col-12">
     <div class="form-floating mb-2">
-      <select class="form-select" id="statusLine-variable" disabled={variables.length === 0} onchange={insertVariable}>
-        <option value="">{variables.length === 0 ? "The story has no variables" : ""}</option>
-        {#each variables as { id, name } (id)}
+      <select class="form-select" id="statusLine-variable" onchange={insertVariable}>
+        <option value=""></option>
+        {#each ownVariables as { id, name } (id)}
           <option value={name}>{name}</option>
         {/each}
+        {#if automaticVariables.length > 0}
+          <optgroup label="Automatic">
+            {#each automaticVariables as { name } (name)}
+              <option value={name}>{name}</option>
+            {/each}
+          </optgroup>
+        {/if}
       </select>
       <label for="statusLine-variable">Insert variable</label>
     </div>

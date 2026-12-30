@@ -7,6 +7,7 @@ const { CommandMemory } = require("../command-memory");
 const { CommandQuit } = require("../command-quit");
 const { CommandRestart } = require("../command-restart");
 const { CommandSave } = require("../command-save");
+const { CommandScore } = require("../command-score");
 const { CommandStats } = require("../command-stats");
 
 class CommandResolver extends ExecutorResolver {
@@ -21,6 +22,7 @@ class CommandResolver extends ExecutorResolver {
       CommandQuit,
       CommandRestart,
       CommandSave,
+      CommandScore,
       CommandStats,
     ];
   }

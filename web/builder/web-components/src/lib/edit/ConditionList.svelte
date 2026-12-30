@@ -1,5 +1,6 @@
 <script>
 import { conditionTypes } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
+import { getAutomaticNames } from "../../../../core/automatic-variables.js";
 import ThingPlaceFields from "./ThingPlaceFields.svelte";
 import VariableFields from "./VariableFields.svelte";
 
@@ -12,12 +13,37 @@ let {
 
 const update = (index, data) =>
   onChange(conditions.map((condition, i) => (i === index ? { ...condition, ...data } : condition)));
+const isOnNumber = ({ type }) => type === "variable" || type === "turns";
 const addOnVariable = () => {
   // another condition is often the other end of a range
-  const last = conditions.findLast(({ type }) => type === "variable");
-  const VariableId = last?.VariableId ?? null;
+  const last = conditions.findLast(isOnNumber);
   const operator = last?.operator === ">=" ? "<=" : ">=";
-  onChange([...conditions, { type: "variable", VariableId, operator, value: null }]);
+  onChange([...conditions, { type: "variable", VariableId: null, ...last, operator, value: null }]);
+};
+
+// The type of a condition on an automatic variable is its name
+const isAutomatic = ({ type }) => type !== "variable";
+const getSelectableNames = (condition) => {
+  const names = getAutomaticNames();
+  return isAutomatic(condition) && !names.includes(condition.type) ? [...names, condition.type] : names;
+};
+
+/** The condition is another one if its type changes: it must not keep the fields which only the old type has */
+const changeVariable = (index, { automatic, ...data }) => {
+  const { type, operator, value = null } = conditions[index];
+  const newType = automatic ?? ("VariableId" in data ? "variable" : type);
+  if (newType === type) {
+    update(index, data);
+    return;
+  }
+  const { operators, hasValue } = conditionTypes[newType];
+  const condition = {
+    type: newType,
+    operator: Object.hasOwn(operators, operator) ? operator : "=",
+    ...(hasValue ? { value } : { LocationId: null }),
+    ...data,
+  };
+  onChange(conditions.map((other, i) => (i === index ? condition : other)));
 };
 const addOnThing = () => onChange([...conditions, { type: "thing", ThingId: null, operator: "in", LocationId: null }]);
 </script>
@@ -39,11 +65,14 @@ const addOnThing = () => onChange([...conditions, { type: "thing", ThingId: null
       {:else}
         <VariableFields
           id="{id}-{index}"
-          operators={conditionTypes.variable.operators}
+          operators={conditionTypes[condition.type].operators}
+          automaticNames={getSelectableNames(condition)}
+          automatic={isAutomatic(condition) ? condition.type : null}
+          LocationId={condition.LocationId}
           VariableId={condition.VariableId}
           operator={condition.operator}
           value={condition.value}
-          onChange={(data) => update(index, data)} />
+          onChange={(data) => changeVariable(index, data)} />
       {/if}
       <div class="col-1 d-flex align-items-center mb-2">
         <button
@@ -57,7 +86,7 @@ const addOnThing = () => onChange([...conditions, { type: "thing", ThingId: null
   {/each}
   <button type="button" class="btn btn-sm btn-outline-primary mb-2 me-1" onclick={addOnVariable}>Add condition on a variable</button>
   <button type="button" class="btn btn-sm btn-outline-primary mb-2" onclick={addOnThing}>Add condition on a thing</button>
-  {#if conditions.length === 1 && conditions[0].type === "variable"}
+  {#if conditions.length === 1 && isOnNumber(conditions[0])}
     <span class="small text-muted ms-2">For a range, add a second one: at least 5, and at most 10</span>
   {/if}
 </div>

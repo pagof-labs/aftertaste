@@ -5,6 +5,7 @@
 
 <script>
 import VariableName from "../VariableName.svelte";
+import { getAutomaticVariables } from "../../../../core/automatic-variables.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 import { GAME_TAB, showTab } from "../../../../../common/live-link.js";
 import { liveMode } from "../../../../core/live-mode.svelte.js";
@@ -37,6 +38,7 @@ const variables = $derived.by(() => {
     .map(({ id, name, value }) => ({ id, name, value, initialValue: written.get(id) }))
     .toSorted((a, b) => a.name.localeCompare(b.name));
 });
+const automaticVariables = $derived(runner ? getAutomaticVariables() : []);
 const storyId = $derived(dataMap.get("story")?.descriptor?.refId?.artifactId ?? "story");
 
 // The rest of the page, and the forms, end where the panel starts: see app.css
@@ -191,7 +193,7 @@ const saveAndExit = async () => {
         />
       {/key}
       </div>
-      {#if variables.length > 0}
+      {#if variables.length + automaticVariables.length > 0}
         <ul class="variables list-unstyled small flex-shrink-0 mb-0 px-3 py-1" aria-label="Variables">
           {#each variables as { id, name, value, initialValue } (id)}
             <li
@@ -199,6 +201,12 @@ const saveAndExit = async () => {
               title="Initial value: {initialValue}">
               <span class="text-truncate"><VariableName {name} /></span>
               <strong class={{ "text-warning": value !== initialValue }}>{value}</strong>
+            </li>
+          {/each}
+          {#each automaticVariables as { name, value } (name)}
+            <li class="d-flex justify-content-between gap-2" title="Automatic">
+              <span class="text-truncate"><VariableName {name} /></span>
+              <strong class="text-truncate">{value}</strong>
             </li>
           {/each}
         </ul>

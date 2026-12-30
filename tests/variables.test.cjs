@@ -463,3 +463,132 @@ test("status line: it follows the names of the variables, and undo", async () =>
   assert.deepEqual((await page.invoke("undo")).story.statusLine, {});
   assert.deepEqual((await page.invoke("redo")).story.statusLine, { left: "{money}", right: "{other}" });
 });
+
+/** Opens in the game a story with a second room, to the north, after changing it in the builder */
+async function openTwoRooms(change = async () => {}) {
+  await loadInBuilder(zip);
+  const cellar = await save("location", { name: "cellar" });
+  const cellarStatus = Location.findById(cellar).StatusId;
+  const start = Location.findByName("start").id;
+  const go = (from, direction, ToLocationId) =>
+    saveChanges({ action: "set-direction", statusId: from, directionId: Word.findByText(direction).id, locationId: ToLocationId });
+  await go(ids.room, "north", cellar);
+  await go(cellarStatus, "south", start);
+  await change({ cellar, cellarStatus, start });
+  await open(await page.invoke("save-story-zip"));
+  return { cellar, cellarStatus, start };
+}
+
+test("automatic variables: the texts and the status line have the location and the turns", async () => {
+  await openTwoRooms(async ({ cellarStatus }) => {
+    await save("location-status", { id: cellarStatus, description: "You are in {location} after {Turns}." });
+    await setStatusLine({ left: "{location}", right: "{turns}" });
+    await add(ids.buy, { afterText: "{turns} in {location}." });
+  });
+  assert.ok((await play("buy sword")).includes("1 in start."));
+  for (const input of ["look", "inventory", "buy purse", "nonsense"]) await play(input);
+  assert.equal(story.turns, 1);
+  const sent = await watchStatusLine(async () => {
+    assert.ok((await play("north")).includes("You are in cellar after 2."));
+  });
+  assert.deepEqual(sent.at(-1), { left: "cellar", right: "2" });
+
+  const saved = SaveGame.saveFileContents();
+  answerNext(true);
+  assert.deepEqual((await watchStatusLine(() => play("restart"))).at(-1), { left: "start", right: "0" });
+  SaveGame.loadFromFile(saved);
+  assert.deepEqual((await watchStatusLine(() => play("inventory"))).at(-1), { left: "cellar", right: "2" });
+});
+
+test("automatic variables: the turns alone do not describe the location again", async () => {
+  await openTwoRooms(async () => {
+    await save("location-status", { id: ids.room, description: "Turn {turns}, with {money}." });
+    const effects = { BeforeStatusId: ids.room, AfterStatusId: ids.room };
+    await save("thing-on-location", { ActionId: ids.buy, ComplementStatusId: ids.sword, ...effects });
+  });
+  const isDescribed = async () => (await play("buy sword")).some((text) => text.startsWith("Turn "));
+  assert.equal(await isDescribed(), false);
+  setMoney(1);
+  assert.equal(await isDescribed(), true);
+  assert.equal(await isDescribed(), false);
+});
+
+test("automatic variables: the conditions read them before the command", async () => {
+  await openTwoRooms(async ({ cellar }) => {
+    const onRoom = { StatusId: ids.room, ActionId: ids.count, BeforeStatusId: ids.room, AfterStatusId: ids.room };
+    const texts = (name) => ({ afterText: `${name}: yes`, otherwiseText: `${name}: no` });
+    const when = (condition, name) =>
+      save("zero-location-on-location", { ...onRoom, conditions: [condition], ...texts(name) });
+    await when({ type: "turns", operator: "<", value: 1 }, "first");
+    await when({ type: "location", operator: "=", LocationId: cellar }, "in cellar");
+    await when({ type: "location", operator: "!=", LocationId: cellar }, "not in cellar");
+  });
+  const answers = async () => (await play("count")).filter((text) => /: (yes|no)$/.test(text)).sort();
+  assert.deepEqual(await answers(), ["first: yes", "in cellar: no", "not in cellar: yes"]);
+  assert.deepEqual(await answers(), ["first: no", "in cellar: no", "not in cellar: yes"]);
+});
+
+test("automatic variables: their names cannot be used, but an older story keeps its own", async () => {
+  await loadInBuilder(zip);
+  for (const name of ["turns", "Location"]) {
+    await assert.rejects(save("variable", { name }), /automatic/);
+    await assert.rejects(save("variable", { id: ids.money, name }), /automatic/);
+  }
+  const { id } = Variable.create({ name: "turns", value: 70 });
+  await save("variable", { id, name: "turns", value: 77 });
+  await save("location-status", { id: ids.room, description: "Turn {turns}." });
+  await open(await page.invoke("save-story-zip"));
+  assert.ok((await play("look")).some((text) => text.startsWith("Turn 77.")));
+});
+
+test("automatic variables: wrong conditions are refused, and a location which one needs cannot be deleted", async () => {
+  await loadInBuilder(zip);
+  const LocationId = await save("location", { name: "cellar" });
+  for (const wrong of [
+    { type: "turns", operator: ">=", value: null },
+    { type: "location", operator: ">=", LocationId },
+    { type: "location", operator: "=", LocationId: 999 },
+  ]) {
+    await assert.rejects(add(ids.buy, { conditions: [wrong] }), JSON.stringify(wrong));
+  }
+  await add(ids.buy, { conditions: [{ type: "location", operator: "=", LocationId }] });
+  await assert.rejects(deleteEntity("location", LocationId), /"cellar" is used by a consequence of "sword"/);
+});
+
+test("score: the command prints the score, the maximum and the turns", async () => {
+  await openTwoRooms();
+  assert.deepEqual(await play("score"), ["This story has no score."]);
+  await openTwoRooms(() => save("variable", { name: "Score", value: 25 }));
+  assert.deepEqual(await play("score"), ["Your score is 25, in 0 turns."]);
+  await openTwoRooms(async () => {
+    await save("variable", { name: "score", value: 25 });
+    await save("variable", { name: "max_score", value: 100 });
+  });
+  await play("north");
+  assert.deepEqual(await play("score"), ["Your score is 25 out of 100, in 1 turn."]);
+  assert.equal(story.turns, 1);
+});
+
+test("score: the command in Japanese", async () => {
+  await loadInBuilder(zip);
+  await page.invoke("update-story-descriptor", { locale: "japanese" });
+  await save("variable", { name: "score", value: 5 });
+  await open(await page.invoke("save-story-zip"));
+  assert.deepEqual(await play("得点"), ["スコア：5（ターン：0）"]);
+});
+
+test("score: an older story gets the command with the variable, unless it uses the word", async () => {
+  const removeWord = async () => {
+    await loadInBuilder(zip);
+    Word.findByText("score").destroy();
+  };
+  await removeWord();
+  const { changed } = await saveEntity("variable", { name: "max_score" });
+  assert.equal(Word.findByText("score").type, "command");
+  assert.deepEqual(changed.find(({ type }) => type === "word").rows.map(({ text }) => text), ["score"]);
+
+  await removeWord();
+  await save("word", { text: "score", type: "_1_action" });
+  await save("variable", { name: "score" });
+  assert.deepEqual(Word.findAllByWhere({ text: "score" }).map(({ type }) => type), ["_1_action"]);
+});

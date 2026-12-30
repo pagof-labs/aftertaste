@@ -1,9 +1,9 @@
 const { i18n } = require("../../core/i18n");
 const { setTerminalInputListener, injectServices } = require("../../core/ui/controller");
 const { commandDone, commandIsBuiltIn, finaleStarts, hasPauses, storyAnswers, transitionStarts } = require("../../core/ui/game-watch");
-const { Variable } = require("../engine/adb/entities/variable");
 const { Word } = require("../engine/adb/entities/word");
 const story = require("../engine/game/story");
+const { fillValues, fillValuesExceptTurns } = require("../engine/game/story-texts");
 const { ExecutionResults } = require("../engine/processing/execution/base/executor");
 const conversation = require("../engine/processing/parsing/conversation");
 const knowledge = require("../engine/processing/parsing/knowledge");
@@ -20,6 +20,7 @@ const NBSP = "\u00a0";
 class Terminal extends TerminalBase {
   static finale;
 
+  // without the turns, which must not make the game print it again
   lastLocationDescription;
   inLoading = false;
   currentLoadingFrame = 0;
@@ -219,9 +220,10 @@ class Terminal extends TerminalBase {
   async showLocation() {
     let location = story.getMainCharacter().getLocation();
     await this.printLocationImage(location);
-    this.lastLocationDescription = Variable.fillValues(location.getDescription());
-    await this.primary(this.lastLocationDescription);
-    knowledge.read(this.lastLocationDescription);
+    this.lastLocationDescription = fillValuesExceptTurns(location.getDescription());
+    const description = fillValues(location.getDescription());
+    await this.primary(description);
+    knowledge.read(description);
     story.addLocation(location.name);
     // await this.skip();
   }
@@ -256,7 +258,7 @@ class Terminal extends TerminalBase {
   /** Prints the answer to a command */
   async printResults({ feedback, style, texts: storyTexts, hasUnknownWords }) {
     // not the feedback, which can repeat what the player typed
-    const texts = storyTexts.map(Variable.fillValues);
+    const texts = storyTexts.map(fillValues);
     storyAnswers(texts);
     for (const text of hasUnknownWords ? texts : [feedback, ...texts]) knowledge.read(text);
     if (feedback) {
@@ -288,7 +290,7 @@ class Terminal extends TerminalBase {
       for (const step of results.steps ?? [results]) await this.printResults(step);
 
       let lastLineSkipped = false;
-      const currentLocationDescription = Variable.fillValues(
+      const currentLocationDescription = fillValuesExceptTurns(
         story.getMainCharacter().getLocation().getDescription()
       );
       if (results.refresh && currentLocationDescription != this.lastLocationDescription) {
@@ -419,7 +421,7 @@ class TextPlayer {
   }
 
   async next() {
-    const page = Variable.fillValues(this.pages.shift());
+    const page = fillValues(this.pages.shift());
     await terminal.secondary(page);
     knowledge.read(page);
 

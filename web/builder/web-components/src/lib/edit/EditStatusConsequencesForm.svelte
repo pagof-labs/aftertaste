@@ -415,7 +415,7 @@ const plain = (list) => list.map(value => ({ value, label: value }));
 
 {#snippet conditionsSummary(conditions)}
   {#each conditions as condition, index (index)}
-    {index > 0 ? ' and ' : ''}{#each conditionTypes[condition.type].describe(condition) as part, i (i)}{#if part.type === 'variable'}<VariableName name={getVariableName(part.id)} />{:else if part.type}{findEntity(part.type, part.id)?.name ?? `${part.type} ${part.id}`}{:else}{part}{/if}{/each}
+    {index > 0 ? ' and ' : ''}{#each conditionTypes[condition.type].describe(condition) as part, i (i)}{#if part.type === 'variable'}<VariableName name={getVariableName(part.id)} />{:else if part.type === 'automatic'}<VariableName name={part.name} />{:else if part.type}{findEntity(part.type, part.id)?.name ?? `${part.type} ${part.id}`}{:else}{part}{/if}{/each}
   {/each}
 {/snippet}
 

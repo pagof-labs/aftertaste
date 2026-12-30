@@ -7,8 +7,8 @@ const {
   saveLocally,
 } = require("../../../core/ui/controller");
 const { gamePrints, gameWaits, hasPauses } = require("../../../core/ui/game-watch");
-const { Variable } = require("../../engine/adb/entities/variable");
 const story = require("../../engine/game/story");
+const { fillValues } = require("../../engine/game/story-texts");
 const knowledge = require("../../engine/processing/parsing/knowledge");
 const { mainLog } = require("../../engine/utils/log");
 const { rasterize } = require("../svg-renderer/renderer");
@@ -101,7 +101,7 @@ module.exports = class TerminalBase {
 
   /** Shows the status line of the story with the current values, or hides it if the story has none */
   async showStatusLine() {
-    const statusLine = mapStatusLine(story.statusLine, Variable.fillValues);
+    const statusLine = mapStatusLine(story.statusLine, fillValues);
     const texts = Object.values(statusLine);
     for (const text of texts) knowledge.read(text);
     // not with print: it is not a part of the answer to a command

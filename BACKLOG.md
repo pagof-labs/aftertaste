@@ -14,9 +14,6 @@ Known problems and improvements which are not scheduled yet. Longer entries have
   points.", and the author does not write it in each consequence.
 - **Words instead of the numbers of a variable.** Ranges of values with a text, such as 0-20 "dying" and 21-60 "wounded", to be
   shown in any text of the story and in the status line.
-- **Automatic variables.** `location` (where the hero is) and `turns` are read-only, and can be used in conditions and texts; a
-  condition on `location` chooses it from a list. `score` and `max_score` are normal variables with a reserved name, which the new
-  `score` command prints. An older story which already has a variable with one of these names keeps it.
 - **Random numbers.** `random(min, max)`, and `random(n)` for 1 to n, both ends included, wherever a variable or its value can be
   used: conditions, changes and texts. Each use is a new roll, also in the same command: to show a number, save it in a variable.
   A random number in the description of a location must not make the game print it again when nothing else has changed.

@@ -114,6 +114,8 @@ exports.hasConsequences = (consequences) => TARGETS.some(({ target }) => consequ
 /** What the conditions can read: see rule-types.js */
 const game = {
   getValue: (id) => Variable.findById(id)?.value,
+  getTurns: () => story.turns,
+  getLocationId: () => story.getMainCharacter().LocationId,
   isThingIn(id, locationId) {
     const thing = Thing.findById(id);
     return thing ? isThingIn(thing, locationId, Thing.findAll()) : undefined;

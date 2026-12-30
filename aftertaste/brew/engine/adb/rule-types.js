@@ -4,15 +4,18 @@
  *
  * Every consequence has the list `conditions`, or null if there are none: it happens only if they are all true. A condition is
  * a plain object: `{ type: "variable", VariableId, operator, value }`, or `{ type: "thing", ThingId, operator, LocationId }` for
- * where a thing is. The lists are shared by the steps of undo: replace them, never change them.
+ * where a thing is. `{ type: "turns", operator, value }` and `{ type: "location", operator, LocationId }`, where the main character
+ * is, are on the automatic variables: see variable-names.js. The lists are shared by the steps of undo: replace them, never change them.
  *
  * `conditionTypes` is the table of the conditions. A new kind of condition is a new entry:
  * - `relations`: relation `name` has the `${name}Id` field, which refers to an entity of `type`. It is always required
  * - `operators`: those which `operator` can be, with their names in the builder
  * - `hasValue`: whether it has a `value`, which must be a whole number
  * - `test(condition, game)`: whether it is true. `game.getValue(variableId)` returns undefined if there is no such variable, and
- *   so does `game.isThingIn(thingId, locationId)` if there is no such thing
- * - `describe(condition)`: for the builder, a list of texts and of entities: `{ type, id }`, shown with their names
+ *   so does `game.isThingIn(thingId, locationId)` if there is no such thing. The others are `game.getTurns()` and
+ *   `game.getLocationId()`
+ * - `describe(condition)`: for the builder, a list of texts and of entities: `{ type, id }`, shown with their names,
+ *   or `{ type: "automatic", name }`
  *
  * `variableOperations` is the table of what a consequence can do to its target, if it is a variable.
  */
@@ -25,23 +28,43 @@ const COMPARISONS = {
   "!=": (a, b) => a !== b,
 };
 
+const COMPARISON_LABELS = {
+  ">=": "≥ at least",
+  "<=": "≤ at most",
+  ">": "> more than",
+  "<": "< less than",
+  "=": "= equal to",
+  "!=": "≠ different from",
+};
+
 const conditionTypes = Object.freeze({
   variable: {
     relations: [{ name: "Variable", type: "variable" }],
-    operators: {
-      ">=": "≥ at least",
-      "<=": "≤ at most",
-      ">": "> more than",
-      "<": "< less than",
-      "=": "= equal to",
-      "!=": "≠ different from",
-    },
+    operators: COMPARISON_LABELS,
     hasValue: true,
     test({ VariableId, operator, value }, { getValue }) {
       const current = getValue(VariableId);
       return current !== undefined && COMPARISONS[operator](current, value);
     },
     describe: ({ VariableId, operator, value }) => [{ type: "variable", id: VariableId }, ` ${operator} ${value}`],
+  },
+  turns: {
+    relations: [],
+    operators: COMPARISON_LABELS,
+    hasValue: true,
+    test: ({ operator, value }, { getTurns }) => COMPARISONS[operator](getTurns(), value),
+    describe: ({ operator, value }) => [{ type: "automatic", name: "turns" }, ` ${operator} ${value}`],
+  },
+  location: {
+    relations: [{ name: "Location", type: "location" }],
+    operators: { "=": "= is", "!=": "≠ is not" },
+    hasValue: false,
+    test: ({ operator, LocationId }, { getLocationId }) => COMPARISONS[operator](getLocationId(), LocationId),
+    describe: ({ operator, LocationId }) => [
+      { type: "automatic", name: "location" },
+      ` ${operator} `,
+      { type: "location", id: LocationId },
+    ],
   },
   // the location can also be an inventory or the contents of a thing
   thing: {

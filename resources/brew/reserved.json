@@ -9,6 +9,7 @@
       { "text": "quit", "synonyms": ["q", "exit"] },
       { "text": "restart" },
       { "text": "save" },
+      { "text": "score" },
       { "text": "stats" }
     ],
     "names": [
@@ -94,6 +95,7 @@
       { "of": "quit", "synonyms": ["終了", "終了する", "やめる", "やめて"] },
       { "of": "restart", "synonyms": ["最初から", "さいしょから", "やり直す", "やり直して", "やりなおす", "やりなおして"] },
       { "of": "save", "synonyms": ["セーブ", "セーブする", "セーブして", "保存", "保存する", "保存して"] },
+      { "of": "score", "synonyms": ["スコア", "得点", "点数"] },
       { "of": "stats", "synonyms": ["統計", "とうけい"] },
       { "of": "north", "synonyms": ["北", "きた"] },
       { "of": "northeast", "synonyms": ["北東", "ほくとう", "東北"] },

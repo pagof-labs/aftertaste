@@ -6,7 +6,13 @@
 <script>
 import { consequenceTypes } from "../../../../../../aftertaste/brew/engine/adb/consequence-types.js";
 import { usesVariable } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
-import { fillPlaceholders, isSameVariable, isVariableName } from "../../../../../../aftertaste/brew/engine/utils/variable-names.js";
+import {
+  fillPlaceholders,
+  isAutomaticVariable,
+  isSameVariable,
+  isScoreVariable,
+  isVariableName,
+} from "../../../../../../aftertaste/brew/engine/utils/variable-names.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 import { liveMode } from "../../../../core/live-mode.svelte.js";
 import ReadOnlyWhileLive from "../ReadOnlyWhileLive.svelte";
@@ -47,10 +53,16 @@ const isDirty = $derived(name !== saved.name || value !== saved.value || notes !
 const nameError = $derived.by(() => {
   if (!name.trim()) return "Name is required";
   if (!isVariableName(name.trim())) return "Only letters, digits and _";
+  // an older story can have it already
+  if (name.trim() !== saved.name && isAutomaticVariable(name.trim())) return "This is an automatic variable: choose another name";
   const isTaken = variables.some((other) => other.id !== entity?.id && isSameVariable(other.name, name.trim()));
   return isTaken ? "A variable with this name already exists" : "";
 });
 const isValueValid = $derived(Number.isSafeInteger(value));
+
+// The command which prints the score. An older story gets it when the variable is saved, unless it uses the word for something else
+const scoreWords = $derived((dataMap.get("word") ?? []).filter(({ text }) => text === "score"));
+const isScoreTaken = $derived(scoreWords.length > 0 && !scoreWords.some(({ type }) => type === "command"));
 
 // while the builder shows a game, the value is the one of the game
 const initialValue = $derived(
@@ -126,6 +138,18 @@ const handleSave = async (close) => {
         <div class="small text-muted">
           Write <code>{`{${nameError ? "name" : name.trim()}}`}</code> in a text of the story to show the value there.
         </div>
+        {#if isScoreVariable(name.trim())}
+          {#if isScoreTaken}
+            <div class="small text-warning mt-2">
+              This story uses the word "score" for something else, so the player cannot type it to know the score.
+            </div>
+          {:else}
+            <div class="small text-muted mt-2">
+              The command <code>score</code> of the player shows the values of <code>score</code> and <code>max_score</code>.
+              {#if scoreWords.length === 0}This story does not have it yet: it is added when you save this variable.{/if}
+            </div>
+          {/if}
+        {/if}
       </div>
       <BuilderNotesField id="variableNotes" bind:value={notes} />
     </ReadOnlyWhileLive>

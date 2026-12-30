@@ -5,7 +5,7 @@
 
 import { consequenceTypes } from "../../../../../../aftertaste/brew/engine/adb/consequence-types.js";
 import { usesVariable } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
-import { isSameVariable, isVariableName } from "../../../../../../aftertaste/brew/engine/utils/variable-names.js";
+import { isAutomaticVariable, isSameVariable, isVariableName } from "../../../../../../aftertaste/brew/engine/utils/variable-names.js";
 import { INITIAL_STATUS, isInitial, resolveInherited, retargetThis } from "../../../../../../aftertaste/brew/engine/adb/inheritance.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 
@@ -268,6 +268,7 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
     const variable = newVariables.find((other) => other.id === id);
     if (!variable) return "";
     if (!isVariableName(variable.name)) return "Only letters, digits and _";
+    if (isAutomaticVariable(variable.name)) return "This is an automatic variable: choose another name";
     const others = [...(dataMap.get("variable") || []), ...usedNewVariables.filter((other) => other.id !== id)];
     return others.some(({ name }) => isSameVariable(name, variable.name)) ? "A variable with this name already exists" : "";
   };

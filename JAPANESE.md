@@ -9,6 +9,7 @@ The commands understood by every story with `locale: japanese`. A story can add 
 | Inventory | 持ち物, もちもの, 所持品 |
 | Look around | 見回す, 見回して, 見まわす, 見まわして, みまわす, みまわして, 周りを見る, 周りを見て, まわりを見る, まわりを見て |
 | Memories | 記憶, きおく, 思い出, おもいで, 思い出す, 思い出して, おもいだす, おもいだして |
+| Score | スコア, 得点, 点数 |
 | Statistics | 統計, とうけい |
 | Save | セーブ, セーブする, セーブして, 保存, 保存する, 保存して |
 | Load | ロード, ロードする, ロードして |

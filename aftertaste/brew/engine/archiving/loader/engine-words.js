@@ -8,7 +8,7 @@ const RESERVED_WORDS_URL = "resources/brew/reserved.json";
  * one-action-from-dispatch-executor.js.
  */
 const ENGINE_WORDS = Object.freeze({
-  commands: ["dump", "inventory", "load", "look", "memory", "quit", "restart", "save", "stats"],
+  commands: ["dump", "inventory", "load", "look", "memory", "quit", "restart", "save", "score", "stats"],
   directions: [
     "north",
     "northeast",
@@ -28,8 +28,11 @@ const ENGINE_WORDS = Object.freeze({
   particles: ["を", "に", "から"],
 });
 
-/** What a story needs for its containers. The older ones do not have all these words: see addContainerWords */
+/** What a story needs for its containers. The older ones do not have all these words: see addReservedWords */
 const CONTAINER_WORDS = Object.freeze(["put", "in", "on", "from", "に", "から"]);
+
+/** The same for its score */
+const SCORE_WORDS = Object.freeze(["score"]);
 
 /** Sections where a new word would do nothing, because it has no executor. The others have a generic one. */
 const CLOSED_SECTIONS = Object.freeze(["commands", "directions", "directionActions"]);
@@ -37,4 +40,5 @@ const CLOSED_SECTIONS = Object.freeze(["commands", "directions", "directionActio
 exports.RESERVED_WORDS_URL = RESERVED_WORDS_URL;
 exports.ENGINE_WORDS = ENGINE_WORDS;
 exports.CONTAINER_WORDS = CONTAINER_WORDS;
+exports.SCORE_WORDS = SCORE_WORDS;
 exports.CLOSED_SECTIONS = CLOSED_SECTIONS;

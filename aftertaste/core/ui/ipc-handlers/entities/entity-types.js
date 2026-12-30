@@ -17,7 +17,7 @@
  * about them. After changing a row in any other way call `changed(type, row)`.
  */
 const { getEntityRepo } = require("../../../../brew/engine/adb/aftertaste-adb");
-const { CONTAINER_WORDS } = require("../../../../brew/engine/archiving/loader/engine-words");
+const { CONTAINER_WORDS, SCORE_WORDS } = require("../../../../brew/engine/archiving/loader/engine-words");
 const reservedWords = require("../../../../brew/engine/archiving/loader/reserved-words");
 const { CONTAINERS, isAccess, isInside } = require("../../../../brew/engine/adb/containers");
 const { INITIAL_STATUS, isInitial } = require("../../../../brew/engine/adb/inheritance");
@@ -32,7 +32,13 @@ const { Variable } = require("../../../../brew/engine/adb/entities/variable");
 const { KIND_FLAGS, getKinds, hasKind } = require("../../../../brew/engine/adb/word-kinds");
 const { isSameName, normalizeName } = require("../../../../brew/engine/utils/entity-names");
 const { mapStatusLine } = require("../../../../brew/engine/utils/status-line");
-const { isSameVariable, isVariableName, renamePlaceholders } = require("../../../../brew/engine/utils/variable-names");
+const {
+  isAutomaticVariable,
+  isSameVariable,
+  isScoreVariable,
+  isVariableName,
+  renamePlaceholders,
+} = require("../../../../brew/engine/utils/variable-names");
 const { Word, WordType } = require("../../../../brew/engine/adb/entities/word");
 const story = require("../../../../brew/engine/game/story");
 
@@ -169,10 +175,10 @@ function checkContainer(data, row) {
   }
 }
 
-/** Adds the verb "put" to a story of an older version. A word of the author with the same text stays as it is */
-function addContainerWords({ changed }) {
+/** Adds the built-in words which a story of an older version does not have. A word of the author with the same text stays as it is */
+function addReservedWords(texts, { changed }) {
   const ids = new Set(Word.findAll().map(({ id }) => id));
-  reservedWords.loadOnly(CONTAINER_WORDS);
+  reservedWords.loadOnly(texts);
   for (const word of Word.findAll()) if (!ids.has(word.id)) changed("word", word);
 }
 
@@ -207,7 +213,7 @@ const thing = {
       renameNameWord("thing", before.name, row.name, context);
     }
     if (row.container) {
-      if (!before?.container) addContainerWords(context);
+      if (!before?.container) addReservedWords(CONTAINER_WORDS, context);
       row.setContentsLocation();
       changed("location", row.getContents());
     } else if (row.ContentsId) {
@@ -489,11 +495,13 @@ const variable = {
     const name = (data.name ?? "").trim();
     if (!name) throw new Error("missing name");
     if (!isVariableName(name)) throw new Error("the name of a variable can only have letters, digits and _");
+    if (isAutomaticVariable(name)) throw new Error(`"${name}" is an automatic variable: choose another name`);
     const isTaken = Variable.findAll().some((other) => other.id !== row?.id && isSameVariable(other.name, name));
     if (isTaken) throw new Error(`a variable named "${name}" already exists`);
     return { ...data, name };
   },
-  afterSave({ row, before, save }) {
+  afterSave({ row, before, save, changed }) {
+    if (isScoreVariable(row.name)) addReservedWords(SCORE_WORDS, { changed });
     if (!before || before.name === row.name) return;
     for (const [type, fields] of Object.entries(TEXT_FIELDS)) {
       for (const other of getEntityRepo(type).findAll()) {

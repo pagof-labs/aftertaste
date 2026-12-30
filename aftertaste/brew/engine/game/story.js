@@ -150,6 +150,11 @@ class Story {
     return this._stats.toJSON();
   }
 
+  /** The turns passed. Not from `stats`, which also updates the time */
+  get turns() {
+    return this._stats.totalPlayTurns;
+  }
+
   loadStats(stats) {
     this._stats = new StoryStats(stats);
   }

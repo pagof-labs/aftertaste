@@ -93,7 +93,7 @@ export const mainAPI = Object.freeze({
   clearPictureCanvas: (callback) => ipcWeb.on("clear-picture-canvas", () => callback()),
   showPictureCanvas: (callback) => ipcWeb.on("show-picture-canvas", () => callback()),
   putPictureCanvasPixels: (callback) => ipcWeb.on("put-picture-canvas-pixels", (pixels) => callback(pixels)),
-  // { waitsFor: "prompt" | "enter" | null, entities: { [type]: rows } }, only while the game is watched
+  // { waitsFor: "prompt" | "enter" | null, turns, entities: { [type]: rows } }, only while the game is watched
   gameState: (callback) => ipcWeb.on("game-state", (state) => callback(state)),
   // { text, success, builtIn, answer, feedback, transition, finale }, before the game waits again. builtIn is the canonical name of a
   // command such as "save", or null. answer is what was printed, and feedback the part of it which the author wrote.

@@ -226,7 +226,7 @@ test("variables: the debugger shows the values of the game", async ({ builder, c
   const game = new GamePage(await opening);
   await game.waitForPrompt();
 
-  const tokens = page.getByRole("list", { name: "Variables" }).getByRole("listitem");
+  const tokens = page.getByRole("list", { name: "Variables" }).getByRole("listitem").filter({ hasText: "tokens" });
   await expect(tokens).toHaveText(/^tokens\s*5$/);
   const value = tokens.locator("strong");
   await expect(value).not.toHaveClass(/text-warning/);
@@ -307,4 +307,80 @@ test("status line: the author writes it, and the game shows it", async ({ builde
 test("status line: there is none in a story without its texts", async ({ game }) => {
   await game.start("test-consequences.zip");
   await expect(game.page.locator("#terminal-status-line")).toBeHidden();
+});
+
+test("automatic variables: they are in the conditions, in the status line and in the debugger", async ({ builder, page, context }, testInfo) => {
+  const { storyForm, modal } = builder;
+  await builder.add("variable");
+  await field(modal, "Unique name *").fill("Turns");
+  await expect(modal.getByText("This is an automatic variable")).toBeVisible();
+  await expect(builder.saveButton()).toBeDisabled();
+  await field(modal, "Unique name *").fill("score");
+  await expect(modal.getByText("The command score of the player")).toBeVisible();
+  await builder.save();
+
+  await builder.edit("chest");
+  const actions = await builder.openStatus("initial", "Actions");
+  await button(actions, "Add Consequence").last().click();
+  await field(actions, "Action").selectOption({ label: "push" });
+  await field(actions, "Target").selectOption({ label: "variable" });
+  // they cannot be changed
+  await expect(field(actions, "Variable").locator("optgroup")).toHaveCount(0);
+  await field(actions, "Target").selectOption({ label: "this" });
+  await field(actions, "Feedback").fill("Pushed.");
+  const done = button(actions, "Done");
+
+  await button(actions, "Add condition on a variable").click();
+  const first = actions.getByRole("group", { name: "only if 1" });
+  await field(first, "Variable").selectOption("location");
+  await expect(done).toBeDisabled();
+  await expect(field(first, "Location").locator("option", { hasText: "inventory" })).toHaveCount(0);
+  await expect(field(first, "Location").locator("option", { hasText: "contents" })).toHaveCount(0);
+  const place = "start"; // where the hero is
+  await field(first, "Location").selectOption({ label: place });
+  await expect(done).toBeEnabled();
+  // the location is lost with the type, and the number too
+  await field(first, "Variable").selectOption("turns");
+  await expect(done).toBeDisabled();
+  await field(first, "Value").fill("3");
+  await field(first, "Variable").selectOption({ label: "tokens" });
+  await expect(field(first, "Value")).toHaveValue("3");
+  await field(first, "Variable").selectOption("location");
+  await expect(done).toBeDisabled();
+  await field(first, "Operation").selectOption("!=");
+  await field(first, "Location").selectOption({ label: place });
+  await field(first, "Operation").selectOption("=");
+
+  await button(actions, "Add condition on a variable").click();
+  const second = actions.getByRole("group", { name: "only if 2" });
+  await field(second, "Variable").selectOption("turns");
+  await field(second, "Operation").selectOption(">=");
+  await field(second, "Value").fill("1");
+  await field(actions, "Otherwise, answer").fill("Too early: {turns}.");
+  await page.screenshot({ path: testInfo.outputPath("automatic.png") });
+  await done.click();
+  await expect(actions.getByText(`only if location = ${place} and turns >= 1`)).toBeVisible();
+  await builder.save();
+
+  await builder.openStoryForm();
+  await field(storyForm, "Status line, left").fill("Turns: ");
+  await field(storyForm, "Insert variable").selectOption("turns");
+  await expect(storyForm.getByRole("group", { name: "Preview of the status line" }).locator("span").first()).toHaveText("Turns: 0");
+  await builder.closeStoryForm();
+
+  await builder.menu("Story", "Debug");
+  const opening = context.waitForEvent("page");
+  await button(page, "Start debugging").click();
+  const game = new GamePage(await opening);
+  await game.waitForPrompt();
+  const list = page.getByRole("list", { name: "Variables" }).getByRole("listitem");
+  await expect(list.filter({ hasText: "turns" })).toHaveText(/^turns\s*0$/);
+  await expect(list.filter({ hasText: "location" })).toHaveText(new RegExp(`^location\\s*${place}$`));
+  expect(await game.command("push chest")).toBe("Too early: 0.");
+  await game.command("wipe lamp");
+  await expect(list.filter({ hasText: "turns" })).toHaveText(/^turns\s*1$/);
+  await expect(game.page.getByRole("status", { name: "Status line" }).locator("span").first()).toHaveText("Turns: 1");
+  await page.screenshot({ path: testInfo.outputPath("automatic-debugger.png") });
+  expect(await game.command("push chest")).toContain("Pushed.");
+  expect(await game.command("score")).toContain("Your score is 0, in 2 turns.");
 });

@@ -10,9 +10,22 @@ const isVariableName = (name) => NAME.test(name);
 const isSameVariable = (a, b) => a.toLowerCase() === b.toLowerCase();
 
 /**
+ * The names of what the game computes, which can only be read. They are not entities: see story-texts.js. A story written before
+ * they existed can have a variable with one of these names, which replaces the automatic one
+ */
+const AUTOMATIC_VARIABLES = Object.freeze(["location", "turns"]);
+
+const isAutomaticVariable = (name) => AUTOMATIC_VARIABLES.some((other) => isSameVariable(other, name));
+
+/** Normal variables, which the command "score" prints */
+const SCORE_VARIABLES = Object.freeze({ score: "score", max: "max_score" });
+
+const isScoreVariable = (name) => Object.values(SCORE_VARIABLES).some((other) => isSameVariable(other, name));
+
+/**
  * Writes the values in a text. What is not the name of a variable stays as it is
  * @param {string|null} text
- * @param {Array<{ name: string, value: number }>} variables
+ * @param {Array<{ name: string, value: number|string }>} variables - If two have the same name, the first one is used
  */
 function fillPlaceholders(text, variables) {
   if (!text?.includes("{")) return text;
@@ -33,6 +46,10 @@ function findUnknownPlaceholders(text, variables) {
 
 exports.isVariableName = isVariableName;
 exports.isSameVariable = isSameVariable;
+exports.AUTOMATIC_VARIABLES = AUTOMATIC_VARIABLES;
+exports.isAutomaticVariable = isAutomaticVariable;
+exports.SCORE_VARIABLES = SCORE_VARIABLES;
+exports.isScoreVariable = isScoreVariable;
 exports.fillPlaceholders = fillPlaceholders;
 exports.renamePlaceholders = renamePlaceholders;
 exports.findUnknownPlaceholders = findUnknownPlaceholders;
