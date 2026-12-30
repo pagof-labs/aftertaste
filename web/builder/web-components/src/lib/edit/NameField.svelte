@@ -26,6 +26,20 @@ let {
 
 const id = $derived(`${type}Name`);
 const error = $derived(getNameError(type, value, entity));
+
+let input;
+
+// The name is the first thing to write in a new entity
+$effect(() => {
+  if (entity?.id) return;
+  const modal = document.getElementById("editModalCanvas");
+  const focus = () => input.focus();
+  // opened in place of another entity: the modal is already shown
+  if (modal.classList.contains("show")) focus();
+  // not before the end of the transition, when Bootstrap moves the focus to the modal
+  modal.addEventListener("shown.bs.offcanvas", focus);
+  return () => modal.removeEventListener("shown.bs.offcanvas", focus);
+});
 </script>
 
 <div class="form-floating mb-2">
@@ -33,6 +47,7 @@ const error = $derived(getNameError(type, value, entity));
     type="text"
     class={["form-control", { "is-invalid": error }]}
     {id}
+    bind:this={input}
     bind:value
     {disabled}
     aria-describedby={error ? `${id}Error` : undefined}

@@ -11,7 +11,7 @@ import { dataMap } from "../../../../core/db/data-map.svelte.js";
 import { saveChanges } from "../../../../core/entities/entity-utils.js";
 import { setContext, tick } from "svelte";
 import { hideEditModal } from "../utils.js";
-import { setupModalReset, createDraft, createStatusEqualityChecker, isUnsavedStatusId, getStatusLabelError, getStatusOperations } from "./form-utils.js";
+import { setupModalReset, createDraft, withDraftDefaults, createStatusEqualityChecker, isUnsavedStatusId, getStatusLabelError, getStatusOperations } from "./form-utils.js";
 import { createPendingChanges, PENDING_CHANGES } from "./pending-changes.svelte.js";
 import AddStatusButton from "./AddStatusButton.svelte";
 import BuilderNotesField from "./BuilderNotesField.svelte";
@@ -84,32 +84,22 @@ const resetState = () => {
 // Reset all state when modal closes
 $effect(() => setupModalReset(resetState));
 
+// What the fields are compared with, to know if the user changed them
+const original = $derived(
+  withDraftDefaults("character", entity, locations || [], getHiddenLocationIds(dataMap.get("character"), things))
+);
+
 $effect(() => {
   if (entity) {
     const entityChanged = lastEntityId !== entity.id;
     
-    characterName = entity.name || "";
-    characterVisible = entity.visible ?? false;
-    characterFolder = entity.folder || "";
-    characterNotes = entity.builder_notes || "";
-    characterLocationId = entity.LocationId ? String(entity.LocationId) : "";
-    characterInventoryId = entity.InventoryId ? String(entity.InventoryId) : "";
-    characterStatusId = entity.StatusId ? String(entity.StatusId) : "";
-    
-    // Set defaults for new characters created from tree view (on initial load)
-    // Check this before updating lastEntityId to catch the first render
-    if (lastEntityId === null && !entity.id && entity.folder && entity.folder.trim() !== "") {
-      characterVisible = true;
-      
-      // Find first location in the same folder, unless it was added from the form of its location
-      const hiddenIds = getHiddenLocationIds(dataMap.get("character"), things);
-      const locationsInFolder = (locations || []).filter(loc => loc.folder === entity.folder && !hiddenIds.has(loc.id));
-      if (!entity.LocationId && locationsInFolder.length > 0) {
-        characterLocationId = String(locationsInFolder[0].id);
-      }
-      // Update lastEntityId to prevent re-applying defaults on subsequent renders
-      lastEntityId = entity.id;
-    }
+    characterName = original.name || "";
+    characterVisible = original.visible ?? false;
+    characterFolder = original.folder || "";
+    characterNotes = original.builder_notes || "";
+    characterLocationId = original.LocationId ? String(original.LocationId) : "";
+    characterInventoryId = original.InventoryId ? String(original.InventoryId) : "";
+    characterStatusId = original.StatusId ? String(original.StatusId) : "";
     
     // Only reset localCharacterStatuses when entity changes (same pattern as EditLocationForm)
     // Don't reset when characterStatuses prop changes - preserve local edits
@@ -138,13 +128,13 @@ let dirty = $derived(
   entity 
     ? (
       pendingChanges.isDirty ||
-      characterName !== (entity.name || "") ||
-      characterVisible !== (entity.visible ?? false) ||
-      characterNotes !== (entity.builder_notes || "") ||
-      characterFolder !== (entity.folder || "") ||
-      characterLocationId !== (entity.LocationId ? String(entity.LocationId) : "") ||
-      characterInventoryId !== (entity.InventoryId ? String(entity.InventoryId) : "") ||
-      characterStatusId !== (entity.StatusId ? String(entity.StatusId) : "") ||
+      characterName !== (original.name || "") ||
+      characterVisible !== (original.visible ?? false) ||
+      characterNotes !== (original.builder_notes || "") ||
+      characterFolder !== (original.folder || "") ||
+      characterLocationId !== (original.LocationId ? String(original.LocationId) : "") ||
+      characterInventoryId !== (original.InventoryId ? String(original.InventoryId) : "") ||
+      characterStatusId !== (original.StatusId ? String(original.StatusId) : "") ||
       !characterStatusesEqual(
         localCharacterStatuses,
         (characterStatuses || []).filter(s => s.CharacterId === entity.id)

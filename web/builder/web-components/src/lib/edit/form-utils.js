@@ -18,6 +18,21 @@ export const createDraft = (type, { LocationId, folder }) => ({
 });
 
 /**
+ * An entity as its form shows it before the user edits it: a new one added to a folder starts with some defaults
+ * @param {"thing" | "character"} type
+ * @param {object | null} entity - A saved entity is returned as it is
+ * @param {Array<{ id: number, folder?: string }>} locations
+ * @param {Set<number>} hiddenIds - The locations which are not places
+ */
+export function withDraftDefaults(type, entity, locations, hiddenIds) {
+  if (!entity || entity.id || !entity.folder?.trim()) return entity;
+  // the first location in the same folder, unless it was added from the form of its location
+  const LocationId =
+    entity.LocationId || locations.find(({ id, folder }) => folder === entity.folder && !hiddenIds.has(id))?.id;
+  return { ...entity, ...createDraft(type, { LocationId, folder: entity.folder }) };
+}
+
+/**
  * Setup modal reset handler that resets state when modal closes
  * @param {Function} resetStateFn - Function to reset all state variables
  * @param {string} modalId - ID of the modal element (default: "editModalCanvas")

@@ -6,6 +6,14 @@ are summarized.
 
 ## [Unreleased]
 
+### Changed
+
+- Builder: the form of a new location, thing or character opens with the focus on its name.
+
+### Fixed
+
+- Builder: closing the form of a new thing or character without editing it no longer asks about unsaved changes.
+
 ## [2.4.0] - 2026-12-30
 
 ### Added

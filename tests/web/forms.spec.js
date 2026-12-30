@@ -134,6 +134,60 @@ test("the form cleans the names, and refuses those which exist", async ({ builde
   await expect(builder.entity("old red barn", "word")).toHaveCount(1);
 });
 
+test("the name has the focus only in the form of a new entity", async ({ builder }) => {
+  const name = field(builder, "Unique name");
+  for (const [type, folder, existing] of [
+    ["location", "toolshed", "garden"],
+    ["thing", "toolshed", "pencil"],
+    ["character", "characters", "nix"],
+  ]) {
+    // twice, because the second time the form is already in the page
+    for (let i = 0; i < 2; i++) {
+      await builder.add(type, folder);
+      await expect(name).toBeFocused();
+      await builder.close();
+    }
+    await builder.edit(existing);
+    await expect(name).toHaveValue(existing);
+    await expect(name).not.toBeFocused();
+    await builder.close();
+  }
+  // in place of another entity
+  await builder.edit("garden");
+  await builder.modal.getByRole("button", { name: "Add thing", exact: true }).click();
+  await expect(name).toHaveValue("");
+  await expect(name).toBeFocused();
+});
+
+test("the defaults of a new entity are not unsaved changes", async ({ builder, dialogs }) => {
+  for (const [type, folder] of [
+    ["location", "toolshed"],
+    ["thing", "toolshed"],
+    ["character", "characters"],
+  ]) {
+    await builder.add(type, folder);
+    if (type !== "location") await expect(field(builder, "Visible")).toBeChecked();
+    if (type === "thing") {
+      await expect(field(builder, "Takeable")).toBeChecked();
+      await expect(field(builder, "Thing location").locator("option:checked")).toHaveText("toolshed");
+    }
+    await builder.close();
+    // but what the user changes is
+    await builder.add(type, folder);
+    if (type === "location") await field(builder, "Unique name").fill("attic");
+    else await field(builder, "Visible").uncheck();
+    dialogs.expect(/You have unsaved changes/);
+    await builder.close();
+    // and the defaults are saved
+    await builder.add(type, folder);
+    await field(builder, "Unique name").fill(`new ${type}`);
+    await builder.save();
+    await builder.edit(`new ${type}`);
+    if (type !== "location") await expect(field(builder, "Visible")).toBeChecked();
+    await builder.close();
+  }
+});
+
 test("a badge marks the current status", async ({ builder }) => {
   const badge = (label) => builder.status(label).getByText("Current", { exact: true });
   for (const [name, id] of [

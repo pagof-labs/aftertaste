@@ -11,7 +11,7 @@ import { dataMap } from "../../../../core/db/data-map.svelte.js";
 import { saveChanges } from "../../../../core/entities/entity-utils.js";
 import { setContext, tick } from "svelte";
 import { hideEditModal } from "../utils.js";
-import { setupModalReset, createDraft, createStatusEqualityChecker, isUnsavedStatusId, getStatusLabelError, getStatusOperations } from "./form-utils.js";
+import { setupModalReset, createDraft, withDraftDefaults, createStatusEqualityChecker, isUnsavedStatusId, getStatusLabelError, getStatusOperations } from "./form-utils.js";
 import { createPendingChanges, PENDING_CHANGES } from "./pending-changes.svelte.js";
 import AddStatusButton from "./AddStatusButton.svelte";
 import BuilderNotesField from "./BuilderNotesField.svelte";
@@ -77,37 +77,25 @@ const resetState = () => {
 // Reset all state when modal closes
 $effect(() => setupModalReset(resetState));
 
+// What the fields are compared with, to know if the user changed them
+const original = $derived(
+  withDraftDefaults("thing", entity, locations || [], getHiddenLocationIds(dataMap.get("character"), dataMap.get("thing")))
+);
+
 $effect(() => {
   if (entity) {
     const entityChanged = lastEntityId !== entity.id;
     
-    thingName = entity.name || "";
-    thingVisible = entity.visible ?? false;
-    thingTakeable = entity.takeable ?? false;
-    thingDroppable = entity.droppable ?? false;
-    thingPlural = entity.plural ?? false;
-    thingContainer = entity.container || "";
-    thingFolder = entity.folder || "";
-    thingNotes = entity.builder_notes || "";
-    thingLocationId = entity.LocationId ? String(entity.LocationId) : "";
-    thingStatusId = entity.StatusId ? String(entity.StatusId) : "";
-    
-    // Set defaults for new things created from tree view (on initial load)
-    // Check this before updating lastEntityId to catch the first render
-    if (lastEntityId === null && !entity.id && entity.folder && entity.folder.trim() !== "") {
-      thingVisible = true;
-      thingTakeable = true;
-      thingDroppable = true;
-      
-      // Find first location in the same folder, unless it was added from the form of its location
-      const hiddenIds = getHiddenLocationIds(dataMap.get("character"), dataMap.get("thing"));
-      const locationsInFolder = (locations || []).filter(loc => loc.folder === entity.folder && !hiddenIds.has(loc.id));
-      if (!entity.LocationId && locationsInFolder.length > 0) {
-        thingLocationId = String(locationsInFolder[0].id);
-      }
-      // Update lastEntityId to prevent re-applying defaults on subsequent renders
-      lastEntityId = entity.id;
-    }
+    thingName = original.name || "";
+    thingVisible = original.visible ?? false;
+    thingTakeable = original.takeable ?? false;
+    thingDroppable = original.droppable ?? false;
+    thingPlural = original.plural ?? false;
+    thingContainer = original.container || "";
+    thingFolder = original.folder || "";
+    thingNotes = original.builder_notes || "";
+    thingLocationId = original.LocationId ? String(original.LocationId) : "";
+    thingStatusId = original.StatusId ? String(original.StatusId) : "";
     
     // Only reset localThingStatuses when entity changes (same pattern as EditLocationForm)
     // Don't reset when thingStatuses prop changes - preserve local edits
@@ -136,16 +124,16 @@ let dirty = $derived(
   entity 
     ? (
       pendingChanges.isDirty ||
-      thingName !== (entity.name || "") ||
-      thingVisible !== (entity.visible ?? false) ||
-      thingTakeable !== (entity.takeable ?? false) ||
-      thingDroppable !== (entity.droppable ?? false) ||
-      thingPlural !== (entity.plural ?? false) ||
-      thingContainer !== (entity.container || "") ||
-      thingNotes !== (entity.builder_notes || "") ||
-      thingFolder !== (entity.folder || "") ||
-      thingLocationId !== (entity.LocationId ? String(entity.LocationId) : "") ||
-      thingStatusId !== (entity.StatusId ? String(entity.StatusId) : "") ||
+      thingName !== (original.name || "") ||
+      thingVisible !== (original.visible ?? false) ||
+      thingTakeable !== (original.takeable ?? false) ||
+      thingDroppable !== (original.droppable ?? false) ||
+      thingPlural !== (original.plural ?? false) ||
+      thingContainer !== (original.container || "") ||
+      thingNotes !== (original.builder_notes || "") ||
+      thingFolder !== (original.folder || "") ||
+      thingLocationId !== (original.LocationId ? String(original.LocationId) : "") ||
+      thingStatusId !== (original.StatusId ? String(original.StatusId) : "") ||
       !thingStatusesEqual(
         localThingStatuses,
         (thingStatuses || []).filter(s => s.ThingId === entity.id)
