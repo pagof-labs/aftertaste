@@ -103,13 +103,14 @@ If the author changes the story too much, older saved games are refused.
 
 The stories in [resources/brew/stories](resources/brew/stories/) are examples: load them with "Story" > "Load from .zip".
 
-| Story                   | What it shows                                     |
-| ----------------------- | ------------------------------------------------- |
-| `test.zip`              | A short adventure which uses most of the features |
-| `test_ja.zip`           | A story in Japanese                               |
-| `test-presence.zip`     | Characters whose name is not known at first       |
-| `test-consequences.zip` | The types of consequences, a variable and a chest |
-| `test-map.zip`          | All the kinds of exits, on the map of the builder |
+| Story                   | What it shows                                                           |
+| ----------------------- | ----------------------------------------------------------------------- |
+| `test.zip`              | A short adventure which uses most of the features, also the status line |
+| `test_ja.zip`           | A story in Japanese                                                     |
+| `test-presence.zip`     | Characters whose name is not known at first                             |
+| `test-consequences.zip` | The types of consequences, a variable and a chest                       |
+| `test-map.zip`          | All the kinds of exits, on the map of the builder                       |
+| `test-map-large.zip`    | A map with 300 locations on three layers                                |
 
 ## What a story is made of
 
@@ -208,13 +209,13 @@ The last tab of the builder shows all the locations and their exits. Click the n
   drag to draw a rectangle which touches them, then drag the rectangle around them. Click, or press Escape, to deselect
   them. The positions do not change the game.
 - **Layers**: a new location which is created with `up` or `down` is on another layer. The map shows one layer at a
-  time, with the locations just above and below faded, without the lines between them. To see two above and two below, turn on "Show two layers above and below
-  in the location map, instead of one" in "Preferences". To see only the locations where
-  the exits of the current layer lead, which are always shown, turn off "Other layers" at the top. Change the
-  layer with the arrows at the top, or by going to a location on another layer. The layer of a location is chosen when it
-  is placed. To change it, choose "Move up one layer" or "Move down one layer" in its menu, the button `⋮`:
-  if the place is taken there, the location goes to the nearest free one. Its exits do not change. Layer 0 is always the
-  one of the main character.
+  time, with the locations just above and below faded, without the lines between them. To see two above and two below,
+  turn on "Show two layers above and below in the location map, instead of one" in "Preferences". To see only the
+  locations where the exits of the current layer lead, which are always shown, turn off "Other layers" at the top.
+  Change the layer with the arrows at the top, or by going to a location on another layer. The layer of a location is
+  chosen when it is placed. To change it, choose "Move up one layer" or "Move down one layer" in its menu, the button
+  `⋮`: if the place is taken there, the location goes to the nearest free one. Its exits do not change. Layer 0 is
+  always the one of the main character.
 - **Lines**: a grey line is an exit which exists in all the statuses of the location. The others have the colors of the
   statuses in which they exist. A line with an arrow has no way back, and a circle is an exit to the same location. The
   exits `up` and `down` to another layer are short lines. Move the mouse over a line to highlight the location where it
@@ -234,8 +235,8 @@ their statuses: click on a result to go to its location or to edit it. The story
 In the "Actions" section of a status you decide what happens when the player does something with that thing or character, or
 uses a verb alone, such as `sleep`. Each consequence has:
 
-- the **action**: a verb, alone or used with that thing or character, and for the verbs with two names also the preposition and the other thing or character, with its
-  status
+- the **action**: a verb, alone or used with that thing or character, and for the verbs with two names also the
+  preposition and the other thing or character, with its status
 - the **target**: the thing, location or character which is affected, and the status in which it must be, or a
   [variable](#variables). Choose "Any
   status" if it does not matter: for example, reading a book can make a character visible whatever its status is
@@ -360,9 +361,10 @@ the command when you save one of them, unless it already uses the word `score` f
 
 ## Conditions
 
-A consequence can have conditions on the [variables](#variables), also the [automatic ones](#automatic-variables), and on where the things are: "Add condition on a thing" makes it
-happen only if a thing is, or is not, in a location. The location can also be an inventory, such as `hero inventory`, or what is
-in a [container](#containers), such as `chest contents`.
+A consequence can have conditions on the [variables](#variables), also the [automatic ones](#automatic-variables), and
+on where the things are: "Add condition on a thing" makes it happen only if a thing is, or is not, in a location. The
+location can also be an inventory, such as `hero inventory`, or what is in a [container](#containers), such as
+`chest contents`.
 
 What is in a container is also where the container is: a coin in a bag which the hero carries is both in `bag contents` and in
 `hero inventory`. A thing, a character or a location cannot be deleted while a condition needs it.
@@ -458,6 +460,9 @@ open door # let's see
 e
 take key
 ```
+
+For a longer example, load `test.zip` and choose "Open..." in the window of the script: the file is
+[test.script](resources/brew/stories/test.script).
 
 The script is at the bottom of the builder, with its file and the controls, which are also in the game:
 
@@ -588,9 +593,10 @@ players do not work with the new story, first increase its [save file version](#
 npm run package-all
 ```
 
-This creates `dist/all/`, and `dist/all.zip` which contains that folder, with the whole software: the game is `index.html`, which has the button that opens the builder, and
-the builder is `builder.html`. It contains no stories: they are loaded from files, or created in the builder. Try it and
-upload it as in steps 4 and 5, with `dist/all` instead of `dist/game`. It needs a web server too.
+This creates `dist/all/`, and `dist/all.zip` which contains that folder, with the whole software: the game is
+`index.html`, which has the button that opens the builder, and the builder is `builder.html`. It contains no stories:
+they are loaded from files, or created in the builder. Try it and upload it as in steps 4 and 5, with `dist/all` instead
+of `dist/game`. It needs a web server too.
 
 ## Architecture
 
