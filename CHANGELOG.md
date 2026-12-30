@@ -6,6 +6,8 @@ are summarized.
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-30
+
 ### Added
 
 - The game can show a status line above the picture, with texts and variables chosen in the panel of the story.
@@ -194,7 +196,8 @@ are summarized.
 
 - First version for the browser: the engine and the game in the browser.
 
-[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.3.1...devel
+[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.4.0...devel
+[2.4.0]: https://github.com/pagof-labs/aftertaste/compare/2.3.1...2.4.0
 [2.3.1]: https://github.com/pagof-labs/aftertaste/compare/2.3.0...2.3.1
 [2.3.0]: https://github.com/pagof-labs/aftertaste/compare/2.2.2...2.3.0
 [2.2.2]: https://github.com/pagof-labs/aftertaste/compare/2.2.1...2.2.2
