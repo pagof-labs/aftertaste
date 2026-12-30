@@ -6,6 +6,8 @@ are summarized.
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-30
+
 ### Changed
 
 - Builder: the form of a new location, thing or character opens with the focus on its name.
@@ -205,7 +207,8 @@ are summarized.
 
 - First version for the browser: the engine and the game in the browser.
 
-[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.4.0...devel
+[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.4.1...devel
+[2.4.1]: https://github.com/pagof-labs/aftertaste/compare/2.4.0...2.4.1
 [2.4.0]: https://github.com/pagof-labs/aftertaste/compare/2.3.1...2.4.0
 [2.3.1]: https://github.com/pagof-labs/aftertaste/compare/2.3.0...2.3.1
 [2.3.0]: https://github.com/pagof-labs/aftertaste/compare/2.2.2...2.3.0
