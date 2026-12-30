@@ -2,23 +2,11 @@
 
 Known problems and improvements which are not scheduled yet. Longer entries have a plan in `docs/plans/`.
 
+- **Containers.** A thing can contain others: a chest, a bag, a glass case, or a table with something on it. `put lamp in chest`
+  and `take lamp from chest` are built-in, and the statuses of the thing say if the contents can be seen and reached. No limits on
+  the contents. To do before the variables which can be taken: see [the plan](docs/plans/containers.md).
 - **Variables in the inventory.** A variable can have an optional text, such as `{money} gold coins`, which `inventory` lists after
   the things, and the option to hide it when the value is 0. It is only a text: `drop coins` does not work, and the form says so.
-- **Containers.** A thing can contain others, also other containers, but never itself. Its contents are in a hidden location of
-  its own (`Thing.ContentsId`), like the inventory of a character: it is not in the map or in the lists, and follows the renaming
-  and the deletion of the thing. To do before the variables which can be taken, whose amounts can then be in a container too.
-  - Each status says if the contents are hidden, visible but not reachable (a glass case) or reachable, and inherits it from
-    `initial`. The author opens and closes a container with the consequences, as now.
-  - A surface, such as a table, is a container with `on` instead of `in`.
-  - The visible contents have their own line in the description of the location, "The chest contains: a lamp.", also after `open`
-    and `examine`, and in `inventory` for a container which is carried.
-  - `take lamp` also takes from a reachable container, and `take lamp from chest` is a new sentence. `put lamp in chest` is
-    built-in: it moves the lamp, and then the consequences happen. If the second thing is not a container, only the consequences
-    count. Both also in Japanese. The existing stories need a way to get the word `put`.
-  - `drop lamp` with the lamp in a carried bag says to take it out first. `take all` ignores the contents.
-  - A container which is not empty cannot be deleted in the builder: the error says what is inside.
-  - No limits on the contents, neither numbers nor a choice of the things: for a scabbard or a lock, normal things with
-    consequences are enough.
 - **Condition on where a thing is.** For example "the lamp is in the chest", also for locations and inventories: a new type in
   `rule-types.js`, to do soon after the containers.
 - **Variables which can be taken and dropped (TO BE DISCUSSED FURTHER).** After the variables in the inventory: `take coins`,
