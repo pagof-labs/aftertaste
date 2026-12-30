@@ -9,6 +9,7 @@ are summarized.
 ### Changed
 
 - Game: "Otherwise, answer" is printed whenever its conditions are false, even if other consequences of the action happen.
+- Builder: the forms no longer repeat under the name what the player types.
 
 ## [2.3.1] - 2026-12-30
 

@@ -113,7 +113,7 @@ test("the name of a thing must be unique, and does not depend on its location", 
   await expect(words.getByRole("button")).toHaveText(["garden gnome"]);
 });
 
-test("the form says what the player types, and refuses the names which exist", async ({ builder }) => {
+test("the form cleans the names, and refuses those which exist", async ({ builder }) => {
   const name = field(builder, "Unique name");
   for (const [type, folder, existing] of [
     ["location", "toolshed", "Garden"],
@@ -125,7 +125,6 @@ test("the form says what the player types, and refuses the names which exist", a
     await expect(builder.modal.getByText(`A ${type} with this name already exists: choose another one`)).toBeVisible();
     await expect(builder.saveButton()).toBeDisabled();
     await name.fill(".old  red.barn");
-    await expect(builder.modal.getByText("The player types: old red barn", { exact: true })).toBeVisible();
     await builder.saveButton("Save and continue").click();
     await expect(name).toHaveValue("old red barn");
     await expect(builder.saveButton()).toBeDisabled();

@@ -119,11 +119,10 @@ The stories in [resources/brew/stories](resources/brew/stories/) are examples: l
   player sees their names in the list of `memory`.
 - **Variables** are numbers of the story, such as the money or a score: see [Variables](#variables).
 
-The name of a location, a thing or a character is exactly what the player types: the form shows it under the name. Names have no
-dots, which become spaces. Two things cannot have the same name, nor two locations or two characters, but a thing and a location
-can: in the garden, `examine toolshed` can describe the thing `toolshed`, and inside it the location. If two locations have a
-door, call them for example `wooden door` and `iron door`, and add the synonym `door` to both: the game asks which one, if both
-are there.
+The name of a location, a thing or a character is exactly what the player types. Names have no dots, which become spaces. Two
+things cannot have the same name, nor two locations or two characters, but a thing and a location can: in the garden,
+`examine toolshed` can describe the thing `toolshed`, and inside it the location. If two locations have a door, call them for
+example `wooden door` and `iron door`, and add the synonym `door` to both: the game asks which one, if both are there.
 
 ## Statuses
 

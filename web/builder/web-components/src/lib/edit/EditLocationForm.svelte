@@ -318,7 +318,7 @@ const handleStatusAdd = async (sourceId) => {
                 </div>
                 <ReadOnlyWhileLive>
                 <div class="col-{isInventory ? '12' : '6 pe-1'}">
-                    <NameField type="location" {entity} bind:value={locationName} disabled={isProtected} isTyped={!isInventory} />
+                    <NameField type="location" {entity} bind:value={locationName} disabled={isProtected} />
                 </div>
                 {#if !isInventory}
                 <div class="col-6 ps-1">

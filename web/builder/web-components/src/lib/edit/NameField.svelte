@@ -16,18 +16,16 @@ export function getNameError(type, name, entity) {
 </script>
 
 <script>
-// The name of a thing, a location or a character, with what the player types for it
+// The name of a thing, a location or a character
 let {
   type,
   entity = null,
   value = $bindable(""),
-  disabled = false,
-  isTyped = true // false for the inventories, which the player cannot name
+  disabled = false
 } = $props();
 
 const id = $derived(`${type}Name`);
 const error = $derived(getNameError(type, value, entity));
-const typed = $derived(isTyped ? normalizeName(value) : "");
 </script>
 
 <div class="form-floating mb-2">
@@ -37,13 +35,10 @@ const typed = $derived(isTyped ? normalizeName(value) : "");
     {id}
     bind:value
     {disabled}
-    aria-describedby="{id}Help"
+    aria-describedby={error ? `${id}Error` : undefined}
     placeholder="{type} name">
   <label for={id}>Unique name</label>
   {#if error}
-    <div class="invalid-feedback">{error}</div>
+    <div class="invalid-feedback" id="{id}Error">{error}</div>
   {/if}
-  <div class="small text-primary mt-1" id="{id}Help">
-    {#if typed && !error}The player types: {typed}{/if}
-  </div>
 </div>
