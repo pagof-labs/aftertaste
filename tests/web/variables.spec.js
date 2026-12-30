@@ -66,7 +66,7 @@ test("variables: one is created from a consequence, and the game uses it", async
   const done = button(actions, "Done");
   await expect(done).toBeEnabled();
 
-  await button(actions, "Add condition").click();
+  await button(actions, "Add condition on a variable").click();
   const condition = actions.getByRole("group", { name: "only if 1" });
   await expect(done).toBeDisabled();
   await field(condition, "Variable").selectOption({ label: "New variable…" });
@@ -93,13 +93,13 @@ test("variables: one is created from a consequence, and the game uses it", async
   await expect(actions.getByText("push this", { exact: true })).toBeVisible();
   await expect(field(actions, "Action")).toHaveCount(0);
   await expect(actions.getByText("pushes < 1")).toHaveCount(0);
-  await expect(button(actions, "Add condition")).toBeVisible();
+  await expect(button(actions, "Add condition on a variable")).toBeVisible();
   await button(actions, "Cancel").click();
   await button(actions, "Add with same conditions").click();
   await expect(actions.getByText("push this", { exact: true })).toBeVisible();
   await expect(actions.getByText("pushes < 1")).toBeVisible();
   for (const name of ["Action", "Otherwise, answer"]) await expect(field(actions, name)).toHaveCount(0);
-  await expect(button(actions, "Add condition")).toHaveCount(0);
+  await expect(button(actions, "Add condition on a variable")).toHaveCount(0);
   await field(actions, "Target").selectOption({ label: "variable" });
   await field(actions, "Variable").last().selectOption({ label: "tokens" });
   await field(actions, "Operation").last().selectOption({ label: "set to" });
@@ -121,11 +121,11 @@ test("variables: one is created from a consequence, and the game uses it", async
   for (const text of ["variable pushes: add 1", "variable tokens: set to 7"]) {
     await button(again.locator(".list-group-item").filter({ hasText: text }), "Edit").click();
     await field(again.getByRole("group", { name: "only if 1" }), "Value").fill("2");
-    await button(again, "Add condition").click();
+    await button(again, "Add condition on a variable").click();
     const second = again.getByRole("group", { name: "only if 2" });
     await expect(field(second, "Variable").locator("option:checked")).toHaveText("pushes");
     await field(second, "Value").fill("0");
-    await button(again, "Add condition").click();
+    await button(again, "Add condition on a variable").click();
     await button(again.getByRole("group", { name: "only if 3" }), "Remove").click();
     await button(again, "Done").click();
     await expect(again.getByText("only if pushes < 1")).toHaveCount(text.includes("tokens") ? 0 : 1);
@@ -145,7 +145,7 @@ test("variables: one is created from a consequence, and the game uses it", async
 
   await button(again, "Edit conditions").click();
   for (let i = 0; i < 2; i++) await button(again, "Remove").first().click();
-  await button(again, "Add condition").click();
+  await button(again, "Add condition on a variable").click();
   await field(again, "Variable").selectOption({ label: "pushes" });
   await field(again, "Operation").selectOption({ label: "< less than" });
   await first.fill("3");
@@ -164,6 +164,58 @@ test("variables: one is created from a consequence, and the game uses it", async
   expect(await game.command("push chest")).toContain("Pushed.");
   expect(await game.command("push chest")).toContain("Pushed.");
   expect(await game.command("push chest")).toBe("Enough: 3.");
+});
+
+test("conditions: a consequence depends on where a thing is", async ({ builder, page, dialogs }, testInfo) => {
+  await builder.edit("key");
+  await field(builder.modal, "Takeable").check();
+  await builder.save();
+
+  await builder.edit("chest");
+  const actions = await builder.openStatus("initial", "Actions");
+  await button(actions, "Add Consequence").last().click();
+  await field(actions, "Action").selectOption({ label: "push" });
+  await field(actions, "Target").selectOption({ label: "this" });
+  await field(actions, "Feedback").fill("Pushed.");
+  const done = button(actions, "Done");
+  await expect(done).toBeEnabled();
+
+  await button(actions, "Add condition on a thing").click();
+  const condition = actions.getByRole("group", { name: "only if 1" });
+  const place = field(condition, "Location");
+  await expect(done).toBeDisabled();
+  await field(condition, "Thing").selectOption({ label: "key" });
+  await expect(done).toBeDisabled();
+  await place.selectOption({ label: "chest contents" });
+  await expect(done).toBeEnabled();
+  // the chest cannot be inside itself
+  await field(condition, "Thing").selectOption({ label: "chest" });
+  await expect(place).toHaveValue("");
+  await expect(place.locator("option", { hasText: "chest contents" })).toHaveCount(0);
+  await field(condition, "Thing").selectOption({ label: "key" });
+  await place.selectOption({ label: "hero inventory" });
+  await field(actions, "Otherwise, answer").fill("Take the key first.");
+  await page.screenshot({ path: testInfo.outputPath("condition.png") });
+  await done.click();
+  await expect(actions.getByText("only if key is in hero inventory")).toBeVisible();
+  await builder.save();
+
+  await builder.edit("key");
+  dialogs.expect(/delete the thing "key"/);
+  dialogs.expect(/"key" is used by a consequence of "chest"/);
+  await button(builder.modal, "Delete").click();
+  await expect(builder.saveButton()).toBeVisible();
+  await builder.close();
+  await expect(builder.entity("key", "thing")).toHaveCount(1);
+
+  const file = await builder.saveZip(testInfo);
+  const game = new GamePage(page);
+  await game.open();
+  await game.chooseStory(file);
+  await game.skipIntro();
+  expect(await game.command("push chest")).toBe("Take the key first.");
+  await game.command("take key");
+  expect(await game.command("push chest")).toContain("Pushed.");
 });
 
 test("variables: the debugger shows the values of the game", async ({ builder, context }) => {

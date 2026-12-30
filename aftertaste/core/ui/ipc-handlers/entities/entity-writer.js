@@ -11,7 +11,7 @@ const { getStatusImageName } = require("../../../../brew/engine/utils/image-name
 const { changeImages } = require("../../story-zip");
 const { runChange } = require("../history");
 const { setDirection } = require("./directions");
-const { entityTypes } = require("./entity-types");
+const { checkNoConditionOn, entityTypes } = require("./entity-types");
 const { moveLocations, moveToLayer, updateLocationPositions } = require("./location-positions");
 
 /** What the operations did to all the entities, for the page */
@@ -28,18 +28,22 @@ class Changes {
 
   delete(type, row) {
     this._changed.get(type)?.delete(row);
-    if (!this._deleted.has(type)) this._deleted.set(type, new Set());
-    this._deleted.get(type).add(row.id);
+    if (!this._deleted.has(type)) this._deleted.set(type, new Map());
+    this._deleted.get(type).set(row.id, row);
   }
 
   hasDeleted(type, id) {
     return this._deleted.get(type)?.has(id) ?? false;
   }
 
+  getDeleted(type) {
+    return [...(this._deleted.get(type)?.values() ?? [])];
+  }
+
   toResponse() {
     return {
       changed: [...this._changed].map(([type, rows]) => ({ type, rows: [...rows].map((row) => ({ ...row })) })),
-      deleted: [...this._deleted].map(([type, ids]) => ({ type, ids: [...ids] })),
+      deleted: [...this._deleted].map(([type, ids]) => ({ type, ids: [...ids.keys()] })),
     };
   }
 }
@@ -303,6 +307,10 @@ async function runOperations(operations) {
     if (!Object.hasOwn(ACTIONS, operation.action)) throw new Error(`unknown action "${operation.action}"`);
     return ACTIONS[operation.action](operation, context);
   });
+
+  for (const type of ["thing", "location"]) {
+    for (const row of context.changes.getDeleted(type)) checkNoConditionOn(type, row);
+  }
 
   updateLocationPositions();
 

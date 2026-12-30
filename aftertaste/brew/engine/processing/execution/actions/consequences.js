@@ -1,4 +1,4 @@
-const { isInside } = require("../../../adb/containers");
+const { isInside, isThingIn } = require("../../../adb/containers");
 const { Thing } = require("../../../adb/entities/thing");
 const { Variable } = require("../../../adb/entities/variable");
 const { retargetThis } = require("../../../adb/inheritance");
@@ -112,7 +112,13 @@ const TARGETS = [
 exports.hasConsequences = (consequences) => TARGETS.some(({ target }) => consequences[target].length > 0);
 
 /** What the conditions can read: see rule-types.js */
-const game = { getValue: (id) => Variable.findById(id)?.value };
+const game = {
+  getValue: (id) => Variable.findById(id)?.value,
+  isThingIn(id, locationId) {
+    const thing = Thing.findById(id);
+    return thing ? isThingIn(thing, locationId, Thing.findAll()) : undefined;
+  },
+};
 
 /**
  * Checks the conditions of all the consequences of a command. To be called before anything changes: a consequence which

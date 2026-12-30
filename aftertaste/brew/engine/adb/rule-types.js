@@ -3,13 +3,15 @@
  * Plain data and pure functions: do not require entities here, or they end up in the page bundles.
  *
  * Every consequence has the list `conditions`, or null if there are none: it happens only if they are all true. A condition is
- * a plain object: `{ type: "variable", VariableId, operator, value }`. The lists are shared by the steps of undo: replace them,
- * never change them.
+ * a plain object: `{ type: "variable", VariableId, operator, value }`, or `{ type: "thing", ThingId, operator, LocationId }` for
+ * where a thing is. The lists are shared by the steps of undo: replace them, never change them.
  *
  * `conditionTypes` is the table of the conditions. A new kind of condition is a new entry:
  * - `relations`: relation `name` has the `${name}Id` field, which refers to an entity of `type`. It is always required
  * - `operators`: those which `operator` can be, with their names in the builder
- * - `test(condition, game)`: whether it is true. `game.getValue(variableId)` returns undefined if there is no such variable
+ * - `hasValue`: whether it has a `value`, which must be a whole number
+ * - `test(condition, game)`: whether it is true. `game.getValue(variableId)` returns undefined if there is no such variable, and
+ *   so does `game.isThingIn(thingId, locationId)` if there is no such thing
  * - `describe(condition)`: for the builder, a list of texts and of entities: `{ type, id }`, shown with their names
  *
  * `variableOperations` is the table of what a consequence can do to its target, if it is a variable.
@@ -34,11 +36,27 @@ const conditionTypes = Object.freeze({
       "=": "= equal to",
       "!=": "≠ different from",
     },
+    hasValue: true,
     test({ VariableId, operator, value }, { getValue }) {
       const current = getValue(VariableId);
       return current !== undefined && COMPARISONS[operator](current, value);
     },
     describe: ({ VariableId, operator, value }) => [{ type: "variable", id: VariableId }, ` ${operator} ${value}`],
+  },
+  // the location can also be an inventory or the contents of a thing
+  thing: {
+    relations: [
+      { name: "Thing", type: "thing" },
+      { name: "Location", type: "location" },
+    ],
+    operators: { in: "is in", "not-in": "is not in" },
+    hasValue: false,
+    test: ({ ThingId, operator, LocationId }, { isThingIn }) => isThingIn(ThingId, LocationId) === (operator === "in"),
+    describe: ({ ThingId, operator, LocationId }) => [
+      { type: "thing", id: ThingId },
+      ` ${conditionTypes.thing.operators[operator]} `,
+      { type: "location", id: LocationId },
+    ],
   },
 });
 
@@ -55,10 +73,10 @@ const variableOperations = Object.freeze({
 /** Whether a condition is complete. It does not check that what it refers to exists */
 function isConditionValid(condition) {
   if (!Object.hasOwn(conditionTypes, condition?.type ?? "")) return false;
-  const { relations, operators } = conditionTypes[condition.type];
+  const { relations, operators, hasValue } = conditionTypes[condition.type];
   return (
     Object.hasOwn(operators, condition.operator) &&
-    Number.isSafeInteger(condition.value) &&
+    (!hasValue || Number.isSafeInteger(condition.value)) &&
     relations.every(({ name }) => Number.isInteger(condition[`${name}Id`]))
   );
 }
@@ -80,14 +98,16 @@ function checkRules(target, row) {
   if (target === "variable" && !isOperationValid(row)) throw new Error("wrong change of a variable");
 }
 
-/** Whether a consequence changes a variable, or has a condition on it */
-const usesVariable = ({ VariableId, conditions }, id) =>
-  VariableId === id ||
+/** Whether a consequence has a condition on an entity */
+const hasConditionOn = ({ conditions }, type, id) =>
   (conditions ?? []).some((condition) =>
     conditionTypes[condition.type].relations.some(
-      ({ name, type }) => type === "variable" && condition[`${name}Id`] === id,
+      (relation) => relation.type === type && condition[`${relation.name}Id`] === id,
     ),
   );
+
+/** Whether a consequence changes a variable, or has a condition on it */
+const usesVariable = (row, id) => row.VariableId === id || hasConditionOn(row, "variable", id);
 
 /** The conditions, with the ids changed by `getId(type, id)` */
 const mapReferences = (conditions, getId) =>
@@ -104,5 +124,6 @@ exports.variableOperations = variableOperations;
 exports.isConditionValid = isConditionValid;
 exports.isOperationValid = isOperationValid;
 exports.checkRules = checkRules;
+exports.hasConditionOn = hasConditionOn;
 exports.usesVariable = usesVariable;
 exports.mapReferences = mapReferences;

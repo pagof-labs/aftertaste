@@ -49,6 +49,11 @@ function getContainersAround(locationId, things) {
 const isInside = (locationId, container, things) =>
   getContainersAround(locationId, things).some(({ id }) => id === container.id);
 
+/** Whether a thing is in a location, also inside the containers which are there. The location can be a hidden one */
+const isThingIn = (thing, locationId, things) =>
+  thing.LocationId === locationId ||
+  getContainersAround(thing.LocationId, things).some(({ LocationId }) => LocationId === locationId);
+
 /** The ids of the locations which are not places: the inventories of the characters and the contents of the things */
 const getHiddenLocationIds = (characters, things) =>
   new Set(
@@ -63,4 +68,5 @@ exports.isAccess = isAccess;
 exports.getAccess = getAccess;
 exports.getContainersAround = getContainersAround;
 exports.isInside = isInside;
+exports.isThingIn = isThingIn;
 exports.getHiddenLocationIds = getHiddenLocationIds;

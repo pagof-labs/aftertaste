@@ -132,6 +132,8 @@ The statuses inherit from the one labelled `initial` of the same entity: directi
   variable, are in the tables of `brew/engine/adb/rule-types.js`, which the engine and the page share: add a new mechanic there,
   and its fields in `ConditionList.svelte`. A story with an unknown type is refused. The steps of undo share the lists: replace
   them, never change them.
+- A condition on a thing is true also if the thing is in a container which is there (`isThingIn` of `containers.js`). What a
+  condition refers to cannot be deleted: `runOperations` checks it at the end, for things and locations (`checkNoConditionOn`).
 - `planConsequences` checks the conditions before anything changes. A verb which does something by itself, such as `take`, does it
   in `executeVerb`, which is not called if the conditions stop the action.
 - `showStatusLine` (`brew/ui/terminal/terminal-base.js`) sends the status line to the page. `openInput` calls it: do it also

@@ -6,6 +6,10 @@ are summarized.
 
 ## [Unreleased]
 
+### Added
+
+- Builder: a consequence can have conditions on where a thing is: in a location, an inventory or a container.
+
 ## [2.4.1] - 2026-12-30
 
 ### Changed

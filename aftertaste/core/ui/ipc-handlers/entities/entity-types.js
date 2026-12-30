@@ -22,7 +22,7 @@ const reservedWords = require("../../../../brew/engine/archiving/loader/reserved
 const { CONTAINERS, isAccess, isInside } = require("../../../../brew/engine/adb/containers");
 const { INITIAL_STATUS, isInitial } = require("../../../../brew/engine/adb/inheritance");
 const { consequenceTypes } = require("../../../../brew/engine/adb/consequence-types");
-const { checkRules, conditionTypes, usesVariable } = require("../../../../brew/engine/adb/rule-types");
+const { checkRules, conditionTypes, hasConditionOn, usesVariable } = require("../../../../brew/engine/adb/rule-types");
 const { Character } = require("../../../../brew/engine/adb/entities/character");
 const { EntityFolder, normalizePath } = require("../../../../brew/engine/adb/entities/entity-folder");
 const { Location } = require("../../../../brew/engine/adb/entities/location");
@@ -450,6 +450,23 @@ function createConsequenceType({ owner, ownerColumn, supplement, target }) {
   };
 }
 
+/** Throws if a consequence uses an entity which is being deleted, or was deleted, and says which one */
+function checkUnused(name, isUser) {
+  for (const { type, owner, ownerColumn } of consequenceTypes) {
+    const user = getEntityRepo(type).findAll().find(isUser);
+    if (!user) continue;
+    const status = getEntityRepo(`${owner}-status`).findById(user[ownerColumn]);
+    const ownerName = getEntityRepo(owner).findById(status?.[OWNER_COLUMNS[owner]])?.name;
+    throw new Error(`"${name}" is used by a consequence of "${ownerName}" (${status?.label})`);
+  }
+}
+
+/**
+ * Throws if a condition refers to a deleted row. To be called when all the operations are done, because the consequence can be
+ * deleted with it, and because a location can be deleted with a thing or a character
+ */
+const checkNoConditionOn = (type, { id, name }) => checkUnused(name, (row) => hasConditionOn(row, type, id));
+
 // variables //////////////////////////////////////////////////////////////////////////////////////
 
 // where the values of the variables can be written, by type
@@ -492,17 +509,7 @@ const variable = {
     if (JSON.stringify(statusLine) !== JSON.stringify(story.statusLine)) story.statusLine = statusLine;
   },
   deletable: true,
-  beforeDelete({ id, name }) {
-    for (const { type, owner, ownerColumn } of consequenceTypes) {
-      const user = getEntityRepo(type)
-        .findAll()
-        .find((row) => usesVariable(row, id));
-      if (!user) continue;
-      const status = getEntityRepo(`${owner}-status`).findById(user[ownerColumn]);
-      const ownerName = getEntityRepo(owner).findById(status?.[OWNER_COLUMNS[owner]])?.name;
-      throw new Error(`"${name}" is used by a consequence of "${ownerName}" (${status?.label})`);
-    }
-  },
+  beforeDelete: ({ id, name }) => checkUnused(name, (row) => usesVariable(row, id)),
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -616,3 +623,4 @@ const entityTypes = Object.freeze({
 });
 
 exports.entityTypes = entityTypes;
+exports.checkNoConditionOn = checkNoConditionOn;

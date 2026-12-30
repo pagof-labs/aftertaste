@@ -325,8 +325,8 @@ A variable is a whole number which changes during the game, such as `money`. To 
 with the initial value, which is 0 if you do not choose another one.
 
 - **Change it**: add a consequence with the target "variable", which adds a number, subtracts it, or sets the variable to it.
-- **Require it**: "Add condition" makes a consequence happen only if a variable has, for example, a value of at least 10. If there
-  are more conditions, all of them must be true: for a range, add "at least 5" and "at most 10".
+- **Require it**: "Add condition on a variable" makes a consequence happen only if it has, for example, a value of at least 10. If
+  there are more [conditions](#conditions), all of them must be true: for a range, add "at least 5" and "at most 10".
 - **Show it**: write `{money}` in a description, in the text of a consequence or of a possibility, or in a text group. The game
   writes the value there. If you rename the variable, the texts change too.
 - **Always show it**: the panel of the story has the three texts of the status line, which the player always sees above the
@@ -338,6 +338,17 @@ from `money`, with the text "You have {money} coins left.". Both need the condit
 second one, choose "Add with same conditions": the form shows them together. Write "Otherwise, answer" in only one of them.
 "Edit conditions" changes the conditions of all of them at once.
 
+The form of a variable shows what uses it. A variable which is used by a consequence cannot be deleted. The values are in the saved games.
+
+## Conditions
+
+A consequence can have conditions on the [variables](#variables), and on where the things are: "Add condition on a thing" makes it
+happen only if a thing is, or is not, in a location. The location can also be an inventory, such as `hero inventory`, or what is
+in a [container](#containers), such as `chest contents`.
+
+What is in a container is also where the container is: a coin in a bag which the hero carries is both in `bag contents` and in
+`hero inventory`. A thing, a character or a location cannot be deleted while a condition needs it.
+
 If the conditions of a consequence are false, the game prints its "Otherwise, answer", also when other consequences of the same
 action happen: those texts come first. It prints nothing if the target of the consequence is in another status, for example when
 the sword is already `sold`.
@@ -346,9 +357,8 @@ If the conditions stop all that an action can do, the action fails: the game pri
 can't do that.". Nothing changes, so a sword which cannot be paid is not taken by `take sword` either. Only `examine` always
 describes the thing, and then adds those texts.
 
-The conditions are checked before any consequence of the action happens: they do not see the money which the action spends.
-
-The form of a variable shows what uses it. A variable which is used by a consequence cannot be deleted. The values are in the saved games.
+The conditions are checked before any consequence of the action happens: they do not see the money which the action spends,
+and for `take lamp` the lamp is still where it was.
 
 ## Possibilities
 

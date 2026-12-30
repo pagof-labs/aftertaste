@@ -620,3 +620,101 @@ test("the contents in Japanese", async () => {
     i18n.combinedLocale = "ascii";
   }
 });
+
+/** Saves "rub ring", which answers "Yes." only if a condition on where a thing is is true */
+async function addRub({ ring, wordId }, { id: ThingId }, LocationId, operator = "in") {
+  const conditions = [{ type: "thing", ThingId, operator, LocationId }];
+  const rub = await save("word", { text: "rub", type: "_1_action" });
+  const target = { ComplementStatusId: ring.StatusId, BeforeStatusId: ring.StatusId };
+  const texts = { afterText: "Yes.", otherwiseText: "No." };
+  return save("thing-on-thing", { ActionId: rub.id, ...target, conditions, ...texts });
+}
+
+test("place condition: a thing is in a container, a location or an inventory, at any depth", async () => {
+  const things = await createThings({ closed: ACCESS.reachable });
+  const { hero, chest, coin, bag } = things;
+  const { id } = await addRub(things, coin, chest.ContentsId);
+  await startGame();
+  const { ThingOnThing } = require("../aftertaste/brew/engine/adb/entities/thing-on-thing");
+  /** Whether the coin is in each place, which must be the opposite of "is not in" */
+  const getPlaces = async () => {
+    const places = { chest: chest.ContentsId, bag: bag.ContentsId, start: hero.LocationId, hero: hero.InventoryId };
+    const found = [];
+    for (const [name, LocationId] of Object.entries(places)) {
+      const answers = [];
+      for (const operator of ["in", "not-in"]) {
+        ThingOnThing.findById(id).update({ conditions: [{ type: "thing", ThingId: coin.id, operator, LocationId }] });
+        answers.push((await play("rub ring")).at(-1));
+      }
+      assert.deepEqual(answers.toSorted(), ["No.", "Yes."], name);
+      if (answers[0] === "Yes.") found.push(name);
+    }
+    return found;
+  };
+  // in the bag, which is in the chest, which is in the start location
+  assert.deepEqual(await getPlaces(), ["chest", "bag", "start"]);
+  await play("take bag");
+  assert.deepEqual(await getPlaces(), ["bag", "hero"]);
+  await play("take coin");
+  assert.deepEqual(await getPlaces(), ["hero"]);
+  await play("drop coin");
+  assert.deepEqual(await getPlaces(), ["start"]);
+});
+
+test("place condition: it sees where the thing is before the action moves it", async () => {
+  const { hero, lamp, wordId } = await createThings({ closed: ACCESS.reachable });
+  await save("thing-on-thing", {
+    ActionId: wordId("take"),
+    ComplementStatusId: lamp.StatusId,
+    BeforeStatusId: lamp.StatusId,
+    conditions: [{ type: "thing", ThingId: lamp.id, operator: "not-in", LocationId: hero.InventoryId }],
+    afterText: "It is warm.",
+    otherwiseText: "Again?",
+  });
+  await startGame();
+  assert.equal((await play("take lamp")).at(-1), "It is warm.");
+  assert.equal(placeOf("lamp"), "hero inventory");
+});
+
+test("place condition: what cannot be saved", async () => {
+  const things = await createThings();
+  const { lamp, chest } = things;
+  const rule = await addRub(things, lamp, chest.ContentsId);
+  const [condition] = rule.conditions;
+  for (const wrong of [{ operator: ">=" }, { ThingId: null }, { ThingId: 999 }, { LocationId: null }, { LocationId: 999 }]) {
+    const conditions = [{ ...condition, ...wrong }];
+    await assert.rejects(save("thing-on-thing", { id: rule.id, conditions }), JSON.stringify(wrong));
+  }
+  assert.deepEqual((await findEntity("thing-on-thing", rule.id)).conditions, [condition]);
+});
+
+test("place condition: what it refers to cannot be deleted, unless the consequence goes too", async () => {
+  const things = await createThings();
+  const { ring, sack, lamp } = things;
+  const box = await save("thing", { name: "box", LocationId: room.id, container: "in", folder: "old" });
+  const guard = await save("character", { name: "guard", LocationId: room.id });
+  const rule = await addRub(things, box, room.id);
+  const used = (name) => new RegExp(`"${name}" is used by a consequence of "ring" \\(initial\\)`);
+  const setCondition = (ThingId, LocationId) =>
+    save("thing-on-thing", { id: rule.id, conditions: [{ type: "thing", ThingId, operator: "in", LocationId }] });
+
+  await assert.rejects(deleteEntity("thing", box.id), used("box"));
+  await assert.rejects(saveChanges({ action: "delete-folder", path: "old" }), used("box"));
+  assert.ok(await thing(box.id));
+  await assert.rejects(deleteEntity("location", room.id), used("room"));
+  assert.ok(await location(room.id));
+
+  // the hidden locations go with their owners
+  await setCondition(lamp.id, box.ContentsId);
+  await assert.rejects(deleteEntity("thing", box.id), used("box contents"));
+  await assert.rejects(save("thing", { id: box.id, container: null }), used("box contents"));
+  assert.equal((await thing(box.id)).ContentsId, box.ContentsId);
+  await setCondition(lamp.id, guard.InventoryId);
+  await assert.rejects(deleteEntity("character", guard.id), used("guard inventory"));
+  await deleteEntity("thing", box.id);
+
+  // a condition of the ring on itself does not prevent deleting it
+  await setCondition(ring.id, sack.ContentsId);
+  await deleteEntity("thing", ring.id);
+  assert.equal(await findEntity("thing-on-thing", rule.id), null);
+});
