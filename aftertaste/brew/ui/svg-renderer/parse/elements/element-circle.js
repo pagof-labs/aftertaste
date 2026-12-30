@@ -27,13 +27,6 @@ exports.ElementCircle = class extends Element {
   }
 
   toShape(svgData) {
-    let shapeCenter = this.center;
-    let shapeR = this.r;
-    let t = this.getTransform();
-    if (t) {
-      shapeCenter = t.apply(this.center);
-      shapeR = t.apply(this.r);
-    }
-    return new ShapeCircle(svgData, this.stroke, shapeCenter, shapeR);
+    return new ShapeCircle(svgData, this.stroke, this.center, this.r, this.getTransform());
   }
 };

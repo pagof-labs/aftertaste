@@ -7,25 +7,19 @@ exports.ShapePath = class extends Shape {
   linePoints = [];
   quadraticPoints = [];
   cubicPoints = [];
+  closingPoints = [];
 
-  constructor(svgData, stroke, points, linePoints, quadraticPoints, cubicPoints) {
+  constructor(svgData, stroke, points, linePoints, quadraticPoints, cubicPoints, closingPoints) {
     super(svgData, stroke);
     this.points.push(...points);
     this.linePoints.push(...linePoints);
     this.quadraticPoints.push(...quadraticPoints);
     this.cubicPoints.push(...cubicPoints);
+    this.closingPoints.push(...closingPoints);
   }
 
   *yieldRenderLines() {
-    for (let lp of this.linePoints) {
-      if (this.points[lp.i1] && this.points[lp.i2]) {
-        yield new GraphLine(
-          new GraphCoords(this.svgData, this.points[lp.i1].x, this.points[lp.i1].y),
-          new GraphCoords(this.svgData, this.points[lp.i2].x, this.points[lp.i2].y),
-          this.stroke
-        );
-      }
-    }
+    yield* this._yieldLines(this.linePoints);
 
     for (let lp of this.quadraticPoints) {
       for (let line of this._renderBezier([
@@ -45,6 +39,22 @@ exports.ShapePath = class extends Shape {
         new GraphCoords(this.svgData, this.points[lp.i4].x, this.points[lp.i4].y),
       ])) {
         yield line;
+      }
+    }
+  }
+
+  *yieldClosingLines() {
+    yield* this._yieldLines(this.closingPoints);
+  }
+
+  *_yieldLines(linePoints) {
+    for (let lp of linePoints) {
+      if (this.points[lp.i1] && this.points[lp.i2]) {
+        yield new GraphLine(
+          new GraphCoords(this.svgData, this.points[lp.i1].x, this.points[lp.i1].y),
+          new GraphCoords(this.svgData, this.points[lp.i2].x, this.points[lp.i2].y),
+          this.stroke
+        );
       }
     }
   }

@@ -21,6 +21,9 @@ exports.Shape = class {
     throw new Error("must override yieldRenderLines()");
   }
 
+  /** The lines which are not drawn, but close the area of the shape */
+  *yieldClosingLines() {}
+
   renderPoints() {
     return this.renderPointsImpl();
   }

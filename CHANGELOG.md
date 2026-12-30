@@ -6,6 +6,15 @@ are summarized.
 
 ## [Unreleased]
 
+### Added
+
+- Game: the images can have clip paths (`clip-path`), for example to hide the lines which are behind something.
+
+### Fixed
+
+- Game: the images can have nested groups, colors set on a group, rectangles, symbols used several times (`<use>`), and any
+  transform. Some of them were not drawn, or stopped the drawing. The paths made of several parts are closed correctly.
+
 ## [2.3.0] - 2026-12-30
 
 ### Added

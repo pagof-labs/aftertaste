@@ -15,13 +15,6 @@ class Patterns {
                                     "(" + Patterns.numericS + ")" +
                                     Patterns.spaceS;
 
-  static matrixS                  = "matrix\\((" + Patterns.numericS + ")" + Patterns.sepS +
-                                             "(" + Patterns.numericS + ")" + Patterns.sepS +
-                                             "(" + Patterns.numericS + ")" + Patterns.sepS +
-                                             "(" + Patterns.numericS + ")" + Patterns.sepS +
-                                             "(" + Patterns.numericS + ")" + Patterns.sepS +
-                                             "(" + Patterns.numericS + ")\\)";
-
   static pathMovetoS              = "(M|m) *" + "(((" + Patterns.numericS + ")" + Patterns.sepS + "(" + Patterns.numericS + ")" + Patterns.sepS + ")+)";
 
   static pathLinetoS              = "(L|l) *" + "(((" + Patterns.numericS + ")" + Patterns.sepS + "(" + Patterns.numericS + ")" + Patterns.sepS + ")+)";
@@ -44,20 +37,9 @@ class Patterns {
 
   static pointSequenceS           = "(" + Patterns.numericS + ")" + Patterns.sepS + "(" + Patterns.numericS + ")(" + Patterns.sepS + ").*";
 
-  static rotateS                  = "matrix\\((" + Patterns.numericS + ")" + Patterns.sepS +
-                                             "(" + Patterns.numericS + ")" + Patterns.sepS +
-                                             "(" + Patterns.numericS + ")" + Patterns.sepS +
-                                             "(" + Patterns.numericS + ")\\)";
-
-  static translateS               = "translate\\((" + Patterns.numericS + ")" + Patterns.sepS +
-                                                "(" + Patterns.numericS + ")\\)";	
-
   // Patterns
   static viewBox                  = new RegExp("^" + Patterns.viewBoxS);
-  static matrix                   = new RegExp("^" + Patterns.matrixS);
-  static rotate                   = new RegExp("^" + Patterns.rotateS);
   static sep                      = new RegExp("^" + Patterns.sepS);
-  static translate                = new RegExp("^" + Patterns.translateS);
   static pointSequence            = new RegExp("^" + Patterns.pointSequenceS, "d");
   static pathClosepath            = new RegExp("^" + Patterns.pathClosepathS, "d");
   static pathCubic                = new RegExp("^" + Patterns.pathCubicS, "d");

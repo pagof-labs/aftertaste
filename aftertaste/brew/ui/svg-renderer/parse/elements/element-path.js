@@ -11,6 +11,7 @@ exports.ElementPath = class extends Element {
   linePoints = [];
   quadraticPoints = [];
   cubicPoints = [];
+  closingPoints = []; // of the parts which are not closed
 
   constructor(data) {
     super();
@@ -22,11 +23,12 @@ exports.ElementPath = class extends Element {
   }
 
   parseAttributes(attributes) {
-    let dAttribute = attributes["d"] ? attributes["d"].trim() : null;
+    let dAttribute = (attributes["d"] ?? "").replace(/\s+/g, " ").trim();
 
     let x = 0.0;
     let y = 0.0;
     let i = 0;
+    let start = 0; // of the current subpath
     let cx = 0.0;
     let cy = 0.0;
     let oldDAttribute;
@@ -45,17 +47,21 @@ exports.ElementPath = class extends Element {
           let pointsString = m1[2].trim();
           if (pointsString.length > 0) {
             let m2;
+            this.addClosingPoints(i, start);
+            start = i;
             do {
               m2 = Patterns.pointSequence.exec(pointsString);
               if (m2) {
                 addStartEnd(m2);
                 x = parseFloat(m2[1].trim());
                 y = parseFloat(m2[3].trim());
-                if ("m" == m1[1] || i == 0) {
+                if ("m" == m1[1]) {
                   x = cx + x;
                   y = cy + y;
                 }
                 this.points.push(new Point(x, y));
+                // the points after the first one are lines
+                if (i > start) this.linePoints.push(new LinePoints(i - 1, i));
                 cx = x;
                 cy = y;
                 i++;
@@ -275,13 +281,23 @@ exports.ElementPath = class extends Element {
         if (m1) {
           addStartEnd(m1);
           if (i > 0) {
-            this.linePoints.push(new LinePoints(i - 1, 0));
+            this.linePoints.push(new LinePoints(i - 1, start));
+            // what follows starts from there
+            ({ x: cx, y: cy } = this.points[start]);
+            this.points.push(new Point(cx, cy));
+            start = i;
+            i++;
           }
           dAttribute = dAttribute.substring(m1.end(1)).trim();
           continue;
         }
       } while (dAttribute.length > 0);
+      this.addClosingPoints(i, start);
     }
+  }
+
+  addClosingPoints(i, start) {
+    if (i - 1 > start) this.closingPoints.push(new LinePoints(i - 1, start));
   }
 
   toShape(svgData) {
@@ -293,6 +309,14 @@ exports.ElementPath = class extends Element {
         shapePoints.push(t.apply(p));
       }
     }
-    return new ShapePath(svgData, this.stroke, shapePoints, this.linePoints, this.quadraticPoints, this.cubicPoints);
+    return new ShapePath(
+      svgData,
+      this.stroke,
+      shapePoints,
+      this.linePoints,
+      this.quadraticPoints,
+      this.cubicPoints,
+      this.closingPoints
+    );
   }
 };

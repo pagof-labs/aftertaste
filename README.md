@@ -142,9 +142,10 @@ statuses. The first one is always called `initial`.
 - A **finale** is a text group which ends the story.
 - To create the text group of a transition or of a finale, choose "New text group…" in its list and type the name. It is
   created when you save the form, without texts: open it to write them.
-- The **image** is an SVG file, drawn by the game with pixels. Only paths, lines, polylines, polygons, circles and
-  ellipses are drawn: convert texts and rectangles to paths. "Download Image" saves the one which is shown, for example to
-  edit it in another program.
+- The **image** is an SVG file, drawn by the game with pixels. Only the outlines of paths, lines, polylines, polygons,
+  rectangles, circles and ellipses are drawn, not what fills them: convert texts to paths, and give a stroke to what must be
+  visible. A fill does not hide what is behind it: use a clip path (`clip-path`) for that. "Download Image" saves the one
+  which is shown, for example to edit it in another program.
 
 ### What a status inherits
 

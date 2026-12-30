@@ -36,15 +36,6 @@ exports.ElementEllipse = class extends Element {
   }
 
   toShape(svgData) {
-    let shapeCenter = this.center;
-    let shapeRx = this.rx;
-    let shapeRy = this.ry;
-    let t = this.getTransform();
-    if (t) {
-      shapeCenter = t.apply(this.center);
-      shapeRx = t.apply(this.rx);
-      shapeRy = t.apply(this.ry);
-    }
-    return new ShapeEllipse(svgData, this.stroke, shapeCenter, shapeRx, shapeRy);
+    return new ShapeEllipse(svgData, this.stroke, this.center, this.rx, this.ry, this.getTransform());
   }
 };

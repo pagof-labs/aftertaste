@@ -21,6 +21,16 @@ exports.ShapePolyline = class extends Shape {
     }
   }
 
+  *yieldClosingLines() {
+    if (this.points.length == 0) return;
+    const [first, last] = [this.points[0], this.points.at(-1)];
+    yield new GraphLine(
+      new GraphCoords(this.svgData, last.x, last.y),
+      new GraphCoords(this.svgData, first.x, first.y),
+      this.stroke
+    );
+  }
+
   *yieldRenderPoints(points) {
     // NOP
   }

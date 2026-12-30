@@ -66,3 +66,108 @@ test("the points of a polyline can have any separator", async () => {
   assert.ok(expected.length > 0);
   assert.deepEqual(await rasterizeSvg(SIZE, '<polyline points="1 2, 30 4,5 60"/>'), expected);
 });
+
+/** The colors of the pixels of a picture */
+async function getColors(content) {
+  const colors = new Set();
+  await rasterize({ load: async () => `<svg ${SIZE}>${content}</svg>` }, (x, y, color) => colors.add(color));
+  return [...colors];
+}
+
+test("a group with a transform can be inside one without it", async () => {
+  const expected = await rasterizeSvg(SIZE, '<line x1="10" y1="20" x2="60" y2="40"/>');
+  const line = '<line x2="50" y2="20"/>';
+  assert.deepEqual(await rasterizeSvg(SIZE, `<g><g transform="translate(10 20)">${line}</g></g>`), expected);
+  assert.deepEqual(await rasterizeSvg(SIZE, `<g transform="translate(10 20)"><g>${line}</g></g>`), expected);
+});
+
+test("a transform can be a list of functions", async () => {
+  const draw = (transform) => rasterizeSvg(SIZE, `<line x1="10" y1="0" x2="60" y2="0" transform="${transform}"/>`);
+  const line = (points) => rasterizeSvg(SIZE, `<polyline points="${points}"/>`);
+  assert.deepEqual(await draw("translate(100 5) scale(-1 1)"), await line("90,5 40,5"));
+  assert.deepEqual(await draw("translate(5)"), await line("15,0 65,0"));
+  assert.deepEqual(await draw("rotate(90 10 0)"), await line("10,0 10,50"));
+  assert.deepEqual(await draw("wrong(1)"), await line("10,0 60,0"));
+});
+
+test("the color is inherited from the groups", async () => {
+  const line = '<line x2="50" y2="20"/>';
+  assert.deepEqual(await getColors(`<g stroke="#f00000"><g>${line}</g></g>`), ["#f00000"]);
+  assert.deepEqual(await getColors(`<g style="stroke: #f00000"><g stroke="#00f000">${line}</g></g>`), ["#00f000"]);
+  assert.deepEqual(await getColors(`<g stroke="none">${line}</g>`), []);
+});
+
+test("what is in defs is drawn only where it is used", async () => {
+  const defs = '<defs><g id="a"><line x2="50" y2="20"/></g></defs>';
+  assert.deepEqual(await rasterizeSvg(SIZE, defs), []);
+  const expected = await rasterizeSvg(SIZE, '<line x1="10" y1="20" x2="60" y2="40"/>');
+  assert.deepEqual(await rasterizeSvg(SIZE, `${defs}<use xlink:href="#a" transform="translate(10 20)"/>`), expected);
+  assert.deepEqual(await rasterizeSvg(SIZE, `${defs}<use href="#a" x="10" y="20"/>`), expected);
+  assert.deepEqual(await rasterizeSvg(SIZE, '<use href="#missing"/><g id="b"><use href="#b"/></g>'), []);
+});
+
+test("a rectangle is drawn if it has a stroke", async () => {
+  const expected = await rasterizeSvg(SIZE, '<polygon points="10,20 40,20 40,30 10,30"/>');
+  const rect = 'x="10" y="20" width="30" height="10"';
+  assert.deepEqual(await rasterizeSvg(SIZE, `<rect ${rect} stroke="white"/>`), expected);
+  assert.deepEqual(await rasterizeSvg(SIZE, `<rect ${rect} fill="black"/>`), []);
+});
+
+test("each part of a path is closed on its own start", async () => {
+  const expected = await rasterizeSvg(SIZE, '<path d="M50 50 L60 50 L60 60 L50 50 L40 50"/>');
+  assert.deepEqual(await rasterizeSvg(SIZE, '<path d="M0 0 M50 50 60 50\n60 60 Z h-10"/>'), expected);
+});
+
+/** The pixels of a horizontal line from 0 to 100 which are drawn, as ranges of x */
+async function getClippedRanges(clipPath, attributes = 'clip-path="url(#c)"') {
+  const line = `<g ${attributes}><line y1="10" x2="100" y2="10"/></g>`;
+  const pixels = await rasterizeSvg(SIZE, `<defs><clipPath id="c">${clipPath}</clipPath></defs>${line}`);
+  const ranges = [];
+  for (const x of pixels.map((pixel) => parseInt(pixel))) {
+    if (ranges.at(-1)?.[1] == x - 1) ranges.at(-1)[1] = x;
+    else ranges.push([x, x]);
+  }
+  return ranges;
+}
+
+test("only what is inside a clip path is drawn", async () => {
+  const rect = '<rect x="20" y="0" width="30" height="20"/>';
+  assert.deepEqual(await getClippedRanges(rect), [[20, 50]]);
+  assert.deepEqual(await getClippedRanges(rect, "style=\"clip-path: url('#c')\""), [[20, 50]]);
+  assert.deepEqual(await getClippedRanges(`${rect}<circle cx="80" cy="10" r="5"/>`), [
+    [20, 50],
+    [75, 85],
+  ]);
+  // open shapes are closed
+  assert.deepEqual(await getClippedRanges('<path d="M20 0 V20 H50 V0 M70 0 V20 H80 V0"/>'), [
+    [20, 50],
+    [70, 80],
+  ]);
+  assert.deepEqual(await getClippedRanges('<polyline points="20,0 20,20 50,20 50,0"/>'), [[20, 50]]);
+  assert.deepEqual(await getClippedRanges(""), []);
+});
+
+test("a clip path can have a hole", async () => {
+  const path = (rule) => `<path ${rule} d="M-5 -5 H200 V50 H-5 Z M20 0 H50 V20 H20 Z"/>`;
+  assert.deepEqual(await getClippedRanges(path('clip-rule="evenodd"')), [
+    [0, 20],
+    [50, 100],
+  ]);
+  assert.deepEqual(await getClippedRanges(path("")), [[0, 100]]);
+});
+
+test("a clip path follows the transform of its element, and adds to those of the groups", async () => {
+  const rect = '<rect x="20" y="-50" width="30" height="100"/>';
+  const clip = 'clip-path="url(#c)"';
+  assert.deepEqual(await getClippedRanges(rect, `${clip} transform="translate(100 0)"`), [[120, 150]]);
+  const content = `<clipPath id="c">${rect}</clipPath><g ${clip}><g ${clip} transform="translate(10 0)"><line x2="100"/></g></g>`;
+  const pixels = await rasterizeSvg(SIZE, content);
+  assert.deepEqual([pixels[0], pixels.at(-1)], ["30,0", "50,0"]);
+});
+
+test("a clip path which is missing or refers to itself does not stop the drawing", async () => {
+  assert.deepEqual(await getClippedRanges("", 'clip-path="url(#missing)"'), [[0, 100]]);
+  assert.deepEqual(await getClippedRanges("", 'clip-path="none"'), [[0, 100]]);
+  const rect = '<rect clip-path="url(#c)" x="20" width="30" height="20"/>';
+  assert.deepEqual(await getClippedRanges(`${rect}<use href="#c"/>`), [[20, 50]]);
+});
