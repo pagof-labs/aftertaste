@@ -66,6 +66,8 @@ let form = $state(emptyForm());
 // What a new consequence has from another one is only shown, and can be changed later with "Edit"
 let isActionFixed = $state(false);
 let areConditionsFixed = $state(false);
+// The consequences whose conditions are being changed together: { originals, conditions }. The lists are replaced, not changed
+let sharedEdit = $state.raw(null);
 
 const getEntities = (type) => {
   const entities = dataMap.get(type) || [];
@@ -140,6 +142,7 @@ const closeForm = () => {
   original = null;
   isActionFixed = false;
   areConditionsFixed = false;
+  sharedEdit = null;
 };
 
 // Close the form when the status changes, after saving, or when another status is deleted
@@ -260,6 +263,32 @@ const handleAddWithSameConditions = (c) => {
   areConditionsFixed = !c.conditions.some(({ VariableId }) => pendingChanges.getVariableError(VariableId));
 };
 
+let isSharedEditComplete = $derived(Boolean(sharedEdit?.conditions.every(isConditionValid)));
+let hasSharedEditError = $derived(
+  Boolean(sharedEdit?.conditions.some(({ VariableId }) => pendingChanges.getVariableError(VariableId)))
+);
+
+const setRows = (rows) => {
+  const byKey = new Map(rows.map(row => [row.key, row]));
+  pendingChanges.setConsequences(statusId, consequences.map(c => byKey.get(c.key) ?? c));
+};
+
+// As handleFormChange, for all the consequences with the same conditions. It always starts from the originals, so that their
+// "otherwise" texts come back if all the conditions are removed and then another one is added
+const handleSharedConditionsChange = (conditions) => {
+  sharedEdit = { ...sharedEdit, conditions };
+  setRows(sharedEdit.originals.map(c => toConsequenceRow({
+    ...c,
+    conditions,
+    form: conditions.every(isConditionValid) ? undefined : { ...toForm(c), conditions }
+  })));
+};
+
+const handleSharedEditCancel = () => {
+  setRows(sharedEdit.originals);
+  closeForm();
+};
+
 const handleCancel = () => {
   if (original) {
     setRow(editingKey, original);
@@ -362,6 +391,16 @@ const plain = (list) => list.map(value => ({ value, label: value }));
   </div>
 {/snippet}
 
+{#snippet actionSummary(consequence)}
+  <span class="small text-muted me-1">When the player does</span>
+  <span class="fw-bold">{getActionLabel(consequence)}</span>
+  {#if consequence.isZeroAction}{ZERO_ACTION_NOTES[entityType]}{/if}
+{/snippet}
+
+{#snippet effectsSummary(consequence)}
+  {#if consequence.target === 'variable'}variable <VariableName name={getVariableName(consequence.VariableId)} />{:else}{getTargetLabel(consequence)}{/if}: {getEffects(consequence)}
+{/snippet}
+
 {#snippet conditionsSummary(conditions)}
   {#each conditions as condition, index (index)}
     {index > 0 ? ' and ' : ''}{#each conditionTypes[condition.type].describe(condition) as part, i (i)}{#if part.type}<VariableName name={getVariableName(part.id)} />{:else}{part}{/if}{/each}
@@ -391,9 +430,7 @@ const plain = (list) => list.map(value => ({ value, label: value }));
       <div class="card-body p-2">
         {#if isActionFixed}
           <div class="mb-2">
-            <span class="small text-muted me-1">When the player does</span>
-            <span class="fw-bold">{getActionLabel(editing)}</span>
-            {#if isZeroAction}{ZERO_ACTION_NOTES[entityType]}{/if}
+            {@render actionSummary(editing)}
           </div>
         {:else}
           <div class="small text-muted mb-1">When the player does</div>
@@ -562,6 +599,35 @@ const plain = (list) => list.map(value => ({ value, label: value }));
         </button>
       </div>
     </div>
+  {:else if sharedEdit}
+    <div class="card">
+      <div class="card-body p-2">
+        <div class="mb-2">{@render actionSummary(sharedEdit.originals[0])}</div>
+        <ConditionList
+          id="consequence-shared-conditions-{statusId}"
+          conditions={sharedEdit.conditions}
+          onChange={handleSharedConditionsChange} />
+        <div class="small text-muted mb-1">then</div>
+        <ul class="list-unstyled mb-2">
+          {#each sharedEdit.originals as consequence (consequence.key)}
+            <li><i class="bi bi-arrow-return-right me-1"></i> {@render effectsSummary(consequence)}</li>
+          {/each}
+        </ul>
+        {#if !isSharedEditComplete}
+          <div class="small text-danger mb-2">Complete the conditions to be able to save</div>
+        {/if}
+        <button
+          type="button"
+          class="btn btn-sm btn-success me-2"
+          disabled={!isSharedEditComplete || hasSharedEditError}
+          onclick={closeForm}>
+          Done
+        </button>
+        <button type="button" class="btn btn-sm btn-secondary" onclick={handleSharedEditCancel}>
+          Cancel
+        </button>
+      </div>
+    </div>
   {:else}
     {#each groups as group (group.key)}
       <div class="list-group mb-2">
@@ -612,12 +678,20 @@ const plain = (list) => list.map(value => ({ value, label: value }));
             <div class="list-group-item px-2 py-1 d-flex justify-content-between align-items-center">
               <div class={['small', !group.isOwn && 'opacity-50']}>only if {@render conditionsSummary(block.conditions)}</div>
               {#if group.isOwn}
-                <button
-                  type="button"
-                  class="btn btn-sm btn-outline-primary text-nowrap ms-2"
-                  onclick={() => handleAddWithSameConditions(block.items[0])}>
-                  Add with same conditions
-                </button>
+                <div class="text-nowrap ms-2">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-primary me-1"
+                    onclick={() => (sharedEdit = { originals: block.items, conditions: block.conditions })}>
+                    Edit conditions
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-primary"
+                    onclick={() => handleAddWithSameConditions(block.items[0])}>
+                    Add with same conditions
+                  </button>
+                </div>
               {/if}
             </div>
           {/if}
@@ -630,7 +704,7 @@ const plain = (list) => list.map(value => ({ value, label: value }));
                     {#if consequence.form}
                       <span class="badge bg-danger">Incomplete</span>
                     {:else}
-                      {#if consequence.target === 'variable'}variable <VariableName name={getVariableName(consequence.VariableId)} />{:else}{getTargetLabel(consequence)}{/if}: {getEffects(consequence)}
+                      {@render effectsSummary(consequence)}
                     {/if}
                     {#if consequence.TransitionId}
                       <span class="badge bg-info ms-1">Transition: {getTextGroupName(consequence.TransitionId)}</span>

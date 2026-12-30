@@ -131,6 +131,28 @@ test("variables: one is created from a consequence, and the game uses it", async
     await expect(again.getByText("only if pushes < 1")).toHaveCount(text.includes("tokens") ? 0 : 1);
   }
   await expect(again.getByText("only if pushes < 2 and pushes >= 0")).toHaveCount(1);
+
+  // the conditions of both are changed together
+  const first = field(again.getByRole("group", { name: "only if 1" }), "Value");
+  await button(again, "Edit conditions").click();
+  await expect(again.getByText("variable pushes: add 1")).toBeVisible();
+  await expect(again.getByText("variable tokens: set to 7")).toBeVisible();
+  await first.fill("");
+  await expect(button(again, "Done")).toBeDisabled();
+  await expect(builder.saveButton()).toBeDisabled();
+  await button(again, "Cancel").click();
+  await expect(again.getByText("only if pushes < 2 and pushes >= 0")).toHaveCount(1);
+
+  await button(again, "Edit conditions").click();
+  for (let i = 0; i < 2; i++) await button(again, "Remove").first().click();
+  await button(again, "Add condition").click();
+  await field(again, "Variable").selectOption({ label: "pushes" });
+  await field(again, "Operation").selectOption({ label: "< less than" });
+  await first.fill("3");
+  await button(again, "Done").click();
+  await expect(again.getByText("only if pushes < 3")).toHaveCount(1);
+  await expect(button(again, "Edit conditions")).toHaveCount(1);
+  await expect(again.getByText("Otherwise: Enough: {pushes}.")).toBeVisible();
   await builder.save();
 
   const file = await builder.saveZip(testInfo);
@@ -140,7 +162,8 @@ test("variables: one is created from a consequence, and the game uses it", async
   await game.skipIntro();
   expect(await game.command("push chest")).toContain("Pushed.");
   expect(await game.command("push chest")).toContain("Pushed.");
-  expect(await game.command("push chest")).toBe("Enough: 2.");
+  expect(await game.command("push chest")).toContain("Pushed.");
+  expect(await game.command("push chest")).toBe("Enough: 3.");
 });
 
 test("variables: the debugger shows the values of the game", async ({ builder, context }) => {

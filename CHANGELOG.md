@@ -13,7 +13,7 @@ are summarized.
 - Builder: a consequence can have a variable as its target, to change its value. All the consequences can have conditions on the
   variables, and an answer for when they are false.
 - Builder: the consequences of an action with the same conditions are shown together, and "Add with same conditions" adds another
-  one.
+  one. "Edit conditions" changes those of all of them at once.
 - Builder: while you debug a story, the values of the variables are next to the script.
 
 ### Changed

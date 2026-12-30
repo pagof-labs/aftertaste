@@ -289,8 +289,8 @@ with the initial value, which is 0 if you do not choose another one.
 
 For example, `buy sword` can have two consequences: one changes the status of the sword to `sold`, and the other subtracts 10
 from `money`, with the text "You have {money} coins left.". Both need the condition "`money` at least 10". To add the
-second one, choose "Add with same conditions": the form shows them together. Write "Otherwise, answer" in only one of them. If
-you change the conditions later, do it in each consequence.
+second one, choose "Add with same conditions": the form shows them together. Write "Otherwise, answer" in only one of them.
+"Edit conditions" changes the conditions of all of them at once.
 
 If the conditions stop all that an action can do, the action fails: the game prints the text in "Otherwise, answer" or, without
 it, "You can't do that.". Nothing changes, so a sword which cannot be paid is not taken by `take sword` either. Only `examine`
