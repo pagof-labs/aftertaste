@@ -12,6 +12,10 @@ are summarized.
 - Builder: conditions and texts can use the automatic variables `location`, where the hero is, and `turns`.
 - Game: the `score` command prints the variables `score` and `max_score`, and the turns.
 
+### Changed
+
+- The game and the builder have updated logos.
+
 ## [2.4.1] - 2026-12-30
 
 ### Changed
