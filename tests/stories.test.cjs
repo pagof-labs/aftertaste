@@ -15,6 +15,7 @@ const JSZip = require("jszip");
 const { ADB } = require("../aftertaste/adb/adb");
 const { i18n } = require("../aftertaste/core/i18n");
 const { Word } = require("../aftertaste/brew/engine/adb/entities/word");
+const { getHiddenLocationIds } = require("../aftertaste/brew/engine/adb/containers");
 const { setLogLevel, LogLevel } = require("../aftertaste/brew/engine/utils/log");
 const reservedWords = require("../aftertaste/brew/engine/archiving/loader/reserved-words");
 
@@ -193,9 +194,9 @@ test("wrong statuses of the folders are ignored", async () => {
 
 test("the positions of the locations are saved in an optional node of the story", async () => {
   // the older files have no positions: they are given when the story is opened, and saved with it
-  const { story, location, character } = await loadInBuilder(await readStoryWithout("locationPositions", "test.zip"));
-  const inventories = character.map(({ InventoryId }) => InventoryId);
-  const ids = location.filter(({ id }) => !inventories.includes(id)).map(({ id }) => String(id));
+  const { story, location, character, thing } = await loadInBuilder(await readStoryWithout("locationPositions", "test.zip"));
+  const hiddenIds = getHiddenLocationIds(character, thing);
+  const ids = location.filter(({ id }) => !hiddenIds.has(id)).map(({ id }) => String(id));
   assert.deepEqual(Object.keys(story.locationPositions).sort(), ids.sort());
 
   const [id] = ids;
