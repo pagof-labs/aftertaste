@@ -6,6 +6,8 @@ are summarized.
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-30
+
 ### Added
 
 - Variables: numbers of the story, such as the money or a score. The texts show them with `{money}`, and the saved games keep
@@ -159,7 +161,8 @@ are summarized.
 
 - First version for the browser: the engine and the game in the browser.
 
-[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.2.2...devel
+[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.3.0...devel
+[2.3.0]: https://github.com/pagof-labs/aftertaste/compare/2.2.2...2.3.0
 [2.2.2]: https://github.com/pagof-labs/aftertaste/compare/2.2.1...2.2.2
 [2.2.1]: https://github.com/pagof-labs/aftertaste/compare/2.2.0...2.2.1
 [2.2.0]: https://github.com/pagof-labs/aftertaste/releases/tag/2.2.0
