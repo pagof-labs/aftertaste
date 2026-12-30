@@ -17,6 +17,8 @@
  * about them. After changing a row in any other way call `changed(type, row)`.
  */
 const { getEntityRepo } = require("../../../../brew/engine/adb/aftertaste-adb");
+const { CONTAINER_WORDS } = require("../../../../brew/engine/archiving/loader/engine-words");
+const reservedWords = require("../../../../brew/engine/archiving/loader/reserved-words");
 const { CONTAINERS, isAccess, isInside } = require("../../../../brew/engine/adb/containers");
 const { INITIAL_STATUS, isInitial } = require("../../../../brew/engine/adb/inheritance");
 const { consequenceTypes } = require("../../../../brew/engine/adb/consequence-types");
@@ -167,6 +169,13 @@ function checkContainer(data, row) {
   }
 }
 
+/** Adds the verb "put" to a story of an older version. A word of the author with the same text stays as it is */
+function addContainerWords({ changed }) {
+  const ids = new Set(Word.findAll().map(({ id }) => id));
+  reservedWords.loadOnly(CONTAINER_WORDS);
+  for (const word of Word.findAll()) if (!ids.has(word.id)) changed("word", word);
+}
+
 const thing = {
   fields: {
     name: null,
@@ -198,6 +207,7 @@ const thing = {
       renameNameWord("thing", before.name, row.name, context);
     }
     if (row.container) {
+      if (!before?.container) addContainerWords(context);
       row.setContentsLocation();
       changed("location", row.getContents());
     } else if (row.ContentsId) {

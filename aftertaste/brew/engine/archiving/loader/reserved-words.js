@@ -89,6 +89,12 @@ function loadWordSections(sections, reserved = false) {
   loadWordList(sections.zeroActions, WordType._0_action, reserved);
 }
 
+/** Only some words of the sections, with their synonyms and aliases */
+const pickWords = (sections, texts) =>
+  Object.fromEntries(
+    Object.entries(sections).map(([name, items]) => [name, items.filter(({ text, of }) => texts.includes(text ?? of))]),
+  );
+
 /** The words shared by all the stories. The builder copies them into each new story. */
 class ReservedWords {
   constructor() {
@@ -106,9 +112,23 @@ class ReservedWords {
 
   /** Adds the reserved words for the current locale to the ADB. Words which already exist are left alone. */
   load() {
-    loadWordSections(this.words.english, true);
+    this._load((sections) => sections);
+  }
+
+  /**
+   * Adds only some of them, which a story of an older version may not have. Not all the missing ones: their synonyms could be
+   * words which the author uses for something else. Those which exist do not get new aliases, for the same reason
+   * @param {string[]} texts
+   */
+  loadOnly(texts) {
+    const missing = texts.filter((text) => Word.findByText(text) == null);
+    this._load((sections) => pickWords(sections, missing));
+  }
+
+  _load(pick) {
+    loadWordSections(pick(this.words.english), true);
     // the Japanese words are aliases of the English ones
-    if (i18n.isJapanese) loadWordSections(this.words.japanese, true);
+    if (i18n.isJapanese) loadWordSections(pick(this.words.japanese), true);
   }
 }
 

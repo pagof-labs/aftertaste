@@ -1,6 +1,6 @@
 # Containers
 
-Status: steps 1 and 2 of the order below are done on 2026-12-30. Planned on the same day.
+Status: steps 1, 2 and 3 of the order below are done on 2026-12-30. Planned on the same day.
 
 ## Goal
 
@@ -106,7 +106,7 @@ The new messages go in both `core/translations/*.json`.
 
 - `reserved.json`: a new section `twoActions` with `put`, whose complement must be in the inventory, also inside a carried container. In Japanese its aliases are
   the forms of 入れる and 置く. `ENGINE_WORDS` gets `put`, and the prepositions and particles which the code now reads:
-  `in`, `on`, `from`, に and から.
+  `in`, `on` and に, and with `take ... from` also `from` and から.
 - `TwoActionDo` gets `executeVerb`, called between `planConsequences` and `applyConsequences` as in `OneActionDo`: the conditions
   can stop the move, and a consequence can then move the thing elsewhere.
 - `TwoActionPut` extends it, and is the first executor of `TwoActionResolver`. It moves the thing if the supplement is a
@@ -129,12 +129,15 @@ those of `take lamp`. If the thing is not there, "There is no lamp in the chest.
 ### 6. Existing stories
 
 Each story has its own copy of the reserved words, so the existing ones have no `put`. **When a thing becomes a container, the
-worker adds the missing reserved words** with `reservedWords.load()`, as when the locale changes, and reports them with `changed`.
-Nothing is converted while loading, and a story without containers does not change.
+worker adds the words which the containers need**, if they are missing, with `reservedWords.loadOnly(CONTAINER_WORDS)`, and reports
+them with `changed`. Nothing is converted while loading, and a story without containers does not change.
 
-`load()` leaves alone the words which exist. If a story already has its own `put` with two names it becomes the built-in one,
-which is right. If its `put` is something else, such as a synonym of `insert`, the author must change it: the form of the thing
-says so.
+Not all the missing words, as `load()` does: it takes the synonyms of a new word also from the words of the author, which then
+have no canonical word. For the same reason `put` has no synonyms in English, such as `insert`.
+
+A word of the author with the same text stays as it is. If a story already has its own `put` with two names it becomes the
+built-in one, which is right. If its `put` is something else, such as a synonym of `insert`, the author must change it: the form
+of the thing says so.
 
 ## Builder
 
@@ -159,7 +162,7 @@ Each step can be committed alone, and leaves everything working.
 
 1. (done) Data: fields, `containers.js`, hooks of `entity-types.js`, folders, hidden locations out of the map and the lists.
 2. (done) Engine: names, reach, effects of what is carried, texts, the consequences which would put a container in itself, and `take` without `from`. A chest prepared by the author is playable.
-3. `put`, with the reserved words also for the existing stories.
+3. (done) `put`, with the reserved words also for the existing stories.
 4. `take ... from`.
 5. Builder: form of the thing, of the statuses, and lists of the locations.
 6. `README.md`, `CLAUDE.md`, a container in one of the `test*.zip` stories. `CHANGELOG.md` with each step.

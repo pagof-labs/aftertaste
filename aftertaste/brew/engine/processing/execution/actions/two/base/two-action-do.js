@@ -90,6 +90,7 @@ class TwoActionDo extends TwoActionExecutor {
     if (plan.isRefused) return this.refusedResults(plan.texts);
     if (hasConsequences(consequences)) this.doable = true;
     const hidden = findHiddenContainers([this.complement, this.supplement]);
+    this.executeVerb();
     const { refresh, texts, transition, finale } = applyConsequences(plan);
 
     let results = null;
@@ -114,6 +115,9 @@ class TwoActionDo extends TwoActionExecutor {
     results.texts.push(...texts, ...describeRevealed(this.subject, hidden, refresh));
     return results;
   }
+
+  /** What the verb does by itself, before the consequences. It is not called if their conditions stop the action */
+  executeVerb() {}
 
   doneFeedback() {
     const complementText = this.nameText(this.cName, this.complementReference);

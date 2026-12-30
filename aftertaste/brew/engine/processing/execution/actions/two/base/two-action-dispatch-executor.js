@@ -1,10 +1,11 @@
 const { DispatchExecutor, ExecutorResolver } = require("../../../base/executor");
+const { TwoActionPut } = require("../two-action-put");
 const { TwoActionDo } = require("./two-action-do");
 
 class TwoActionResolver extends ExecutorResolver {
   constructor() {
     super();
-    this.executors = [];
+    this.executors = [TwoActionPut];
   }
 
   resolveExecutor(className) {

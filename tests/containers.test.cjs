@@ -379,6 +379,141 @@ test("a saved game and a restart restore where the contents are", async () => {
   assert.deepEqual([placeOf("bag"), placeOf("coin")], ["hero inventory", "hero inventory"]);
 });
 
+// put ////////////////////////////////////////////////////////////////////////////////////////////
+
+test("put moves a carried thing in a container, also from another one", async () => {
+  await createThings({ closed: ACCESS.reachable });
+  await startGame();
+  assert.deepEqual(await play("put ring in chest"), ["You put the ring in the chest."]);
+  assert.equal(placeOf("ring"), "chest contents");
+  assert.deepEqual(await play("put coin in sack"), ["You do not possess the coin."]);
+  await play("take coin");
+  assert.deepEqual(await play("put coin into bag"), ["You put the coin into the bag."]);
+  assert.equal(placeOf("coin"), "bag contents");
+  await play("take ring");
+  await play("put ring in sack");
+  assert.deepEqual(await play("put ring in sack"), ["The ring is already there."]);
+});
+
+test("put on a surface wants its preposition", async () => {
+  await createThings({ chest: { container: "on" } });
+  await startGame();
+  assert.deepEqual(await play("put ring in chest"), ["You can't do that."]);
+  assert.deepEqual(await play("put ring on chest"), ["You put the ring on the chest."]);
+  assert.equal(placeOf("ring"), "chest contents");
+  assert.deepEqual(await play("put sack on bag"), ["You can't do that."]);
+});
+
+test("nothing can be put in a closed container, in itself or if it cannot be dropped", async () => {
+  const { ring } = await createThings();
+  await save("thing", { id: ring.id, droppable: false });
+  await startGame();
+  assert.deepEqual(await play("put sack in chest"), ["You can't put anything in the chest."]);
+  await play("open chest");
+  assert.deepEqual(await play("put ring in chest"), ["You can't drop the ring."]);
+  assert.deepEqual(await play("put sack in sack"), ["The sack can't be inside itself."]);
+  await play("take bag");
+  await play("put bag in sack");
+  assert.equal(placeOf("bag"), "sack contents");
+  assert.deepEqual(await play("put sack in bag"), ["The sack can't be inside itself."]);
+  assert.equal(placeOf("sack"), "hero inventory");
+});
+
+test("the consequences of put happen after the move, and their conditions stop it", async () => {
+  const { chest, ring, hero, wordId } = await createThings({ closed: ACCESS.reachable });
+  const money = await save("variable", { name: "money", value: 0 });
+  const add = (type, data) =>
+    save(type, {
+      ActionId: wordId("put"),
+      ComplementStatusId: ring.StatusId,
+      PrepositionId: wordId("in"),
+      SupplementStatusId: chest.StatusId,
+      ...data,
+    });
+  const conditions = [{ type: "variable", VariableId: money.id, operator: ">=", value: 1 }];
+  const text = { afterText: "The chest eats it.", otherwiseText: "The chest is not hungry." };
+  const eat = await add("thing-thing-on-thing", { BeforeStatusId: ring.StatusId, conditions, ...text });
+  await startGame();
+  assert.deepEqual(await play("put ring in chest"), ["The chest is not hungry."]);
+  assert.equal(placeOf("ring"), "sack contents");
+  const { Variable } = require("../aftertaste/brew/engine/adb/entities/variable");
+  Variable.findByName("money").update({ value: 1 });
+  assert.deepEqual(await play("put ring in chest"), ["You put the ring in the chest.", "The chest eats it."]);
+  assert.equal(placeOf("ring"), "chest contents");
+
+  // a consequence can move it elsewhere
+  const { ThingThingOnThing } = require("../aftertaste/brew/engine/adb/entities/thing-thing-on-thing");
+  ThingThingOnThing.findById(eat.id).update({ ToLocationId: hero.LocationId });
+  await play("take ring");
+  await play("put ring in chest");
+  assert.equal(placeOf("ring"), "start");
+});
+
+test("put with something which is not a container, or is closed, only has the consequences of the author", async () => {
+  const { hero, chest, ring, wordId } = await createThings();
+  const stone = await save("thing", { name: "stone", LocationId: hero.LocationId, visible: true });
+  for (const { StatusId } of [stone, chest]) {
+    await save("thing-thing-on-thing", {
+      ActionId: wordId("put"),
+      ComplementStatusId: ring.StatusId,
+      PrepositionId: wordId("in"),
+      SupplementStatusId: StatusId,
+      BeforeStatusId: ring.StatusId,
+      afterText: "It clicks.",
+    });
+  }
+  await startGame();
+  for (const name of ["stone", "chest"]) {
+    assert.deepEqual(await play(`put ring in ${name}`), [`You put the ring in the ${name}.`, "It clicks."]);
+    assert.equal(placeOf("ring"), "sack contents");
+  }
+  assert.deepEqual(await play("put sack in stone"), ["You can't do that."]);
+});
+
+/** Makes the open story as one of an older version, without the verb */
+const removePut = () => {
+  for (const word of Word.findAll()) if (word.getCanonical()?.text === "put") word.destroy();
+};
+
+test("an older story gets put with its first container, and keeps the words of the author", async () => {
+  removePut();
+  const own = await save("word", { text: "insert", type: "_2_action" });
+  const { savedId, changed } = await saveEntity("thing", { name: "chest", LocationId: room.id, container: "in" });
+  const [put, ...others] = changed.find(({ type }) => type === "word").rows.filter(({ type }) => type !== "name");
+  assert.deepEqual([put.text, put.type, put.complementPosition, others], ["put", "_2_action", "inventory", []]);
+  assert.equal((await findEntity("word", own.id)).CanonicalId, own.id);
+  assert.deepEqual((await all("word")).filter(({ text }) => text === "put").length, 1);
+  await page.invoke("undo");
+  assert.deepEqual([await thing(savedId), Word.findByText("put")], [null, null]);
+});
+
+test("the put of the author is not changed", async () => {
+  removePut();
+  const insert = await save("word", { text: "insert", type: "_2_action" });
+  const put = await save("word", { text: "put", type: "_2_action", CanonicalId: insert.id });
+  await createChest();
+  const words = (await all("word")).filter(({ text }) => text === "put");
+  assert.deepEqual(words.map(({ id, CanonicalId }) => [id, CanonicalId]), [[put.id, insert.id]]);
+});
+
+test("put in Japanese, with the two names in both orders", async () => {
+  await page.invoke("update-story-descriptor", { locale: "japanese" });
+  const { sack, ring, chest } = await createThings({ closed: ACCESS.reachable });
+  for (const [{ id }, name] of [[ring, "指輪"], [chest, "箱"], [sack, "袋"]]) await save("thing", { id, name });
+  await startGame();
+  const ringPlace = () => Thing.findByName("指輪").getLocation().name;
+  for (const [input, place] of [
+    ["箱に指輪を入れる", "箱 contents"],
+    ["指輪を取る", "hero inventory"],
+    ["指輪を袋に入れて", "袋 contents"],
+    ["箱に指輪を置く", "箱 contents"],
+  ]) {
+    await play(input);
+    assert.equal(ringPlace(), place, input);
+  }
+  assert.deepEqual(await play("袋を袋に入れる"), ["袋をそれ自身の中に入れることはできません。"]);
+});
+
 test("the contents in Japanese", async () => {
   const { i18n } = require("../aftertaste/core/i18n");
   await createThings({ closed: ACCESS.reachable });
