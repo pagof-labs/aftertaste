@@ -19,6 +19,7 @@ are summarized.
 ### Changed
 
 - Builder: "Add Consequence" next to an action shows the action as a text, instead of the fields which are already filled in.
+- Game: a plain gray border replaces the picture of a monitor around the page.
 
 ## [2.2.2] - 2026-12-29
 

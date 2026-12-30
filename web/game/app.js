@@ -166,7 +166,7 @@ function openFileChooser(promptText) {
   }
   terminalHistoryAppend(promptText, ["text-light"]);
   const prompt = $("#terminal-history p:last");
-  // the whole page is clickable, because #viewport-overlay covers the terminal
+  // the whole page is clickable, not only the terminal
   const answer = () => {
     $(document).off("click", answer);
     setEnterListener();

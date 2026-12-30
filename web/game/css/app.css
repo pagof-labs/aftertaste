@@ -14,14 +14,16 @@
 }
 
 :root {
-  --viewport-width: 1024px;
-  --viewport-height: 910px;
-  --viewport-overlay-height: 1280px;
-  --viewport-padding-top: 20px;
+  --viewport-padding: 16px;
+  --frame-width: 36px;
+  --frame: var(--frame-width) solid #909090;
+  /* the height of the window, without the margins and the frame above and below */
+  --view-height: calc(100vh - 2 * var(--viewport-padding) - 2 * var(--frame-width));
   --start-width: 1024px;
-  --start-height: 768px;
+  --start-height: var(--view-height);
+  --start-padding: 4rem;
   --terminal-width: 1024px;
-  --terminal-height: 748px;
+  --terminal-height: var(--view-height);
   --terminal-prompt-height: 32px;
 }
 
@@ -48,40 +50,27 @@ p {
 #viewport {
   position: relative;
   margin: auto;
-  width: var(--viewport-width);
-  height: var(--viewport-height);
-  padding-top: var(--viewport-padding-top);
+  width: fit-content;
+  padding: var(--viewport-padding) 0;
   display: flex;
   justify-content: center;
-}
-
-#viewport-overlay {
-  z-index: 10;
-  position: absolute;
-  top: calc(var(--viewport-padding-top) * -1);
-  width: var(--viewport-overlay-height);
-  height: var(--viewport-height);
-  background-image: url(../images/monitor_overlay.png);
-  background-size: 100%;
-  background-repeat: no-repeat;
-  background-position: center center;
-  pointer-events: none;
 }
 
 /* Start ***************************************************************************/
 
 #start {
   position: relative;
-  margin-top: 20px;
-  width: var(--start-width);
-  height: var(--start-height);
+  box-sizing: content-box;
+  width: calc(var(--start-width) - 2 * var(--start-padding));
+  height: calc(var(--start-height) - 2 * var(--start-padding));
+  border: var(--frame);
   background-color: black;
-  background-image: url(../images/marble-logo.webp);
+  background-image: url(../images/marble-logo.jpg);
   background-size: cover;
   background-repeat: no-repeat;
   background-position: center center;
   animation: fadeIn 300ms;
-  padding: 4rem;
+  padding: var(--start-padding);
 }
 
 #version {
@@ -104,7 +93,8 @@ p {
 /* Terminal ***************************************************************************/
 
 #terminal {
-  margin-top: 30px;
+  box-sizing: content-box;
+  border: var(--frame);
   width: var(--terminal-width);
   height: var(--terminal-height);
   background-color: #101010;
@@ -216,7 +206,7 @@ p {
   position: fixed;
   top: 8px;
   right: 8px;
-  z-index: 20; /* over the monitor */
+  z-index: 20; /* over the page */
   padding: 4px 10px;
   border: 1px solid #dc3545;
   border-radius: 6px;
