@@ -14,6 +14,8 @@ import { isUnsavedStatusId } from './form-utils.js';
 
 let {
   status = null,
+  container = "", // of the thing, also if it is not saved yet: see containers.js
+  initialStatus = null, // of the same thing
   words = [],
   labelError = "", // what is wrong with the label, if anything
   isCurrent = false, // whether it is the one selected in the form
@@ -23,6 +25,7 @@ let {
 
 let statusLabel = $state("");
 let statusDescription = $state("");
+let statusContents = $state(null);
 let statusId = $state(null);
 // An unsaved status was just added by the user: start with its basic information open and the label focused.
 // The others start expanded, with all their sections closed
@@ -37,6 +40,7 @@ $effect(() => {
     const newStatusId = status.id ?? null;
     statusLabel = status.label || "";
     statusDescription = status.description || "";
+    statusContents = status.contents || null;
     statusId = newStatusId;
   } else {
     statusId = null;
@@ -48,6 +52,7 @@ const handleStatusChange = () => {
     id: statusId ?? null,
     label: statusLabel,
     description: statusDescription,
+    contents: statusContents,
     ThingId: status?.ThingId ?? null
   });
 };
@@ -106,6 +111,9 @@ const toggleCollapsed = () => {
                                     {labelError}
                                     bind:statusLabel
                                     bind:statusDescription
+                                    bind:statusContents
+                                    hasContents={container === "in"}
+                                    inheritedContents={initialStatus && initialStatus.id !== statusId ? (initialStatus.contents || "reachable") : null}
                                     {statusId}
                                     onStatusChange={handleStatusChange}
                                 />

@@ -9,12 +9,19 @@ are summarized.
 ### Added
 
 - The game can show a status line above the picture, with texts and variables chosen in the panel of the story.
+- Things can contain other things, or have them on top: choose "Container" in the form of a thing.
+- Each status of a container says if its contents are hidden, visible or reachable.
+- Game: `put lamp in chest` and `take lamp from chest` are built-in.
 
 ### Changed
 
 - Game: in Japanese, 箱から取る asks what to take, instead of taking the box.
 - Game: "Otherwise, answer" is printed whenever its conditions are false, even if other consequences of the action happen.
 - Builder: the forms no longer repeat under the name what the player types.
+
+### Fixed
+
+- Builder: a thing or character added from the menu of a folder no longer starts in an inventory.
 
 ## [2.3.1] - 2026-12-30
 

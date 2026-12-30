@@ -1,10 +1,10 @@
-// The things which contain others. No form creates them yet: the story is changed before it is loaded
+// The things which contain others. Some tests change the story before it is loaded
 import fs from "node:fs";
 import JSZip from "jszip";
 import { test, expect, storyPath } from "./fixtures.js";
 
 /** test-map.zip with a chest in the hall, and a coin in the chest. The hidden location even has a position on the map */
-async function readStoryWithChest() {
+async function readStoryWithChest(change) {
   const zip = await JSZip.loadAsync(fs.readFileSync(storyPath("test-map.zip")));
   const [entry] = zip.file(/^[^/]+\/story\.json$/);
   const story = JSON.parse(await entry.async("string"));
@@ -24,17 +24,21 @@ async function readStoryWithChest() {
   addThing({ name: "chest", LocationId: hallId, container: "in", ContentsId });
   addThing({ name: "coin", LocationId: ContentsId });
   story.locationPositions[ContentsId] = { x: 0, y: 9, layer: 0 };
+  change?.(story.db.tables, add);
   zip.file(entry.name, JSON.stringify(story));
   return { name: "chest.zip", mimeType: "application/zip", buffer: await zip.generateAsync({ type: "nodebuffer" }) };
 }
 
-const load = async (builder) => {
+const load = async (builder, change) => {
   await builder.open();
-  await builder.chooseStory(await readStoryWithChest());
+  await builder.chooseStory(await readStoryWithChest(change));
   await expect(builder.title).not.toHaveValue("");
 };
 
-test("the location with the contents of a thing is not in the map, in the lists and in the exits", async ({ builder, page }) => {
+test("the location with the contents of a thing is not in the map, in the lists and in the exits", async ({
+  builder,
+  page,
+}) => {
   await load(builder);
   await builder.openFolders();
   await expect(builder.entity("chest", "thing")).toBeVisible();
@@ -52,7 +56,10 @@ test("the location with the contents of a thing is not in the map, in the lists 
   await expect(names.filter({ hasText: "chest contents" })).toHaveCount(0);
 });
 
-test("the preference of the inventories also shows the contents, with only the name and the things", async ({ builder, page }) => {
+test("the preference of the inventories also shows the contents, with only the name and the things", async ({
+  builder,
+  page,
+}) => {
   await page.addInitScript(() =>
     localStorage.setItem("aftertaste-preferences", JSON.stringify({ "builder.show-inventory-locations": true })),
   );
@@ -76,4 +83,121 @@ test("saving the form of a container keeps its contents", async ({ builder }, te
   const contents = find("Location", "box contents");
   expect(find("Thing", "box")).toMatchObject({ container: "in", ContentsId: contents.id });
   expect(find("Thing", "coin").LocationId).toBe(contents.id);
+});
+
+const field = (scope, name) => scope.getByLabel(name, { exact: true });
+
+/** The names in a list of related entities of the form */
+const linked = (builder, label) => builder.modal.getByRole("group", { name: label, exact: true }).getByRole("button");
+
+test("a thing becomes a container, and gets its contents from its form", async ({ builder }, testInfo) => {
+  await builder.start("test-map.zip");
+  await builder.openFolders();
+  await builder.add("thing", "locations");
+  await field(builder.modal, "Unique name").fill("chest");
+  await field(builder.modal, "Container").selectOption("Things go in it");
+  // what it contains can be added only after it is saved
+  await expect(linked(builder, "Contents of this thing")).toHaveCount(0);
+  await builder.saveButton("Save and continue").click();
+  await expect(builder.modal.getByText("Empty", { exact: true })).toBeVisible();
+
+  await builder.modal.getByRole("button", { name: "Add thing" }).click();
+  await field(builder.modal, "Unique name").fill("lamp");
+  await expect(field(builder.modal, "Thing location").locator("option:checked")).toHaveText("chest contents");
+  await builder.saveButton("Save and continue").click();
+  await expect(linked(builder, "Container of this thing")).toHaveText("chest");
+  await linked(builder, "Container of this thing").click();
+  await expect(linked(builder, "Contents of this thing")).toHaveText("lamp");
+  // it is not empty, and cannot be inside itself
+  await expect(field(builder.modal, "Container").locator("option").first()).toBeDisabled();
+  await expect(field(builder.modal, "Thing location").locator("option", { hasText: "chest contents" })).toHaveCount(0);
+  await field(builder.modal, "Container").selectOption("Things go on it");
+  await builder.save();
+
+  await builder.reopen("chest", testInfo);
+  await expect(field(builder.modal, "Container")).toHaveValue("on");
+  await expect(linked(builder, "Contents of this thing")).toHaveText("lamp");
+});
+
+test("the statuses say what the player can do with the contents", async ({ builder }, testInfo) => {
+  await load(builder);
+  await builder.openFolders();
+  await builder.edit("coin");
+  await expect(field(await builder.openStatus("initial"), "Contents")).toHaveCount(0);
+  await builder.close();
+
+  await builder.edit("chest");
+  const initial = field(await builder.openStatus("initial"), "Contents");
+  await expect(initial).toHaveValue("reachable");
+  await initial.selectOption("Hidden");
+  await builder.addStatus();
+  await field(builder.status(), "Label").fill("open");
+  const open = field(builder.status("open"), "Contents");
+  // it follows the unsaved value of the initial status
+  await expect(open.locator("option:checked")).toHaveText("Inherited: hidden");
+  await open.selectOption("Reachable");
+  // the other fields do not change it
+  await field(builder.status("open"), "Description").fill("An open chest.");
+  await field(builder.modal, "Container").selectOption("Things go on it");
+  await expect(open).toHaveCount(0);
+  await field(builder.modal, "Container").selectOption("Things go in it");
+  await builder.save();
+
+  await builder.reopen("chest", testInfo);
+  await expect(field(await builder.openStatus("initial"), "Contents")).toHaveValue("hidden");
+  await expect(field(await builder.openStatus("open"), "Contents")).toHaveValue("reachable");
+});
+
+test("choosing the value which a status already has is not a change", async ({ builder }) => {
+  await load(builder);
+  await builder.openFolders();
+  await builder.edit("chest");
+  const contents = field(await builder.openStatus("initial"), "Contents");
+  await contents.selectOption("Visible, but not reachable");
+  await expect(builder.saveButton()).toBeEnabled();
+  await contents.selectOption("Reachable");
+  await expect(builder.saveButton()).toBeDisabled();
+});
+
+test("only the things can be moved in a container, and not in themselves", async ({ builder }) => {
+  await load(builder);
+  await builder.openFolders();
+  await builder.edit("hero", "character");
+  await expect(field(builder.modal, "Character location").locator("option", { hasText: /^hall$/ })).toHaveCount(1);
+  await expect(field(builder.modal, "Character location").locator("option", { hasText: "chest contents" })).toHaveCount(
+    0,
+  );
+  await builder.close();
+
+  for (const [name, count] of [
+    ["coin", 1],
+    ["chest", 0],
+  ]) {
+    await builder.edit(name);
+    const status = await builder.openStatus("initial", "Actions");
+    await status.getByRole("button", { name: "Add Consequence", exact: true }).click();
+    await field(status, "Action").selectOption({ index: 1 });
+    await field(status, "Target").selectOption({ label: "this" });
+    await expect(field(status, "Moves to").locator("option", { hasText: /^hall$/ })).toHaveCount(1);
+    await expect(field(status, "Moves to").locator("option", { hasText: "chest contents" })).toHaveCount(count);
+    await status.getByRole("button", { name: "Cancel", exact: true }).click();
+    await builder.close();
+  }
+});
+
+test("the form warns if the story uses the word of the containers for something else", async ({ builder }) => {
+  await load(builder, ({ Word }, add) => {
+    for (const { id, text } of Object.values(Word.by.id)) if (text === "put") delete Word.by.id[id];
+    const id = add(Word, { text: "put", type: "_1_action" });
+    Word.by.id[id].CanonicalId = id;
+  });
+  await builder.openFolders();
+  await builder.edit("chest");
+  await expect(builder.modal.getByText(/the player cannot type "put lamp in chest"/)).toBeVisible();
+  await field(builder.modal, "Container").selectOption("Things go on it");
+  await expect(builder.modal.getByText(/the player cannot type "put lamp on chest"/)).toBeVisible();
+  await field(builder.modal, "Container").selectOption("Things go in it");
+  await builder.close();
+  await builder.edit("coin");
+  await expect(builder.modal.getByText(/the player cannot type/)).toHaveCount(0);
 });

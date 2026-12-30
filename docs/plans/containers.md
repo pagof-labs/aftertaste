@@ -1,6 +1,6 @@
 # Containers
 
-Status: steps 1 to 4 of the order below are done on 2026-12-30. Planned on the same day.
+Status: steps 1 to 5 of the order below are done on 2026-12-30. Planned on the same day.
 
 ## Goal
 
@@ -127,6 +127,8 @@ finds the container first, then looks for the thing only inside it, and runs `On
 those of `take lamp`. If the thing is not there, "You can't see any lamp in the chest.", or "You can't take anything from the chest." if it is closed: the
 player cannot know what is inside.
 
+A sentence without the thing, such as 箱から取る, asks what to take: it must not take the box.
+
 ### 6. Existing stories
 
 Each story has its own copy of the reserved words, so the existing ones have no `put`. **When a thing becomes a container, the
@@ -165,10 +167,10 @@ Each step can be committed alone, and leaves everything working.
 2. (done) Engine: names, reach, effects of what is carried, texts, the consequences which would put a container in itself, and `take` without `from`. A chest prepared by the author is playable.
 3. (done) `put`, with the reserved words also for the existing stories.
 4. (done) `take ... from`.
-5. Builder: form of the thing, of the statuses, and lists of the locations.
+5. (done) Builder: form of the thing, of the statuses, and lists of the locations.
 6. `README.md`, `CLAUDE.md`, a container in one of the `test*.zip` stories. `CHANGELOG.md` with each step.
 
-Before step 5 the containers can only be created with `save-changes`, as the engine tests do.
+Before step 5 the containers could only be created with `save-changes`, as the engine tests do.
 
 ## Tests
 

@@ -1,7 +1,7 @@
 import * as preferences from "../../common/preferences.js";
 
 const INITIAL_PREFERENCES = Object.freeze({
-  "builder.show-inventory-locations": {value: false, description: "Show inventory locations in the builder"},
+  "builder.show-inventory-locations": {value: false, description: "Show the inventories and the contents of the containers as locations in the builder"},
   "builder.show-reserved-words": {value: false, description: "Show reserved words in the builder"},
   "builder.show-protected-words": {value: false, description: "Show protected words in the builder"},
   "builder.show-distant-layers": {value: false, description: "Show two layers above and below in the location map, instead of one"},

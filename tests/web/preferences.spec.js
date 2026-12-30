@@ -1,6 +1,6 @@
 import { test, expect } from "./fixtures.js";
 
-const INVENTORIES = "Show inventory locations in the builder";
+const INVENTORIES = "Show the inventories and the contents of the containers as locations in the builder";
 const RESERVED_WORDS = "Show reserved words in the builder";
 const PROTECTED_WORDS = "Show protected words in the builder";
 const DISTANT_LAYERS = "Show two layers above and below in the location map, instead of one";

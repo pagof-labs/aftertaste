@@ -4,6 +4,7 @@
 }}" />
 
 <script>
+import { getHiddenLocationIds } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
 import { liveMode } from "../../../../core/live-mode.svelte.js";
 import ReadOnlyWhileLive from "../ReadOnlyWhileLive.svelte";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
@@ -101,7 +102,8 @@ $effect(() => {
       characterVisible = true;
       
       // Find first location in the same folder, unless it was added from the form of its location
-      const locationsInFolder = (locations || []).filter(loc => loc.folder === entity.folder);
+      const hiddenIds = getHiddenLocationIds(dataMap.get("character"), things);
+      const locationsInFolder = (locations || []).filter(loc => loc.folder === entity.folder && !hiddenIds.has(loc.id));
       if (!entity.LocationId && locationsInFolder.length > 0) {
         characterLocationId = String(locationsInFolder[0].id);
       }
@@ -153,6 +155,9 @@ let dirty = $derived(
     )
 );
 
+// A character cannot be inside a thing
+const contentsIds = $derived(getHiddenLocationIds([], things));
+const availableLocations = $derived(locations.filter(({ id }) => !contentsIds.has(id)));
 let inventoryLocation = $derived(locations.find(({ id }) => String(id) === characterInventoryId));
 
 // Filter characterStatuses by the character's id
@@ -316,7 +321,7 @@ const handleStatusAdd = (sourceId) => {
                             id="characterLocation" 
                             bind:value={characterLocationId}
                             aria-label="Character location">
-                            {#each locations as location}
+                            {#each availableLocations as location}
                                 <option value={String(location.id)}>{location.name}</option>
                             {/each}
                             </select>

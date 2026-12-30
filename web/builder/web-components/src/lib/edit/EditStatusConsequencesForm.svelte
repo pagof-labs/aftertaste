@@ -5,6 +5,7 @@ import ActionSelect from './ActionSelect.svelte';
 import ConditionList from './ConditionList.svelte';
 import InheritanceBadge from './InheritanceBadge.svelte';
 import { isUnsavedStatusId } from './form-utils.js';
+import { getHiddenLocationIds, isInside } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
 import { isInitial } from "../../../../../../aftertaste/brew/engine/adb/inheritance.js";
 import TextGroupSelect from './TextGroupSelect.svelte';
 import VariableFields from './VariableFields.svelte';
@@ -106,6 +107,17 @@ let supplementStatuses = $derived(form.supplementType ? getStatusesOf(form.suppl
 let isThis = $derived(form.targetType === THIS);
 let target = $derived(isThis ? entityType : form.targetType);
 let targetStatuses = $derived(target ? getStatusesOf(target, isThis ? thisOwnerId : form.targetId) : []);
+/** Where a consequence can move its target: a thing not in itself, and a character not in a thing */
+let destinations = $derived.by(() => {
+  const things = getEntities('thing');
+  const locations = getEntities('location');
+  if (target === 'character') {
+    const contentsIds = getHiddenLocationIds([], things);
+    return locations.filter(({ id }) => !contentsIds.has(id));
+  }
+  const thing = target === 'thing' ? findEntity('thing', isThis ? thisOwnerId : form.targetId) : null;
+  return thing ? locations.filter(({ id }) => !isInside(id, thing, things)) : locations;
+});
 let isAnyStatus = $derived(!isThis && form.BeforeStatusId === ANY_STATUS);
 // If the target can be in any status, the initial one says what the target is
 let beforeStatusId = $derived.by(() => {
@@ -562,7 +574,7 @@ const plain = (list) => list.map(value => ({ value, label: value }));
                   ], undefined, 'No change')}
                 </div>
                 <div class="col-4">
-                  {@render select('ToLocationId', 'Moves to', byName(getEntities('location')), undefined, 'No change')}
+                  {@render select('ToLocationId', 'Moves to', byName(destinations), undefined, 'No change')}
                 </div>
               {/if}
             </div>

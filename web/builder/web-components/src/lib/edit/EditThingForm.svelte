@@ -4,14 +4,14 @@
 }}" />
 
 <script>
-import { getHiddenLocationIds } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
+import { getHiddenLocationIds, isInside } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
 import { liveMode } from "../../../../core/live-mode.svelte.js";
 import ReadOnlyWhileLive from "../ReadOnlyWhileLive.svelte";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 import { saveChanges } from "../../../../core/entities/entity-utils.js";
 import { setContext, tick } from "svelte";
 import { hideEditModal } from "../utils.js";
-import { setupModalReset, createStatusEqualityChecker, isUnsavedStatusId, getStatusLabelError, getStatusOperations } from "./form-utils.js";
+import { setupModalReset, createDraft, createStatusEqualityChecker, isUnsavedStatusId, getStatusLabelError, getStatusOperations } from "./form-utils.js";
 import { createPendingChanges, PENDING_CHANGES } from "./pending-changes.svelte.js";
 import AddStatusButton from "./AddStatusButton.svelte";
 import BuilderNotesField from "./BuilderNotesField.svelte";
@@ -34,6 +34,7 @@ let thingVisible = $state(false);
 let thingTakeable = $state(false);
 let thingDroppable = $state(false);
 let thingPlural = $state(false);
+let thingContainer = $state(""); // the preposition, or empty if it is not a container
 let thingFolder = $state("");
 let thingNotes = $state("");
 let thingLocationId = $state("");
@@ -53,7 +54,7 @@ const isNewThing = $derived(!entity || !entity.id || entity.id === null);
 let currentThingId = $state(null);
 
 // Helper function to deep compare thingStatuses arrays
-const thingStatusesEqual = createStatusEqualityChecker(['label', 'description']);
+const thingStatusesEqual = createStatusEqualityChecker(['label', 'description', 'contents']);
 
 const resetState = () => {
   lastEntityId = null;
@@ -63,6 +64,7 @@ const resetState = () => {
   thingTakeable = false;
   thingDroppable = false;
   thingPlural = false;
+  thingContainer = "";
   thingFolder = "";
   thingNotes = "";
   thingLocationId = "";
@@ -84,6 +86,7 @@ $effect(() => {
     thingTakeable = entity.takeable ?? false;
     thingDroppable = entity.droppable ?? false;
     thingPlural = entity.plural ?? false;
+    thingContainer = entity.container || "";
     thingFolder = entity.folder || "";
     thingNotes = entity.builder_notes || "";
     thingLocationId = entity.LocationId ? String(entity.LocationId) : "";
@@ -138,6 +141,7 @@ let dirty = $derived(
       thingTakeable !== (entity.takeable ?? false) ||
       thingDroppable !== (entity.droppable ?? false) ||
       thingPlural !== (entity.plural ?? false) ||
+      thingContainer !== (entity.container || "") ||
       thingNotes !== (entity.builder_notes || "") ||
       thingFolder !== (entity.folder || "") ||
       thingLocationId !== (entity.LocationId ? String(entity.LocationId) : "") ||
@@ -167,10 +171,24 @@ let marshaledThingStatuses = $derived(
     id: s.id, // negative if it is not saved yet
     label: s.label || "",
     description: s.description || "",
+    contents: s.contents || null,
     ThingId: s.ThingId
   }))
 );
 
+
+const things = $derived(dataMap.get("thing") ?? []);
+const contents = $derived(entity?.ContentsId ? things.filter(({ LocationId }) => LocationId === entity.ContentsId) : []);
+// A thing cannot be inside itself
+const availableLocations = $derived(entity?.id ? locations.filter(({ id }) => !isInside(id, entity, things)) : locations);
+// The thing which contains this one, if any
+const outerThing = $derived(things.find(({ ContentsId }) => ContentsId && String(ContentsId) === thingLocationId));
+
+// The built-in verb of the containers does not work if the author uses its word for something else
+const isPutTaken = $derived.by(() => {
+  const puts = words.filter(({ text }) => text === "put");
+  return puts.length > 0 && !puts.some(({ id, CanonicalId, type }) => type === "_2_action" && id === CanonicalId);
+});
 
 let modifiedEntity = $derived({
   ...(entity || {}),
@@ -179,6 +197,7 @@ let modifiedEntity = $derived({
   takeable: thingTakeable,
   droppable: thingDroppable,
   plural: thingPlural,
+  container: thingContainer || null,
   folder: thingFolder,
   builder_notes: thingNotes,
   LocationId: thingLocationId ? Number(thingLocationId) : null,
@@ -299,7 +318,7 @@ const handleStatusAdd = (sourceId) => {
                             id="thingLocation" 
                             bind:value={thingLocationId}
                             aria-label="Thing location">
-                            {#each locations as location}
+                            {#each availableLocations as location}
                                 <option value={String(location.id)}>{location.name}</option>
                             {/each}
                         </select>
@@ -359,6 +378,26 @@ const handleStatusAdd = (sourceId) => {
                 </div>
                 <div class="col-12">
                     <div class="form-floating mb-2">
+                        <select
+                            class="form-select"
+                            id="thingContainer"
+                            bind:value={thingContainer}
+                            aria-describedby={isPutTaken && thingContainer ? "thingContainerHelp" : undefined}>
+                            <option value="" disabled={contents.length > 0}>No{contents.length > 0 ? " (it is not empty)" : ""}</option>
+                            <option value="in">Things go in it</option>
+                            <option value="on">Things go on it</option>
+                        </select>
+                        <label for="thingContainer">Container</label>
+                        {#if isPutTaken && thingContainer}
+                            <div class="form-text text-warning" id="thingContainerHelp">
+                                This story uses the word "put" for something else, so the player cannot type "put lamp {thingContainer} {thingName || "it"}".
+                                To change this, make "put" a verb with two names, which is not a synonym.
+                            </div>
+                        {/if}
+                    </div>
+                </div>
+                <div class="col-12">
+                    <div class="form-floating mb-2">
                         <input 
                         type="text" 
                         class="form-control" 
@@ -372,7 +411,14 @@ const handleStatusAdd = (sourceId) => {
                 </ReadOnlyWhileLive>
                 {#if !isNewThing}
                 <!-- the one which is selected, also if it is not saved yet -->
+                {#if outerThing}
+                <EntityLinks title={outerThing.container === "on" ? "On" : "Inside"} label="Container of this thing" type="thing" entities={[outerThing]} {openEntity} />
+                {:else}
                 <EntityLinks title="Location" label="Location of this thing" type="location" entities={locations.filter(({ id }) => String(id) === thingLocationId)} {openEntity} />
+                {/if}
+                {#if entity.ContentsId && thingContainer}
+                <EntityLinks title="Contents" emptyText="Empty" label="Contents of this thing" type="thing" entities={contents} draft={createDraft("thing", { LocationId: entity.ContentsId, folder: entity.folder })} {openEntity} />
+                {/if}
                 <EntityLinks title="Words" label="Words of this thing" type="word" entities={getWordsOfEntity("thing", entity, words)} {openEntity} />
                 {/if}
             </div>
@@ -388,6 +434,8 @@ const handleStatusAdd = (sourceId) => {
                     {#each thingStatusesForThing as status, index}
                         <EditThingStatus 
                             status={status}
+                            container={thingContainer}
+                            {initialStatus}
                             {words}
                             onUpdate={(updatedStatus) => handleStatusUpdate(index, updatedStatus)}
                             isCurrent={String(status.id) === thingStatusId}

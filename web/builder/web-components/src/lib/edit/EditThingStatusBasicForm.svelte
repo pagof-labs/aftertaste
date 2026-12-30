@@ -5,6 +5,9 @@ import { isUnsavedStatusId } from './form-utils.js';
 let {
   statusLabel = $bindable(""),
   statusDescription = $bindable(""),
+  statusContents = $bindable(null),
+  hasContents = false, // whether to ask what the player can do with the contents. Those of a surface can always be reached
+  inheritedContents = null, // from the initial status, or null if this is the initial one
   statusId = null,
   labelError = "", // what is wrong with the label, if anything
   focusLabel = false, // whether to focus the label when the form appears
@@ -12,6 +15,14 @@ let {
 } = $props();
 
 let labelInput;
+
+const CONTENTS = { hidden: "Hidden", visible: "Visible, but not reachable", reachable: "Reachable" };
+
+const setContents = (value) => {
+  // without a value they are the inherited ones or, in the initial status, reachable
+  statusContents = value === (inheritedContents ? "" : "reachable") ? null : value;
+  onStatusChange();
+};
 
 onMount(() => {
   if (focusLabel) labelInput.focus();
@@ -35,6 +46,23 @@ onMount(() => {
                 <div class="invalid-feedback">{labelError}</div>
             {/if}
         </div>
+        {#if hasContents}
+        <div class="form-floating mt-2">
+            <select
+                class="form-select"
+                id="statusContents_{statusId || 'new'}"
+                value={statusContents ?? (inheritedContents ? "" : "reachable")}
+                onchange={(e) => setContents(e.currentTarget.value)}>
+                {#if inheritedContents}
+                    <option value="">Inherited: {CONTENTS[inheritedContents].toLowerCase()}</option>
+                {/if}
+                {#each Object.entries(CONTENTS) as [value, text]}
+                    <option {value}>{text}</option>
+                {/each}
+            </select>
+            <label for="statusContents_{statusId || 'new'}">Contents</label>
+        </div>
+        {/if}
     </div>
     <div class="col-9 mb-0 ps-1">
         <div class="form-floating">
