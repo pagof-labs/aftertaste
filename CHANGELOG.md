@@ -6,6 +6,8 @@ are summarized.
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-12-30
+
 ### Added
 
 - Game: the images can have clip paths (`clip-path`), for example to hide the lines which are behind something.
@@ -175,7 +177,8 @@ are summarized.
 
 - First version for the browser: the engine and the game in the browser.
 
-[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.3.0...devel
+[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.3.1...devel
+[2.3.1]: https://github.com/pagof-labs/aftertaste/compare/2.3.0...2.3.1
 [2.3.0]: https://github.com/pagof-labs/aftertaste/compare/2.2.2...2.3.0
 [2.2.2]: https://github.com/pagof-labs/aftertaste/compare/2.2.1...2.2.2
 [2.2.1]: https://github.com/pagof-labs/aftertaste/compare/2.2.0...2.2.1
