@@ -86,6 +86,8 @@ export const mainAPI = Object.freeze({
   terminalConfirm: (callback) => ipcWeb.on("terminal-confirm", (question) => callback(question)),
   terminalPrint: (callback) => ipcWeb.on("terminal-print", (text, classes) => callback(text, classes)),
   terminalPull: (callback) => ipcWeb.on("terminal-pull", (lines) => callback(lines)),
+  // { left, center, right }, without those which are empty, or null to hide it
+  terminalStatusLine: (callback) => ipcWeb.on("terminal-status-line", (statusLine) => callback(statusLine)),
   showPicture: (callback) => ipcWeb.on("show-picture", (imageURL) => callback(imageURL)),
   hidePicture: (callback) => ipcWeb.on("hide-picture", () => callback()),
   clearPictureCanvas: (callback) => ipcWeb.on("clear-picture-canvas", () => callback()),

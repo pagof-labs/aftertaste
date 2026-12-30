@@ -27,6 +27,7 @@ const { Text } = require("../../../../brew/engine/adb/entities/text");
 const { Variable } = require("../../../../brew/engine/adb/entities/variable");
 const { KIND_FLAGS, getKinds, hasKind } = require("../../../../brew/engine/adb/word-kinds");
 const { isSameName, normalizeName } = require("../../../../brew/engine/utils/entity-names");
+const { mapStatusLine } = require("../../../../brew/engine/utils/status-line");
 const { isSameVariable, isVariableName, renamePlaceholders } = require("../../../../brew/engine/utils/variable-names");
 const { Word, WordType } = require("../../../../brew/engine/adb/entities/word");
 const story = require("../../../../brew/engine/game/story");
@@ -420,6 +421,9 @@ const variable = {
         if (renamed.length > 0) save(type, { id: other.id, ...Object.fromEntries(renamed) });
       }
     }
+    const statusLine = mapStatusLine(story.statusLine, (text) => renamePlaceholders(text, before.name, row.name));
+    // it is replaced only if it is different, because this is how saveChanges knows it
+    if (JSON.stringify(statusLine) !== JSON.stringify(story.statusLine)) story.statusLine = statusLine;
   },
   deletable: true,
   beforeDelete({ id, name }) {

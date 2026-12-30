@@ -25,7 +25,14 @@ function fillPlaceholders(text, variables) {
 const renamePlaceholders = (text, from, to) =>
   text.replace(PLACEHOLDER, (all, name) => (isSameVariable(name, from) ? `{${to}}` : all));
 
+/** The names between braces which are not those of a variable, each one only once */
+function findUnknownPlaceholders(text, variables) {
+  const names = [...(text ?? "").matchAll(PLACEHOLDER)].map(([, name]) => name);
+  return [...new Set(names)].filter((name) => !variables.some((variable) => isSameVariable(variable.name, name)));
+}
+
 exports.isVariableName = isVariableName;
 exports.isSameVariable = isSameVariable;
 exports.fillPlaceholders = fillPlaceholders;
 exports.renamePlaceholders = renamePlaceholders;
+exports.findUnknownPlaceholders = findUnknownPlaceholders;

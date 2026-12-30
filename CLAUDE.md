@@ -83,6 +83,9 @@ A story zip has exactly one root folder, containing `adb.type`, `story.json` and
 
 `locationPositions` is another optional node: `{ [location id]: { x, y, layer, isLoose? } }`, where the locations are on the map of the builder, in units of its grid. `entities/location-layout.js` places those which have no position next to the ones they are connected to, at the end of each `save-changes` and when the builder loads a story. A location with a position never moves by itself, unless it is `isLoose`: placed without connections, and not moved by the user. Dragging uses the `set-location-positions` operation, and the menu of a location `move-location-to-layer`.
 
+`statusLine` is another optional node: `{ left?, center?, right? }`, the texts which the game always shows above the picture. Read it
+with `normalizeStatusLine` (`brew/engine/utils/status-line.js`), and replace it, never change it.
+
 The bundled stories in `resources/brew/stories/` are edited and saved in the builder. Zips are gitignored except the `test*` ones of that folder.
 
 The reserved words shared by all stories are in `resources/brew/reserved.json`, fetched when the engine starts and loaded by `archiving/loader/reserved-words.js`. In the `japanese` part, `aliases` are additional synonyms of an English word. A saved story contains its own copy of the reserved words: `create-new-story` adds them, and changing the locale adds the missing ones.
@@ -119,6 +122,8 @@ The statuses inherit from the one labelled `initial` of the same entity: directi
   them, never change them.
 - `planConsequences` checks the conditions before anything changes. A verb which does something by itself, such as `take`, does it
   in `executeVerb`, which is not called if the conditions stop the action.
+- `showStatusLine` (`brew/ui/terminal/terminal-base.js`) sends the status line to the page. `openInput` calls it: do it also
+  before anything else which waits for the player after the variables changed, such as a finale.
 - Every text of the story which is printed in a new way must go through `Variable.fillValues`, before `knowledge.read`. Never the
   feedback of the engine, which can repeat what the player typed. If a new field can have `{name}`, add it to `TEXT_FIELDS` of
   `entity-types.js`, for the renames.

@@ -314,6 +314,19 @@ mainAPI.openAlert((message) => {
   alert(message);
 });
 
+mainAPI.terminalStatusLine((statusLine) => {
+  for (const element of $("#terminal-status-line span").get()) {
+    const text = statusLine?.[element.dataset.part] ?? "";
+    if (element.textContent === text) continue; // otherwise the screen readers would read it again
+    // the whole text, because a long one is cut
+    $(element).text(text).attr("title", text);
+  }
+  const terminal = $("#terminal");
+  if (terminal.hasClass("has-status-line") === Boolean(statusLine)) return;
+  terminal.toggleClass("has-status-line", Boolean(statusLine));
+  terminalScrollToBottom();
+});
+
 mainAPI.showPicture((imageURL) => {
   $("#picture-canvas").hide();
   $("#picture").html($("<img/>").attr("src", imageURL)).show();

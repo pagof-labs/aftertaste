@@ -367,3 +367,99 @@ test("variables: a story without them can be opened, and one with unknown condit
   assert.deepEqual(Variable.findAll(), []);
   await save("variable", { name: "money" });
 });
+
+/** The status lines which are sent while something is done */
+async function watchStatusLine(action) {
+  const sent = [];
+  const listener = (statusLine) => sent.push(statusLine);
+  page.on("terminal-status-line", listener);
+  await action();
+  page.off("terminal-status-line", listener);
+  return sent;
+}
+
+const setStatusLine = (statusLine) => page.invoke("update-story-descriptor", { statusLine });
+
+test("status line: it has the current values at each prompt, and is not in the answers", async () => {
+  await loadInBuilder(zip);
+  await addOnVariable(ids.buy, { ...spend(10), afterText: "Paid." });
+  assert.deepEqual((await watchStatusLine(async () => open(await page.invoke("save-story-zip")))).at(-1), null);
+
+  await loadInBuilder(await page.invoke("save-story-zip"));
+  await setStatusLine({ left: "Coins: {Money}", right: "{nothing} <b>" });
+  const sent = await watchStatusLine(async () => open(await page.invoke("save-story-zip")));
+  // not during the intro
+  assert.deepEqual(sent, [null, { left: "Coins: 15", right: "{nothing} <b>" }]);
+
+  page.send("watch-game", true);
+  const result = nextMessage("command-result");
+  let printed;
+  const after = await watchStatusLine(async () => (printed = await play("buy sword")));
+  assert.deepEqual(after.at(-1), { left: "Coins: 5", right: "{nothing} <b>" });
+  assert.ok(!printed.some((text) => text.includes("Coins")));
+  assert.ok(!(await result)[0].answer.includes("Coins"));
+  page.send("watch-game", false);
+
+  const saved = SaveGame.saveFileContents();
+  answerNext(true);
+  assert.equal((await watchStatusLine(() => play("restart"))).at(-1).left, "Coins: 15");
+  SaveGame.loadFromFile(saved);
+  assert.equal((await watchStatusLine(() => play("inventory"))).at(-1).left, "Coins: 5");
+});
+
+test("status line: it has the last values before the pages of a transition and of a finale", async () => {
+  for (const [relation, name] of [
+    ["TransitionId", "a rest"],
+    ["FinaleId", "the end"],
+  ]) {
+    await loadInBuilder(zip);
+    await setStatusLine({ center: "{money}" });
+    const group = await save("text-group", { name, texts: [{ text: "The page.", position: 0 }] });
+    await addOnVariable(ids.buy, { ...spend(10), [relation]: group });
+    await open(await page.invoke("save-story-zip"));
+    const events = [];
+    const onLine = (statusLine) => events.push(statusLine?.center ?? null);
+    const onPrint = (text) => text === "The page." && events.push(text);
+    page.on("terminal-status-line", onLine);
+    page.on("terminal-print", onPrint);
+    const end =
+      relation === "FinaleId" ? nextMessage("terminal-status-line", (line) => line === null) : nextMessage("terminal-open-input");
+    page.send("terminal-input", "buy sword");
+    await end;
+    page.off("terminal-status-line", onLine);
+    page.off("terminal-print", onPrint);
+    assert.deepEqual(events, ["5", "The page.", relation === "FinaleId" ? null : "5"], name);
+  }
+  await loadInBuilder(zip); // the finale closed the story
+});
+
+test("status line: it is in the zip, and wrong values are ignored", async () => {
+  await loadInBuilder(zip);
+  await setStatusLine({ right: " R ", left: "L", center: "  ", other: "x" });
+  const data = await page.invoke("save-story-zip");
+  assert.deepEqual((await loadInBuilder(data)).story.statusLine, { left: "L", right: "R" });
+  for (const [statusLine, expected] of [
+    [undefined, {}],
+    [null, {}],
+    ["wrong", {}],
+    [{ left: 1, center: "C", right: null }, { center: "C" }],
+  ]) {
+    const files = await JSZip.loadAsync(data);
+    const [file] = files.file(/story.json$/);
+    files.file(file.name, JSON.stringify({ ...JSON.parse(await file.async("string")), statusLine }));
+    const { story: loaded } = await loadInBuilder(await files.generateAsync({ type: "arraybuffer" }));
+    assert.deepEqual(loaded.statusLine, expected);
+  }
+});
+
+test("status line: it follows the names of the variables, and undo", async () => {
+  await loadInBuilder(zip);
+  await setStatusLine({ left: "{money}", right: "{other}" });
+  const renamed = await saveEntity("variable", { id: ids.money, name: "coins" });
+  assert.deepEqual(renamed.story.statusLine, { left: "{coins}", right: "{other}" });
+  assert.equal((await saveEntity("variable", { id: ids.money, value: 3 })).story, undefined);
+  await page.invoke("undo");
+  assert.deepEqual((await page.invoke("undo")).story.statusLine, { left: "{money}", right: "{other}" });
+  assert.deepEqual((await page.invoke("undo")).story.statusLine, {});
+  assert.deepEqual((await page.invoke("redo")).story.statusLine, { left: "{money}", right: "{other}" });
+});

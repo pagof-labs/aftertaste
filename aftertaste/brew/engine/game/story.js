@@ -102,6 +102,8 @@ class Story {
   folderExpansion = {};
   // Where the locations are on the map of the builder, by id: see location-layout.js. Replace it, never change it
   locationPositions = {};
+  // The texts which are always visible in the game, by part: see status-line.js. Replace it, never change it
+  statusLine = {};
   _stats;
 
   constructor() {
@@ -115,6 +117,7 @@ class Story {
     this.intro = [];
     this.folderExpansion = {};
     this.locationPositions = {};
+    this.statusLine = {};
     this._stats = new StoryStats();
   }
 
@@ -185,8 +188,8 @@ class Story {
 
   /** What the builder shows of the story, besides its entities */
   getInfo() {
-    const { descriptor, introId, intro, locale, mainCharacterName, folderExpansion, locationPositions } = this;
-    return { descriptor, introId, intro, locale, mainCharacterName, folderExpansion, locationPositions };
+    const { descriptor, introId, intro, locale, mainCharacterName, folderExpansion, locationPositions, statusLine } = this;
+    return { descriptor, introId, intro, locale, mainCharacterName, folderExpansion, locationPositions, statusLine };
   }
 
   saveInfo() {
@@ -199,7 +202,8 @@ class Story {
       ADB.dump(),
       this.mainCharacterName,
       optional(this.folderExpansion),
-      optional(this.locationPositions)
+      optional(this.locationPositions),
+      optional(this.statusLine)
     );
   }
 }

@@ -6,6 +6,10 @@ are summarized.
 
 ## [Unreleased]
 
+### Added
+
+- The game can show a status line above the picture, with texts and variables chosen in the panel of the story.
+
 ### Changed
 
 - Game: "Otherwise, answer" is printed whenever its conditions are false, even if other consequences of the action happen.

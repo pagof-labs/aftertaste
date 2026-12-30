@@ -199,3 +199,60 @@ test("variables: the debugger shows the values of the game", async ({ builder, c
   await builder.close();
   await builder.expectNoChanges();
 });
+
+test("status line: the author writes it, and the game shows it", async ({ builder, page }, testInfo) => {
+  const { storyForm, modal } = builder;
+  const preview = storyForm.getByRole("group", { name: "Preview of the status line" });
+  const left = field(storyForm, "Status line, left");
+  const right = field(storyForm, "Status line, right");
+  await builder.openStoryForm();
+  await expect(preview).toHaveCount(0);
+
+  // the variable is written at the cursor, also if the text before it is being saved
+  await left.fill("Tokens:  of 10");
+  await left.evaluate((input) => input.setSelectionRange(8, 8));
+  await field(storyForm, "Insert variable").selectOption("tokens");
+  await expect(left).toBeFocused();
+  await expect(left).toHaveValue("Tokens: {tokens} of 10");
+  await field(storyForm, "Status line, center").fill("<b>Chapter 1</b>");
+  await right.fill("Lives: ");
+  await field(storyForm, "Insert variable").focus();
+  await expect(builder.saveZipButton).toBeVisible();
+  await field(storyForm, "Insert variable").selectOption("tokens");
+  await expect(right).toHaveValue("Lives: {tokens}");
+  await right.fill("Lives: {lives}");
+  await expect(preview.locator("span")).toHaveText(["Tokens: 5 of 10", "<b>Chapter 1</b>", "Lives: {lives}"]);
+  await expect(storyForm.getByText("No variable has this name: {lives}")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("panel.png") });
+  await builder.closeStoryForm();
+
+  await builder.reload(testInfo);
+  await builder.openFolders();
+  await builder.edit("tokens", "variable");
+  await expect(modal.getByText("Used by the status line of the story")).toBeVisible();
+  await field(modal, "Unique name *").fill("coins");
+  await builder.save();
+  await expect(left).toHaveValue("Tokens: {coins} of 10");
+  await expect(right).toHaveValue("Lives: {lives}");
+
+  const file = await builder.saveZip(testInfo);
+  const game = new GamePage(page);
+  await game.open();
+  await game.chooseStory(file);
+  await game.skipIntro();
+  const line = page.getByRole("status", { name: "Status line" });
+  await expect(line.locator("span")).toHaveText(["Tokens: 5 of 10", "<b>Chapter 1</b>", "Lives: {lives}"]);
+  await game.command("wipe lamp");
+  await expect(line.locator("span").first()).toHaveText("Tokens: 10 of 10");
+  // the frame has the same height
+  const heights = await page.evaluate(() =>
+    ["terminal", "terminal-status-line", "terminal-history", "terminal-prompt"].map((id) => document.getElementById(id).clientHeight)
+  );
+  expect(heights[1] + heights[2] + heights[3]).toBe(heights[0]);
+  await page.screenshot({ path: testInfo.outputPath("game.png") });
+});
+
+test("status line: there is none in a story without its texts", async ({ game }) => {
+  await game.start("test-consequences.zip");
+  await expect(game.page.locator("#terminal-status-line")).toBeHidden();
+});

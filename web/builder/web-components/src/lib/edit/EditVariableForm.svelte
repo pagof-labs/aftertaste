@@ -6,7 +6,7 @@
 <script>
 import { consequenceTypes } from "../../../../../../aftertaste/brew/engine/adb/consequence-types.js";
 import { usesVariable } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
-import { isSameVariable, isVariableName } from "../../../../../../aftertaste/brew/engine/utils/variable-names.js";
+import { fillPlaceholders, isSameVariable, isVariableName } from "../../../../../../aftertaste/brew/engine/utils/variable-names.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 import { liveMode } from "../../../../core/live-mode.svelte.js";
 import ReadOnlyWhileLive from "../ReadOnlyWhileLive.svelte";
@@ -77,6 +77,11 @@ const users = $derived(
     .filter(({ entities }) => entities.length > 0)
 );
 
+const isInStatusLine = $derived(
+  entity?.id != null &&
+    Object.values(dataMap.get("story")?.statusLine ?? {}).some((text) => fillPlaceholders(text, [entity]) !== text)
+);
+
 const handleSave = async (close) => {
   const isSaved = await save({ id: entity?.id ?? null, name: name.trim(), value, builder_notes: notes || null });
   if (isSaved && close) hideEditModal();
@@ -130,6 +135,9 @@ const handleSave = async (close) => {
       {:else}
         <div class="small text-muted mt-2">No consequence uses this variable</div>
       {/each}
+      {#if isInStatusLine}
+        <div class="small text-muted mt-2">Used by the status line of the story</div>
+      {/if}
     {/if}
   </div>
 </div>

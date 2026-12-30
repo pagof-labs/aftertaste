@@ -288,7 +288,7 @@ function saveChanges(operations) {
 }
 
 async function runOperations(operations) {
-  const { mainCharacterName, folderExpansion, locationPositions } = story;
+  const { mainCharacterName, folderExpansion, locationPositions, statusLine } = story;
   const context = { changes: new Changes(), temporaryIds: new TemporaryIds(), images: [] };
   const oldNames = getImageNames();
   const savedIds = operations.map((operation) => {
@@ -315,7 +315,8 @@ async function runOperations(operations) {
   const isStoryChanged =
     story.mainCharacterName !== mainCharacterName ||
     story.folderExpansion !== folderExpansion ||
-    story.locationPositions !== locationPositions;
+    story.locationPositions !== locationPositions ||
+    story.statusLine !== statusLine;
   return isStoryChanged ? { ...response, story: story.getInfo() } : response;
 }
 

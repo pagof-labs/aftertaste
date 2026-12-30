@@ -20,6 +20,7 @@ const { Word, WordType } = require("../../../brew/engine/adb/entities/word");
 const { EntityFolder } = require("../../../brew/engine/adb/entities/entity-folder");
 const { StoryDescriptor, StoryRefId } = require("../../../brew/engine/game/story-descriptor");
 const reservedWords = require("../../../brew/engine/archiving/loader/reserved-words");
+const { normalizeStatusLine } = require("../../../brew/engine/utils/status-line");
 const { updateLocationPositions } = require("./entities/location-positions");
 
 /** The word of the name of an entity of a new story */
@@ -201,6 +202,7 @@ function registerStoryHandlers(services) {
         data.locale ?? current.locale
       );
       if (data.introId !== undefined) story.introId = data.introId;
+      if (data.statusLine !== undefined) story.statusLine = normalizeStatusLine(data.statusLine);
 
       if (story.descriptor.locale !== current.locale) {
         story.locale = story.descriptor.locale;

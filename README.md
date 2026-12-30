@@ -288,6 +288,9 @@ with the initial value, which is 0 if you do not choose another one.
   are more conditions, all of them must be true: for a range, add "at least 5" and "at most 10".
 - **Show it**: write `{money}` in a description, in the text of a consequence or of a possibility, or in a text group. The game
   writes the value there. If you rename the variable, the texts change too.
+- **Always show it**: the panel of the story has the three texts of the status line, which the player always sees above the
+  picture: on the left, in the center and on the right. For example, `Score: {score}/100`. "Insert variable" writes a name at the
+  cursor. If the texts are all empty, there is no status line.
 
 For example, `buy sword` can have two consequences: one changes the status of the sword to `sold`, and the other subtracts 10
 from `money`, with the text "You have {money} coins left.". Both need the condition "`money` at least 10". To add the
@@ -554,7 +557,7 @@ of the larger changes in [docs/plans](docs/plans/).
   SVG file for each location status that has an image, named `<location>-<status>.svg`. Write it with the builder, not by
   hand. The optional `folderExpansion` of `story.json` says which folders are expanded in the builder, by path: those which
   are missing are expanded. The optional `locationPositions` says where the locations are on the map, by id: the builder
-  places those which are missing.
+  places those which are missing. The optional `statusLine` has the texts of the status line: `left`, `center` and `right`.
 - **Saved game** (`.save`): a JSON file with only what changed since the beginning of the story, the statistics
   and the names which the player knows.
 

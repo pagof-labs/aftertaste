@@ -7,11 +7,14 @@ const {
   saveLocally,
 } = require("../../../core/ui/controller");
 const { gamePrints, gameWaits, hasPauses } = require("../../../core/ui/game-watch");
+const { Variable } = require("../../engine/adb/entities/variable");
 const story = require("../../engine/game/story");
+const knowledge = require("../../engine/processing/parsing/knowledge");
 const { mainLog } = require("../../engine/utils/log");
 const { rasterize } = require("../svg-renderer/renderer");
 const { PixelBatch } = require("../svg-renderer/pixel-batch");
 const { findImages } = require("../../engine/utils/file-finders");
+const { mapStatusLine } = require("../../engine/utils/status-line");
 const { getStatusImageName } = require("../../engine/utils/image-names");
 
 const NBSP = "\u00a0";
@@ -96,7 +99,21 @@ module.exports = class TerminalBase {
     await this.pressEnterTo(then, i18n.__("continue"));
   }
 
+  /** Shows the status line of the story with the current values, or hides it if the story has none */
+  async showStatusLine() {
+    const statusLine = mapStatusLine(story.statusLine, Variable.fillValues);
+    const texts = Object.values(statusLine);
+    for (const text of texts) knowledge.read(text);
+    // not with print: it is not a part of the answer to a command
+    sendToWeb("terminal-status-line", texts.length > 0 ? statusLine : null);
+  }
+
+  async clearStatusLine() {
+    sendToWeb("terminal-status-line", null);
+  }
+
   async openInput() {
+    await this.showStatusLine();
     sendToWeb("terminal-open-input", i18n.__("your_action"));
     gameWaits("prompt");
   }

@@ -35,6 +35,7 @@ class TerminalView {
     await terminal.removeTopImage();
     await terminal.closeInput();
     await terminal.clearHistory();
+    await terminal.clearStatusLine();
     await terminal.loading();
   }
 
@@ -50,6 +51,7 @@ class TerminalView {
     await terminal.removeTopImage();
     await terminal.closeInput();
     await terminal.clearHistory();
+    await terminal.clearStatusLine();
   }
 }
 _viewsMap[Views.terminal] = new TerminalView();

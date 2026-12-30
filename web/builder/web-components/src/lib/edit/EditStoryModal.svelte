@@ -11,6 +11,7 @@ import { mainAPI } from "../../../../../main/main-worker.js";
 import { entityServices } from "../../../../core/entities/entity-services.js";
 import { notifySaved } from "../../../../core/entities/entity-utils.js";
 import { hideEditModal } from "../utils.js";
+import StatusLineFields from "./StatusLineFields.svelte";
 
 const LOCALES = [
   { value: "ascii", label: "English" },
@@ -330,6 +331,7 @@ const handleSaveStoryDescriptor = async (fieldName, fieldValue) => {
         </div>
       </div>
       <ReadOnlyWhileLive>
+      <StatusLineFields />
       <div class="row">
         <div class="col-4">
           <div class="form-floating mb-2">

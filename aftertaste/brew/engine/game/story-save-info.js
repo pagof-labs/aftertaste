@@ -10,8 +10,9 @@ class StorySaveInfo {
    * @param {string} mainCharacterName - The main character name
    * @param {Object<string, boolean>} [folderExpansion] - Whether the folders of the builder are expanded, by path
    * @param {Object<number, Object>} [locationPositions] - Where the locations are on the map of the builder, by id
+   * @param {{ left?: string, center?: string, right?: string }} [statusLine] - The texts which are always visible in the game
    */
-  constructor(descriptor, introId, stats, db, mainCharacterName, folderExpansion, locationPositions) {
+  constructor(descriptor, introId, stats, db, mainCharacterName, folderExpansion, locationPositions, statusLine) {
     this.descriptor = descriptor;
     this.introId = introId;
     this.stats = stats;
@@ -19,6 +20,7 @@ class StorySaveInfo {
     this.mainCharacterName = mainCharacterName;
     this.folderExpansion = folderExpansion;
     this.locationPositions = locationPositions;
+    this.statusLine = statusLine;
   }
 
   /**
@@ -36,6 +38,7 @@ class StorySaveInfo {
       // optional: JSON omits them if they are undefined
       folderExpansion: this.folderExpansion,
       locationPositions: this.locationPositions,
+      statusLine: this.statusLine,
     };
   }
 
@@ -52,7 +55,8 @@ class StorySaveInfo {
       json.db,
       json.mainCharacterName,
       json.folderExpansion,
-      json.locationPositions
+      json.locationPositions,
+      json.statusLine
     );
   }
 }

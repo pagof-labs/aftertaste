@@ -25,6 +25,7 @@
   --terminal-width: 1024px;
   --terminal-height: var(--view-height);
   --terminal-prompt-height: 32px;
+  --status-line-height: 0px;
 }
 
 body {
@@ -101,9 +102,41 @@ p {
   position: relative;
 }
 
+#terminal.has-status-line {
+  --status-line-height: 28px;
+}
+
+#terminal-status-line {
+  display: none;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+  height: var(--status-line-height);
+  padding: 0 20px;
+  background-color: #b0b0b0;
+  color: #101010;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.has-status-line #terminal-status-line {
+  display: grid;
+}
+
+#terminal-status-line span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#terminal-status-line [data-part="right"] {
+  text-align: right;
+}
+
 #picture {
   position: absolute;
-  top: 0;
+  top: var(--status-line-height);
   left: 0;
   width: 100%;
   background-color: #101010;
@@ -156,7 +189,7 @@ p {
 
 #terminal-history {
   width: var(--terminal-width);
-  height: calc(var(--terminal-height) - var(--terminal-prompt-height));
+  height: calc(var(--terminal-height) - var(--terminal-prompt-height) - var(--status-line-height));
   overflow-y: scroll;
   padding-left: 20px;
   padding-right: 20px;

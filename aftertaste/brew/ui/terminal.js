@@ -180,6 +180,7 @@ class Terminal extends TerminalBase {
   async transition(transition) {
     story.getMainCharacter().remember(transition.id);
     transitionStarts(transition.name);
+    await this.showStatusLine();
 
     let player = new TextPlayer();
     const texts = transition.getTexts().map((item) => item.text);
@@ -342,6 +343,7 @@ class Terminal extends TerminalBase {
     const finale = this.findFinale(results);
     if (finale != null) {
       finaleStarts(finale.name);
+      await this.showStatusLine();
       if (!lastLineSkipped) {
         await this.skip();
       }

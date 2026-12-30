@@ -21,9 +21,10 @@ const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Everything of the open story which is not in the ADB. These values are replaced and never modified, so the steps share them */
 function getState() {
-  const { descriptor, introId, locale, mainCharacterName, folderExpansion, locationPositions } = story;
+  const { descriptor, introId, locale, mainCharacterName, folderExpansion, locationPositions, statusLine } = story;
   const files = descriptor ? storyFiles.get() : null;
-  return { fields: { descriptor, introId, locale, mainCharacterName, folderExpansion, locationPositions }, files };
+  const fields = { descriptor, introId, locale, mainCharacterName, folderExpansion, locationPositions, statusLine };
+  return { fields, files };
 }
 
 function setState({ fields, files }) {

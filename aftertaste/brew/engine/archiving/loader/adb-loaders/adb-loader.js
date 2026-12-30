@@ -8,6 +8,7 @@ const { i18n, DEFAULT_LOCALE } = require("../../../../../core/i18n");
 const { deltas } = require("../../../../../core/deltas");
 const { consequenceTypes } = require("../../../adb/consequence-types");
 const { checkRules } = require("../../../adb/rule-types");
+const { normalizeStatusLine } = require("../../../utils/status-line");
 
 class AdbLoader {
   constructor() {
@@ -71,6 +72,7 @@ class AdbLoader {
           [position?.x, position?.y, position?.layer].every(Number.isInteger)
         )
       );
+      story.statusLine = normalizeStatusLine(saveInfo.statusLine);
       
       // Set introId if present
       if (saveInfo.introId != null) {
