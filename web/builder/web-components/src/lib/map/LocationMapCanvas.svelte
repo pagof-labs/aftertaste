@@ -649,7 +649,7 @@ async function handleDragStop({ nodes: dragged }) {
         {#each openList.items as item (`${openList.type} ${item.id}`)}
           <span class={["list-item", { "is-invisible": item.isInvisible }]} {@attach tooltip(getBadgeTooltip(item))}>
             <EntityButton
-              entity={{ id: item.id, name: item.name, protected: item.isProtected }}
+              entity={{ id: item.id, name: item.name, protected: item.isProtected, container: item.container }}
               entityType={openList.type}
               isMain={item.isMain}
               title={null}

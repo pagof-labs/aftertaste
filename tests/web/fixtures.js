@@ -232,7 +232,7 @@ class BuilderPage {
   findEntity(scope, name, type) {
     const ICONS = {
       location: ["door-open"],
-      thing: ["box"],
+      thing: ["box", "archive"],
       character: ["person-fill", "person-arms-up"],
       word: ["chat-dots"],
       "text-group": ["card-text"],

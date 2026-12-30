@@ -119,6 +119,36 @@ test("a thing becomes a container, and gets its contents from its form", async (
   await expect(linked(builder, "Contents of this thing")).toHaveText("lamp");
 });
 
+test("the containers have their own icon", async ({ builder, page }) => {
+  const expectIcon = async (scope, icon) => {
+    await expect(scope.locator("i.bi")).toHaveCount(1);
+    await expect(scope.locator(`i.bi-${icon}`)).toBeVisible();
+  };
+  const title = builder.modal.locator("#editModalCanvasLabel").first();
+  await load(builder);
+  await builder.openFolders();
+  await expectIcon(builder.entity("chest"), "archive");
+  await expectIcon(builder.entity("coin"), "box");
+  await builder.edit("chest");
+  await expectIcon(title, "archive");
+  await expectIcon(linked(builder, "Contents of this thing"), "box");
+  await builder.close();
+
+  await builder.edit("coin");
+  await expectIcon(title, "box");
+  await field(builder.modal, "Container").selectOption("Things go on it");
+  await builder.saveButton("Save and continue").click();
+  await expectIcon(title, "archive");
+  await builder.close();
+  await expectIcon(builder.entity("coin"), "archive");
+
+  await builder.openMap();
+  const hall = page.locator(".svelte-flow__node").filter({ has: page.locator('.location-name button:text-is("hall")') });
+  await hall.getByRole("button", { name: "Things", exact: true }).click();
+  const list = page.getByRole("dialog", { name: "Things in hall" });
+  await expectIcon(list.getByRole("button", { name: "chest", exact: true }), "archive");
+});
+
 test("the statuses say what the player can do with the contents", async ({ builder }, testInfo) => {
   await load(builder);
   await builder.openFolders();

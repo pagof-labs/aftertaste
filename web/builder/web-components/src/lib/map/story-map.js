@@ -47,6 +47,7 @@ export function createStoryMap({ story, locations, locationStatuses, directions,
         name: row.name,
         isProtected: Boolean(row.protected),
         isInvisible: !row.visible,
+        container: row.container ?? null,
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
 

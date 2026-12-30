@@ -540,8 +540,8 @@ test("the things are in their locations, in alphabetical order", async () => {
     locations.map(({ things }) => things),
     [
       [
-        { id: 41, name: "key", isProtected: false, isInvisible: true },
-        { id: 40, name: "old lamp", isProtected: true, isInvisible: false },
+        { id: 41, name: "key", isProtected: false, isInvisible: true, container: null },
+        { id: 40, name: "old lamp", isProtected: true, isInvisible: false, container: null },
       ],
       [],
     ],

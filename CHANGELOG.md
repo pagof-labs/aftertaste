@@ -9,6 +9,7 @@ are summarized.
 ### Changed
 
 - Builder: the form of a new location, thing or character opens with the focus on its name.
+- Builder: the things which are containers have their own icon.
 
 ### Fixed
 

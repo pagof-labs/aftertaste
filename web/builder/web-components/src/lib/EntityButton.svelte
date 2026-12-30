@@ -150,6 +150,6 @@ function handleDrag() {
     }
   }}
   title={title === undefined ? stateTitle : title}>
-  <EntityIcon type={entityType} {isMain} />{displayLabel}
+  <EntityIcon type={entityType} {isMain} isContainer={Boolean(entity.container)} />{displayLabel}
 </button>
 

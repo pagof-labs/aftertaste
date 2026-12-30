@@ -110,7 +110,7 @@ function showOnMap() {
   <div class="offcanvas-header">
     <div class="modal-title-bar d-flex flex-wrap column-gap-3 justify-content-start align-items-center">
         <h5 class="offcanvas-title" id="editModalCanvasLabel">
-            <span class="text-light"><EntityIcon {type} isMain={isMainCharacter(type, current, story)} />{current?.id ? current.text ?? current.name : `New ${type}`}</span>
+            <span class="text-light"><EntityIcon {type} isMain={isMainCharacter(type, current, story)} isContainer={Boolean(current?.container)} />{current?.id ? current.text ?? current.name : `New ${type}`}</span>
         </h5>
         <h6 class="offcanvas-title mt-1" id="editModalCanvasLabel">
             <span class="text-muted" title="id: {entityId}">{type}</span>
