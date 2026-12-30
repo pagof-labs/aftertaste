@@ -12,7 +12,8 @@ import { mainAPI } from "../../../../../main/main-worker.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 import { saveChanges } from "../../../../core/entities/entity-utils.js";
 import { setContext, tick } from "svelte";
-import { getInventoryIds, hideEditModal, setEditModalSize } from "../utils.js";
+import { getHiddenLocationIds } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
+import { hideEditModal, setEditModalSize } from "../utils.js";
 import { setupModalReset, createDraft, createStatusEqualityChecker, isUnsavedStatusId, getStatusLabelError, getStatusOperations } from "./form-utils.js";
 import { createPendingChanges, PENDING_CHANGES } from "./pending-changes.svelte.js";
 import AddStatusButton from "./AddStatusButton.svelte";
@@ -134,8 +135,10 @@ $effect(() => {
   wasLive = isOn;
 });
 
-const isInventory = $derived(getInventoryIds(characters).has(entity?.id));
-$effect(() => setEditModalSize(isInventory ? 'sm' : 'xl'));
+// An inventory, or where the contents of a thing are
+const isHidden = $derived(getHiddenLocationIds(characters, things).has(entity?.id));
+const isInventory = $derived(characters.some(({ InventoryId }) => InventoryId && InventoryId === entity?.id));
+$effect(() => setEditModalSize(isHidden ? 'sm' : 'xl'));
 
 let isProtected = $derived(locationProtected);
 
@@ -308,19 +311,19 @@ const handleStatusAdd = async (sourceId) => {
         isProtected={isProtected}
         onSave={handleSave}>
     </EditFormHeader>
-    <div class="col-{isInventory ? '12' : '4'} px-0">
+    <div class="col-{isHidden ? '12' : '4'} px-0">
         <div class="container-fluid">
             <div class="row">
                 <div class="col-12">
                     <div class="d-flex justify-content-between align-items-center">
-                        <h6>Location{isInventory ? ' (inventory)' : ''}</h6>
+                        <h6>Location{isInventory ? ' (inventory)' : isHidden ? ' (contents)' : ''}</h6>
                     </div>
                 </div>
                 <ReadOnlyWhileLive>
-                <div class="col-{isInventory ? '12' : '6 pe-1'}">
+                <div class="col-{isHidden ? '12' : '6 pe-1'}">
                     <NameField type="location" {entity} bind:value={locationName} disabled={isProtected} />
                 </div>
-                {#if !isInventory}
+                {#if !isHidden}
                 <div class="col-6 ps-1">
                     <div class="form-floating mb-2">
                         <select 
@@ -365,8 +368,8 @@ const handleStatusAdd = async (sourceId) => {
                 </ReadOnlyWhileLive>
                 {#if !isNewLocation}
                 <EntityLinks title="Things" label="Things in this location" type="thing" entities={things.filter(isHere)} draft={createDraft("thing", place)} {openEntity} />
-                <!-- an inventory cannot contain characters, and the player cannot name it -->
-                {#if !isInventory}
+                <!-- a hidden location cannot contain characters, and the player cannot name it -->
+                {#if !isHidden}
                 <EntityLinks title="Characters" label="Characters in this location" type="character" entities={characters.filter(isHere)} draft={createDraft("character", place)} {openEntity} />
                 <EntityLinks title="Words" label="Words of this location" type="word" entities={getWordsOfEntity("location", entity, words)} {openEntity} />
                 {/if}
@@ -374,7 +377,7 @@ const handleStatusAdd = async (sourceId) => {
             </div>
         </div>
     </div>
-    {#if !isInventory}
+    {#if !isHidden}
     <div class="col-8 px-0">
         <div class="container-fluid">
             <div class="row">

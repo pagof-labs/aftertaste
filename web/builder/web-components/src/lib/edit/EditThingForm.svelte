@@ -4,6 +4,7 @@
 }}" />
 
 <script>
+import { getHiddenLocationIds } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
 import { liveMode } from "../../../../core/live-mode.svelte.js";
 import ReadOnlyWhileLive from "../ReadOnlyWhileLive.svelte";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
@@ -96,7 +97,8 @@ $effect(() => {
       thingDroppable = true;
       
       // Find first location in the same folder, unless it was added from the form of its location
-      const locationsInFolder = (locations || []).filter(loc => loc.folder === entity.folder);
+      const hiddenIds = getHiddenLocationIds(dataMap.get("character"), dataMap.get("thing"));
+      const locationsInFolder = (locations || []).filter(loc => loc.folder === entity.folder && !hiddenIds.has(loc.id));
       if (!entity.LocationId && locationsInFolder.length > 0) {
         thingLocationId = String(locationsInFolder[0].id);
       }

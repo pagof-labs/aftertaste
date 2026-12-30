@@ -1,7 +1,9 @@
+const { getHiddenLocationIds } = require("../../../../brew/engine/adb/containers");
 const { Character } = require("../../../../brew/engine/adb/entities/character");
 const { Location } = require("../../../../brew/engine/adb/entities/location");
 const { LocationStatus } = require("../../../../brew/engine/adb/entities/location-status");
 const { LocationXLocation } = require("../../../../brew/engine/adb/entities/location-x-location");
+const { Thing } = require("../../../../brew/engine/adb/entities/thing");
 const { Word } = require("../../../../brew/engine/adb/entities/word");
 const story = require("../../../../brew/engine/game/story");
 const { changeLayer, placeLocations } = require("./location-layout");
@@ -24,10 +26,10 @@ function getExits() {
 
 /** Gives a position on the map of the builder to the locations which have none. See placeLocations */
 function updateLocationPositions() {
-  const inventoryIds = new Set(Character.findAll().map(({ InventoryId }) => InventoryId));
+  const hiddenIds = getHiddenLocationIds(Character.findAll(), Thing.findAll());
   const ids = Location.findAll()
     .map(({ id }) => id)
-    .filter((id) => !inventoryIds.has(id))
+    .filter((id) => !hiddenIds.has(id))
     .sort((a, b) => a - b);
   const map = { ids, exits: getExits(), startId: story.getMainCharacter()?.LocationId };
   story.locationPositions = placeLocations(map, story.locationPositions);

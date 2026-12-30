@@ -1,7 +1,7 @@
 // The search of the map and of the folders: the entities by their names and texts
 import { consequenceTypes } from "../../../../../aftertaste/brew/engine/adb/consequence-types.js";
 import { INITIAL_STATUS } from "../../../../../aftertaste/brew/engine/adb/inheritance.js";
-import { getInventoryIds } from "./utils.js";
+import { getContainersAround, getHiddenLocationIds } from "../../../../../aftertaste/brew/engine/adb/containers.js";
 
 /** Without the case and the accents. Only the Latin ones: the Japanese voicing marks make other letters */
 const fold = (text) =>
@@ -100,8 +100,8 @@ export function searchEntities(
     });
   };
 
-  const inventoryIds = getInventoryIds(characters);
-  const searchedLocations = withInventories ? locations : locations.filter(({ id }) => !inventoryIds.has(id));
+  const hiddenIds = getHiddenLocationIds(characters, things);
+  const searchedLocations = withInventories ? locations : locations.filter(({ id }) => !hiddenIds.has(id));
   return [
     ...search("location", searchedLocations, locationStatuses, "LocationId", ["description"]),
     ...search("character", characters, characterStatuses, "CharacterId", ["brief", "presence", "reference", "description"]),
@@ -114,10 +114,13 @@ export function searchEntities(
     .map(({ type, entity }) => ({ type, entity }));
 }
 
-/** The id, as a string, of the location where an entity is, or null. What is in an inventory is where its owner is */
-export function getSearchLocationId(type, entity, { characters }) {
+/**
+ * The id, as a string, of the location where an entity is, or null. What is in a thing is where the thing is, and what is
+ * in an inventory is where its owner is
+ */
+export function getSearchLocationId(type, entity, { characters, things }) {
   if (type === "location") return String(entity.id);
-  const id = entity.LocationId;
+  const id = (getContainersAround(entity.LocationId, things).at(-1) ?? entity).LocationId;
   const owner = id && characters.find(({ InventoryId }) => InventoryId === id);
   const locationId = owner ? owner.LocationId : id;
   return locationId ? String(locationId) : null;

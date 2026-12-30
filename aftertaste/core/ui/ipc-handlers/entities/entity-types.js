@@ -17,6 +17,7 @@
  * about them. After changing a row in any other way call `changed(type, row)`.
  */
 const { getEntityRepo } = require("../../../../brew/engine/adb/aftertaste-adb");
+const { CONTAINERS, isAccess, isInside } = require("../../../../brew/engine/adb/containers");
 const { INITIAL_STATUS, isInitial } = require("../../../../brew/engine/adb/inheritance");
 const { consequenceTypes } = require("../../../../brew/engine/adb/consequence-types");
 const { checkRules, conditionTypes, usesVariable } = require("../../../../brew/engine/adb/rule-types");
@@ -24,6 +25,7 @@ const { Character } = require("../../../../brew/engine/adb/entities/character");
 const { EntityFolder, normalizePath } = require("../../../../brew/engine/adb/entities/entity-folder");
 const { Location } = require("../../../../brew/engine/adb/entities/location");
 const { Text } = require("../../../../brew/engine/adb/entities/text");
+const { Thing } = require("../../../../brew/engine/adb/entities/thing");
 const { Variable } = require("../../../../brew/engine/adb/entities/variable");
 const { KIND_FLAGS, getKinds, hasKind } = require("../../../../brew/engine/adb/word-kinds");
 const { isSameName, normalizeName } = require("../../../../brew/engine/utils/entity-names");
@@ -143,6 +145,28 @@ function addFolder({ row, changed }) {
   if (folder) changed("entity-folder", folder);
 }
 
+/** Throws if a container has something inside, and says what */
+function checkEmpty({ name, ContentsId }) {
+  const names = ContentsId ? Thing.findAllByField("LocationId", ContentsId).map((other) => `"${other.name}"`) : [];
+  if (names.length > 0) throw new Error(`"${name}" is not empty: it contains ${names.join(", ")}`);
+}
+
+/** The checks of a thing about the containers. `data` have the final name, if it changes */
+function checkContainer(data, row) {
+  const container = (data.container === undefined ? row?.container : data.container) || null;
+  if (container && !CONTAINERS.includes(container)) throw new Error(`wrong container "${container}"`);
+  if (!container) {
+    if (row) checkEmpty(row);
+    return;
+  }
+  const name = Thing.contents(data.name ?? row?.name);
+  const isTaken = Location.findAll().some((other) => other.id !== row?.ContentsId && isSameName(other.name, name));
+  if (isTaken) throw new Error(`the contents need the name "${name}", but there is a location with this name`);
+  if (row && data.LocationId && isInside(Number(data.LocationId), row, Thing.findAll())) {
+    throw new Error(`"${row.name}" cannot be inside itself`);
+  }
+}
+
 const thing = {
   fields: {
     name: null,
@@ -151,15 +175,21 @@ const thing = {
     takeable: false,
     droppable: false,
     plural: false,
+    // the location with the contents follows it: ContentsId cannot be saved
+    container: null,
     builder_notes: null,
   },
   relations: [
     { name: "Location", type: "location" },
     { name: "Status", type: "thing-status" },
   ],
-  beforeSave: (data, row) => checkName("thing", data, row),
+  beforeSave(data, row) {
+    data = checkName("thing", data, row);
+    checkContainer(data, row);
+    return data;
+  },
   afterSave(context) {
-    const { row, before } = context;
+    const { row, before, remove, changed } = context;
     addFolder(context);
     if (!before) {
       addInitialStatus("thing", context);
@@ -167,10 +197,21 @@ const thing = {
     } else if (before.name !== row.name) {
       renameNameWord("thing", before.name, row.name, context);
     }
+    if (row.container) {
+      row.setContentsLocation();
+      changed("location", row.getContents());
+    } else if (row.ContentsId) {
+      const { ContentsId } = row;
+      row.setContents(null);
+      remove("location", ({ id }) => id === ContentsId);
+    }
   },
   deletable: true,
+  beforeDelete: checkEmpty,
   afterDelete(context) {
+    const { row, remove } = context;
     removeReferences("thing", context);
+    remove("location", ({ id }) => id === row.ContentsId);
     removeNameWord("thing", context.row.name, context);
   },
 };
@@ -194,6 +235,8 @@ const location = {
   beforeDelete({ id, name }) {
     const owner = Character.findAll().find((character) => character.InventoryId == id);
     if (owner) throw new Error(`"${name}" is the inventory of "${owner.name}"`);
+    const container = Thing.findByPredicate(({ ContentsId }) => ContentsId == id);
+    if (container) throw new Error(`"${name}" is where the contents of "${container.name}" are`);
     if (story.getMainCharacter()?.LocationId == id) throw new Error(`the main character is in "${name}"`);
   },
   afterDelete(context) {
@@ -213,6 +256,9 @@ const character = {
   ],
   beforeSave(data, row) {
     data = checkName("character", data, row);
+    if (data.LocationId && Thing.findByPredicate(({ ContentsId }) => ContentsId == data.LocationId)) {
+      throw new Error("a character cannot be inside a thing");
+    }
     if (data.name !== undefined && data.name !== row?.name) {
       const name = Character.inventory(data.name);
       const isTaken = Location.findAll().some((other) => other.id !== row?.InventoryId && isSameName(other.name, name));
@@ -302,6 +348,16 @@ const withNoImage = (type) => ({
     if (data.noImage && (data.label ?? row?.label) === INITIAL_STATUS) {
       throw new Error("the initial status does not inherit an image");
     }
+    return data;
+  },
+});
+
+/** What the player can do with the contents, if the thing is a container */
+const withContents = (type) => ({
+  ...type,
+  fields: { ...type.fields, contents: null },
+  beforeSave(data) {
+    if (data.contents && !isAccess(data.contents)) throw new Error(`wrong contents "${data.contents}"`);
     return data;
   },
 });
@@ -446,7 +502,7 @@ const entityTypes = Object.freeze({
   location,
   character,
 
-  "thing-status": createStatusType("thing", ["description"]),
+  "thing-status": withContents(createStatusType("thing", ["description"])),
   "location-status": withNoImage(createStatusType("location", ["description"], PAGES)),
   "character-status": createStatusType("character", ["brief", "presence", "reference", "description"], PAGES),
 

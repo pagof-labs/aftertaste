@@ -1,6 +1,6 @@
 # Containers
 
-Status: to do. Planned on 2026-12-30.
+Status: step 1 of the order below is done on 2026-12-30. Planned on the same day.
 
 ## Goal
 
@@ -52,8 +52,10 @@ other ids.
 A new file, `brew/engine/adb/containers.js`, with pure functions on plain rows, because the engine and the page need the same
 answers:
 
-- `getAccess(thing, status, initialStatus)` returns `"hidden"`, `"visible"` or `"reachable"`.
-- `isInside(thing, container, things)` follows the chain of the containers. It must stop also if the chain is a circle.
+- `getAccess(thing, status, initialStatus)` returns `"hidden"`, `"visible"` or `"reachable"`, or `null` if the thing is not a
+  container.
+- `getContainersAround(locationId, things)` follows the chain of the containers, from the inner to the outer one. It stops also if
+  the chain is a circle. `isInside(locationId, container, things)` uses it.
 - `getHiddenLocationIds(characters, things)`: the inventories and the contents. It replaces `getInventoryIds` of the page and
   the similar code of the worker.
 
@@ -155,8 +157,8 @@ says so.
 
 Each step can be committed alone, and leaves everything working.
 
-1. Data: fields, `containers.js`, hooks of `entity-types.js`, folders, hidden locations out of the map and the lists.
-2. Engine: names, reach, effects of what is carried, texts, and `take` without `from`. A chest prepared by the author is playable.
+1. (done) Data: fields, `containers.js`, hooks of `entity-types.js`, folders, hidden locations out of the map and the lists.
+2. Engine: names, reach, effects of what is carried, texts, the consequences which would put a container in itself, and `take` without `from`. A chest prepared by the author is playable.
 3. `put`, with the reserved words also for the existing stories.
 4. `take ... from`.
 5. Builder: form of the thing, of the statuses, and lists of the locations.

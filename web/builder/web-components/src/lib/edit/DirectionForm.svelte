@@ -2,7 +2,7 @@
 import InheritanceBadge from "./InheritanceBadge.svelte";
 import SelectWithNew from "./SelectWithNew.svelte";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
-import { getInventoryIds } from "../utils.js";
+import { getHiddenLocationIds } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
 
 // The choice of the list which is not a location
 const NO_EXIT = "no-exit";
@@ -23,10 +23,10 @@ let {
   isError = false
 } = $props();
 
-// Filter out inventory locations
-const inventoryIds = $derived(getInventoryIds(dataMap.get("character")));
+// Filter out the inventories and the contents of the things
+const hiddenIds = $derived(getHiddenLocationIds(dataMap.get("character"), dataMap.get("thing")));
 let availableLocations = $derived(
-  locations.filter(({ id }) => !inventoryIds.has(id))
+  locations.filter(({ id }) => !hiddenIds.has(id))
 );
 
 // Filter to only show "primary" verbs (not referencing a Canonical word)

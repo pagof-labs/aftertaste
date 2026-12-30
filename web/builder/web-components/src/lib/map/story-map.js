@@ -1,6 +1,6 @@
 // The locations and the exits of the open story, for the map
+import { getHiddenLocationIds } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
 import { INITIAL_STATUS, resolveInherited } from "../../../../../../aftertaste/brew/engine/adb/inheritance.js";
-import { getInventoryIds } from "../utils.js";
 
 // An exit with this verb needs only the direction, as one without a verb
 const DEFAULT_VERB = "go";
@@ -50,9 +50,9 @@ export function createStoryMap({ story, locations, locationStatuses, directions,
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
 
-  const inventoryIds = getInventoryIds(characters);
+  const hiddenIds = getHiddenLocationIds(characters, things);
   const shown = locations
-    .filter((location) => !inventoryIds.has(location.id) && positions[location.id])
+    .filter((location) => !hiddenIds.has(location.id) && positions[location.id])
     .map((location) => {
       const { x, y, layer } = positions[location.id];
       const statuses = locationStatuses

@@ -2,9 +2,6 @@ export function ucFirst(str) {
   return str.substring(0, 1).toUpperCase() + str.substring(1);
 }
 
-/** The ids of the locations which are the inventory of a character */
-export const getInventoryIds = (characters) => new Set((characters ?? []).map(({ InventoryId }) => InventoryId));
-
 /** Whether an entity is the main character of the story, which refers to it by name */
 export const isMainCharacter = (type, entity, story) =>
   type === "character" && Boolean(entity?.name) && entity.name === story?.mainCharacterName;

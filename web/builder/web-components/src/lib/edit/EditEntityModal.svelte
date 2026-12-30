@@ -7,7 +7,8 @@
 import { saveChanges, saveEntity } from "../../../../core/entities/entity-utils.js";
 import EntityIcon from "../EntityIcon.svelte";
 import { mapFocus } from "../map/map-focus.svelte.js";
-import { getInventoryIds, hideEditModal, isMainCharacter, setEditModalSize } from "../utils.js";
+import { getHiddenLocationIds } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
+import { hideEditModal, isMainCharacter, setEditModalSize } from "../utils.js";
 import { REPLACE_FORM_EVENT } from "./form-utils.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 
@@ -36,9 +37,11 @@ const current = $derived(
 $effect(() => setEditModalSize(modalSizeClass(type)));
 let entityId = $derived(current?.id);
 
-// The inventories and the new locations are not on the map
+// The inventories, the contents of the things and the new locations are not on the map
 const isOnMap = $derived(
-  type === "location" && !getInventoryIds(characters).has(current?.id) && Boolean(story?.locationPositions?.[current?.id])
+  type === "location" &&
+    !getHiddenLocationIds(characters, things).has(current?.id) &&
+    Boolean(story?.locationPositions?.[current?.id])
 );
 
 function modalSizeClass(type) {

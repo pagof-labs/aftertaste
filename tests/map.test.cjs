@@ -677,3 +677,32 @@ test("search: the inventories are not found, and what they contain is where thei
   assert.equal(getId("thing", nail), "3");
   assert.equal(getId("thing", nowhere), null);
 });
+
+test("containers: their hidden locations are not on the map, and are not found by the search", () => {
+  const rows = {
+    locations: [
+      { id: 1, name: "hall" },
+      { id: 2, name: "chest contents" },
+      { id: 3, name: "bag contents" },
+      { id: 4, name: "hero inventory" },
+    ],
+    characters: [{ id: 1, name: "hero", LocationId: 1, InventoryId: 4 }],
+    things: [
+      { id: 1, name: "chest", LocationId: 1, ContentsId: 2 },
+      { id: 2, name: "bag", LocationId: 2, ContentsId: 3 },
+      { id: 3, name: "coin", LocationId: 3 },
+      { id: 4, name: "box", LocationId: 4, ContentsId: 5 },
+      { id: 5, name: "ring", LocationId: 5 },
+    ],
+    locationStatuses: [],
+  };
+  const positions = Object.fromEntries([1, 2, 3, 4].map((id) => [id, { x: id, y: 0, layer: 0 }]));
+  const map = createStoryMap({ ...rows, story: { locationPositions: positions }, directions: [], words: [] });
+  assert.deepEqual(map.locations.map(({ name }) => name), ["hall"]);
+
+  const find = (query, options) => searchEntities(query, rows, options).map(({ entity }) => entity.name);
+  assert.deepEqual(find("contents"), []);
+  assert.deepEqual(find("contents", { withInventories: true }), ["bag contents", "chest contents"]);
+  // where the outermost container is, also if a character carries it
+  for (const id of [2, 3, 5]) assert.equal(getSearchLocationId("thing", rows.things[id - 1], rows), "1");
+});

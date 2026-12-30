@@ -1,7 +1,9 @@
 const { getEntityRepo } = require("../../../../brew/engine/adb/aftertaste-adb");
+const { getContainersAround } = require("../../../../brew/engine/adb/containers");
 const { Character } = require("../../../../brew/engine/adb/entities/character");
 const { normalizePath } = require("../../../../brew/engine/adb/entities/entity-folder");
 const { Location } = require("../../../../brew/engine/adb/entities/location");
+const { Thing } = require("../../../../brew/engine/adb/entities/thing");
 const { mapReferences } = require("../../../../brew/engine/adb/rule-types");
 const { LocationStatus } = require("../../../../brew/engine/adb/entities/location-status");
 const story = require("../../../../brew/engine/game/story");
@@ -126,11 +128,17 @@ function deleteFolder(path, changes) {
   const isInside = (other) => `${normalizePath(other)}/`.startsWith(`${root}/`);
   const findInside = (type) => getEntityRepo(type).findAllByPredicate(({ folder }) => isInside(folder));
 
-  // the locations go last: the words of the things depend on them, and the inventories are deleted with the characters
-  for (const type of ["thing", "character"]) for (const { id } of findInside(type)) deleteRow(type, id, changes);
+  // the contents before their container, which must be empty: if some are in another folder, nothing is deleted
+  const getDepth = ({ LocationId }) => getContainersAround(LocationId, Thing.findAll()).length;
+  const things = findInside("thing").map((thing) => ({ id: thing.id, depth: getDepth(thing) }));
+  for (const { id } of things.sort((a, b) => b.depth - a.depth)) deleteRow("thing", id, changes);
+  // the locations go last: the words of the things depend on them, and the hidden ones are deleted with their owners
+  for (const { id } of findInside("character")) deleteRow("character", id, changes);
   for (const { id } of findInside("location")) {
-    const owner = Character.findAll().find((character) => character.InventoryId == id);
-    // the inventory of a character which is in another folder goes there
+    const owner =
+      Character.findByPredicate(({ InventoryId }) => InventoryId == id) ??
+      Thing.findByPredicate(({ ContentsId }) => ContentsId == id);
+    // the inventory of a character which is in another folder goes there, and so do the contents of a thing
     if (owner) writeRow("location", { id, folder: owner.folder }, changes);
     else deleteRow("location", id, changes);
   }

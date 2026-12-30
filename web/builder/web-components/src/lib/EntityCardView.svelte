@@ -7,7 +7,7 @@
 import EntityListCard from "./EntityListCard.svelte";
 import { onMount } from 'svelte';
 import { createReactivePreference } from './preferences-reactive.js';
-import { getInventoryIds } from './utils.js';
+import { getHiddenLocationIds } from '../../../../../aftertaste/brew/engine/adb/containers.js';
 
 let {
   loading = false,
@@ -62,9 +62,9 @@ onMount(() => {
   };
 });
 
-// Filter function for inventory locations
-const inventoryIds = $derived(getInventoryIds(characters));
-const isInventoryLocation = ({ id }) => inventoryIds.has(id);
+// Filter function for the inventories and the contents of the things
+const hiddenIds = $derived(getHiddenLocationIds(characters, things));
+const isHiddenLocation = ({ id }) => hiddenIds.has(id);
 
 // Filter locations based on preference
 const filteredLocations = $derived.by(() => {
@@ -72,7 +72,7 @@ const filteredLocations = $derived.by(() => {
   if (showInventoryLocations) {
     return locationsArray;
   }
-  return locationsArray.filter(loc => !isInventoryLocation(loc));
+  return locationsArray.filter(loc => !isHiddenLocation(loc));
 });
 
 const locationEdit = (entity) => {

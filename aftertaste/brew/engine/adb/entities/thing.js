@@ -6,6 +6,7 @@ const { ADBDeltableEntityDecorator } = require("../abstractions/adb-deltable-ent
 const { addInitialStatusGetter, findAllEffective } = require("../abstractions/adb-inheriting-status-decorator");
 const { ThingStatus } = require("./thing-status");
 const { ThingStatusPossibility } = require("./thing-status-possibility");
+const { normalizeName } = require("../../utils/entity-names");
 const { mainLog } = require("../../utils/log");
 
 class ThingDefinition extends ADBComplementEntityDefinition {
@@ -20,6 +21,7 @@ class ThingDefinition extends ADBComplementEntityDefinition {
     columns.takeable = DataTypes.BOOLEAN;
     columns.droppable = DataTypes.BOOLEAN;
     columns.plural = DataTypes.BOOLEAN;
+    columns.container = DataTypes.STRING; // see containers.js
     columns.builder_notes = DataTypes.TEXT;
 
     return columns;
@@ -39,6 +41,7 @@ const Thing = new ThingDefinition().createTable();
 
 // Define associations
 Thing.belongsTo(Location);
+Thing.belongsTo(Location, { as: "Contents" });
 Thing.belongsTo(ThingStatus, { as: "Status" });
 ThingStatus.belongsTo(Thing);
 addInitialStatusGetter(ThingStatus, "ThingId");
@@ -75,12 +78,24 @@ Thing.prototype.toDelta = function () {
   delete ret.builder_notes;
   delete ret.StatusId;
   delete ret.LocationId;
+  delete ret.ContentsId;
   ret.className = this.constructor.name;
   const status = this.getStatus();
   ret.statusLabel = status ? status.label : null;
   const location = this.getLocation();
   ret.locationName = location ? location.name : null;
   return ret;
+};
+
+/** The name of the hidden location with what a container contains */
+Thing.contents = (name) => `${normalizeName(name)} contents`;
+
+/** Creates the hidden location of a container if it is missing, and gives it the name and the folder of the thing */
+Thing.prototype.setContentsLocation = function () {
+  const values = { name: Thing.contents(this.name), folder: this.folder || null, protected: true };
+  const location = this.getContents();
+  if (location) location.update(values);
+  else this.setContents(Location.create(values));
 };
 
 Thing.findAllByLocation = (location, visible = null, takeable = null) => {

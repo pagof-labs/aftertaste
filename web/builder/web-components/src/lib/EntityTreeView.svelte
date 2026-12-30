@@ -10,7 +10,8 @@ import { saveChanges } from "../../../core/entities/entity-utils.js";
 import EntityButton from './EntityButton.svelte';
 import EntityIcon from './EntityIcon.svelte';
 import { getStatusTexts, isEmptyQuery, searchEntities } from './entity-search.js';
-import { getInventoryIds, sortEntities } from './utils.js';
+import { getHiddenLocationIds } from '../../../../../aftertaste/brew/engine/adb/containers.js';
+import { sortEntities } from './utils.js';
 import { onMount } from 'svelte';
 import { createReactivePreference } from './preferences-reactive.js';
 
@@ -78,9 +79,9 @@ onMount(() => {
   };
 });
 
-// Filter function for inventory locations
-const inventoryIds = $derived(getInventoryIds(charactersArray));
-const isInventoryLocation = ({ id }) => inventoryIds.has(id);
+// Filter function for the inventories and the contents of the things
+const hiddenIds = $derived(getHiddenLocationIds(charactersArray, thingsArray));
+const isHiddenLocation = ({ id }) => hiddenIds.has(id);
 
 // Filter for words (exclude reserved and protected ones based on the preferences)
 // A word which is both reserved and protected is shown only if both preferences are enabled
@@ -130,7 +131,7 @@ const clearSearch = () => {
 
 // What is shown: the functions which change the folders need all the entities instead
 const shownLocations = $derived(
-  filterFound("location", showInventoryLocations ? locationsArray : locationsArray.filter((loc) => !isInventoryLocation(loc)))
+  filterFound("location", showInventoryLocations ? locationsArray : locationsArray.filter((loc) => !isHiddenLocation(loc)))
 );
 const shownThings = $derived(filterFound("thing", thingsArray));
 const shownCharacters = $derived(filterFound("character", charactersArray));
@@ -349,10 +350,10 @@ const addSubfolder = async (parentFolderPath, event = null) => {
 const describeContents = (folderPath) => {
   const isInside = (path) => (path || "").startsWith(`${folderPath}/`);
   const count = (entities) => entities.filter(({ folder }) => folder === folderPath || isInside(folder)).length;
-  // the inventories follow their characters
+  // the hidden ones follow their characters and things
   return Object.entries({
     subfolder: new Set(entityFoldersArray.map(({ path }) => path).filter(isInside)).size,
-    location: count(locationsArray.filter(({ id }) => !inventoryIds.has(id))),
+    location: count(locationsArray.filter(({ id }) => !hiddenIds.has(id))),
     thing: count(thingsArray),
     character: count(charactersArray),
   })
