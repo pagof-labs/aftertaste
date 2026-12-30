@@ -295,10 +295,13 @@ from `money`, with the text "You have {money} coins left.". Both need the condit
 second one, choose "Add with same conditions": the form shows them together. Write "Otherwise, answer" in only one of them.
 "Edit conditions" changes the conditions of all of them at once.
 
-If the conditions stop all that an action can do, the action fails: the game prints the text in "Otherwise, answer" or, without
-it, "You can't do that.". Nothing changes, so a sword which cannot be paid is not taken by `take sword` either. Only `examine`
-always describes the thing, and then adds that text. If another consequence of the same action can happen, the action
-succeeds, and that text is not printed.
+If the conditions of a consequence are false, the game prints its "Otherwise, answer", also when other consequences of the same
+action happen: those texts come first. It prints nothing if the target of the consequence is in another status, for example when
+the sword is already `sold`.
+
+If the conditions stop all that an action can do, the action fails: the game prints only those texts or, if there are none, "You
+can't do that.". Nothing changes, so a sword which cannot be paid is not taken by `take sword` either. Only `examine` always
+describes the thing, and then adds those texts.
 
 The conditions are checked before any consequence of the action happens: they do not see the money which the action spends.
 

@@ -154,10 +154,38 @@ test("a consequence can still depend on the status set by a previous one", async
   assert.ok((await play("buy sword")).includes("Second."));
 });
 
-test("the other consequences of the action still happen, without the otherwise text", async () => {
+test("the otherwise text is printed also if other consequences of the action happen", async () => {
   await add(ids.buy, { conditions: atLeast(100), otherwiseText: "Too expensive." });
   await add(ids.buy, { afterText: "The shopkeeper smiles." });
+  assert.deepEqual((await play("buy sword")).slice(1), ["Too expensive.", "The shopkeeper smiles."]);
+});
+
+test("each group of conditions has its own otherwise text", async () => {
+  const below = (value) => [{ ...atLeast(value)[0], operator: "<" }];
+  const onRoom = (data) => save("zero-location-on-variable", { ActionId: ids.count, StatusId: ids.room, ...data });
+  const change = { VariableId: ids.money, operator: "+", value: 10 };
+  await onRoom({ ...change, conditions: below(20), afterText: "Improving.", otherwiseText: "Good enough." });
+  await onRoom({ ...change, conditions: atLeast(20), afterText: "Bravo.", otherwiseText: "Muffled." });
+  await onRoom({ ...change, conditions: atLeast(100), otherwiseText: "Not famous." });
+  assert.deepEqual((await play("count")).slice(1), ["Muffled.", "Not famous.", "Improving."]);
+  assert.equal(money(), 25);
+  assert.deepEqual((await play("count")).slice(1), ["Good enough.", "Not famous.", "Bravo."]);
+  assert.equal(money(), 35);
+});
+
+test("the otherwise text of a target in the wrong status is not printed when the action succeeds", async () => {
+  await add(ids.buy, { BeforeStatusId: ids.swordSold, conditions: atLeast(100), otherwiseText: "No." });
+  await add(ids.buy, { afterText: "The shopkeeper smiles." });
   assert.deepEqual((await play("buy sword")).slice(1), ["The shopkeeper smiles."]);
+});
+
+test("a verb with two names prints the otherwise text and what happens", async () => {
+  const action = { ActionId: ids.swap, PrepositionId: ids.with, ComplementStatusId: ids.sword };
+  const effects = { ...action, SupplementStatusId: ids.purse, ...spend(5) };
+  await save("thing-thing-on-variable", { ...effects, conditions: atLeast(100), otherwiseText: "No." });
+  await save("thing-thing-on-variable", { ...effects, afterText: "Swapped." });
+  assert.deepEqual((await play("swap sword with purse")).slice(1), ["No.", "Swapped."]);
+  assert.equal(money(), 10);
 });
 
 test("a target in any status can have conditions, and one in the wrong status does not refuse the action", async () => {

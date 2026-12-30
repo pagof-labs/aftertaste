@@ -177,6 +177,8 @@ session, which ends when either tab ends it or disappears: `live-link.js` uses a
 
 - Every commit with a change that players, authors or engineers can notice also adds it to `CHANGELOG.md`, under `## [Unreleased]`: do it before committing, also when the user only asks to commit, and check that the changes already committed since the last tag are there too.
   - Use the headings of the released versions (`### Added`, `### Changed`, `### Removed`, `### Fixed`, `### Security`), creating those which are missing. Describe what the reader notices, not the code, and start with `Builder:` or `Game:` if it concerns only one page. If a change modifies something which is still unreleased, update its entry instead of adding another one.
+  - Keep each entry compact: one sentence of 20 words at most. Add the details to `README.md` only if they are
+    relevant for players, authors or developers; otherwise leave them out.
   - Leave out what nobody notices, such as refactoring, tests and small restyling.
   - Never add the heading of a version by hand: `npm version` moves what is under "Unreleased" to the new version (`scripts/release-changelog.js`), so an empty section makes an empty release. Do not add new changes to a version which has a tag.
 - `web/` uses ES modules, with Svelte 5 runes in `web/builder/web-components/`. The engine in `aftertaste/` uses CommonJS (`require`/`exports`), which `web/` can import by name. Page UI uses jQuery and Bootstrap 5, which are in `web/vendor/`: never edit those files, and never load anything from other sites, because the pages must work without the network.

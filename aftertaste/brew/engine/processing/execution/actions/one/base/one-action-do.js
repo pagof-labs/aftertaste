@@ -56,7 +56,7 @@ class OneActionDo extends OneActionExecutor {
     if (plan.isRefused) return this.refusedResults(plan.texts);
     this.executeVerb();
     if (hasConsequences(consequences)) this.doable = true;
-    const { refresh, texts, transition, finale } = applyConsequences(plan.consequences);
+    const { refresh, texts, transition, finale } = applyConsequences(plan);
 
     let results = null;
     if (this.doable) {

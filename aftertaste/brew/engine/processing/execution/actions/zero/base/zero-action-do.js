@@ -48,7 +48,7 @@ class ZeroActionDo extends ZeroActionExecutor {
 
     const plan = planConsequences(consequences);
     if (plan.isRefused) return this.refusedResults(plan.texts);
-    const { texts, ...changes } = applyConsequences(plan.consequences);
+    const { texts, ...changes } = applyConsequences(plan);
     const results = this.buildResults({ success: true, feedback: this.doneFeedback(), ...changes });
     results.texts.push(...texts);
     return results;

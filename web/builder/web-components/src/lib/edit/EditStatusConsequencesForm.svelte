@@ -257,7 +257,7 @@ const addToActionOf = (c, data = {}) => {
   isActionFixed = !c.form && !pendingChanges.getWordError(c.ActionId);
 };
 
-/** Without the "otherwise" text: the game needs it only once */
+/** Without the "otherwise" text: one is enough for the same conditions */
 const handleAddWithSameConditions = (c) => {
   addToActionOf(c, { conditions: toForm(c).conditions });
   areConditionsFixed = !c.conditions.some(({ VariableId }) => pendingChanges.getVariableError(VariableId));

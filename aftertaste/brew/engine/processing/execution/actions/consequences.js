@@ -111,8 +111,8 @@ const game = { getValue: (id) => Variable.findById(id)?.value };
  * spends the money must not make the conditions of the next ones false
  * @param {Object<string, Object[]>} consequences - By type of the target
  * @returns {{ isRefused: boolean, texts: string[], consequences: Object<string, Object[]> }} The consequences without those
- *   whose conditions are false. If nothing else can happen now the action is refused, and `texts` has the reasons which the
- *   author wrote: then nothing must be applied
+ *   whose conditions are false, and in `texts` what the author wrote for these, which is always printed. If nothing else can
+ *   happen now the action is refused: then nothing must be applied
  */
 exports.planConsequences = (consequences) => {
   const allowed = {};
@@ -140,14 +140,14 @@ exports.planConsequences = (consequences) => {
 
 /**
  * Applies the consequences whose target is in the right status, or can be in any
- * @param {Object<string, Object[]>} consequences - By type of the target, from planConsequences
+ * @param {{ texts: string[], consequences: Object<string, Object[]> }} plan - From planConsequences, if it is not refused
  * @returns {{ refresh: boolean, texts: string[], transition: TextGroup|null, finale: TextGroup|null }} refresh is true if
- *   the location must be described again
+ *   the location must be described again. The texts of the false conditions are before those of what happens
  */
-exports.applyConsequences = (consequences) => {
+exports.applyConsequences = ({ texts, consequences }) => {
   const mainCharacter = story.getMainCharacter();
   const locationId = mainCharacter.LocationId;
-  const results = { refresh: false, texts: [], transition: null, finale: null };
+  const results = { refresh: false, texts: [...texts], transition: null, finale: null };
 
   for (const { target, getEntity, isReady, apply } of TARGETS) {
     for (const action of consequences[target]) {

@@ -88,7 +88,7 @@ class TwoActionDo extends TwoActionExecutor {
     const plan = planConsequences(consequences);
     if (plan.isRefused) return this.refusedResults(plan.texts);
     if (hasConsequences(consequences)) this.doable = true;
-    const { refresh, texts, transition, finale } = applyConsequences(plan.consequences);
+    const { refresh, texts, transition, finale } = applyConsequences(plan);
 
     let results = null;
     if (this.doable) {
