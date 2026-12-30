@@ -1,7 +1,10 @@
+const { isInside } = require("../../../adb/containers");
+const { Thing } = require("../../../adb/entities/thing");
 const { Variable } = require("../../../adb/entities/variable");
 const { retargetThis } = require("../../../adb/inheritance");
 const { conditionTypes, variableOperations } = require("../../../adb/rule-types");
 const story = require("../../../game/story");
+const { mainLog, LogLevel } = require("../../../utils/log");
 
 /**
  * The consequences of an action which an entity has: those of its current status or, if it has none for this action, those
@@ -38,7 +41,12 @@ const applyConsequenceOnThing = (action, before) => {
   }
   const toLocation = action.getToLocation();
   if (toLocation != null) {
-    before.setLocation(toLocation);
+    // the author cannot always foresee it: the container may have been put in this thing during the game
+    if (isInside(toLocation.id, before, Thing.findAll())) {
+      mainLog(LogLevel.WARNING, `A consequence would put "${before.name}" inside itself: it is not moved`);
+    } else {
+      before.setLocation(toLocation);
+    }
   }
   if (action.afterVisibility != null) {
     before.update({ visible: action.afterVisibility });

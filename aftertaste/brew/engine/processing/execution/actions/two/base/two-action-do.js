@@ -17,6 +17,7 @@ const { WordEntityType } = require("../../../../../adb/entities/word");
 const story = require("../../../../../game/story");
 const { mainLog } = require("../../../../../utils/log");
 const { findConsequences, hasConsequences, planConsequences, applyConsequences } = require("../../consequences");
+const { describeRevealed, findHiddenContainers } = require("../../one/base/one-action-do");
 const { TwoActionExecutor } = require("./two-action-executor");
 
 class TwoActionEntityMap {
@@ -88,6 +89,7 @@ class TwoActionDo extends TwoActionExecutor {
     const plan = planConsequences(consequences);
     if (plan.isRefused) return this.refusedResults(plan.texts);
     if (hasConsequences(consequences)) this.doable = true;
+    const hidden = findHiddenContainers([this.complement, this.supplement]);
     const { refresh, texts, transition, finale } = applyConsequences(plan);
 
     let results = null;
@@ -109,7 +111,7 @@ class TwoActionDo extends TwoActionExecutor {
         style: terminalStyles.ERROR,
       });
     }
-    results.texts.push(...texts);
+    results.texts.push(...texts, ...describeRevealed(this.subject, hidden, refresh));
     return results;
   }
 

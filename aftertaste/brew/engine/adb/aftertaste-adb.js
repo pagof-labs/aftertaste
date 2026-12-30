@@ -114,13 +114,9 @@ Location.prototype.getDescription = function () {
   }
   let thingsHere = Thing.findAllByLocation(this, true, true);
   if (thingsHere.length > 0) {
-    let sep = "";
-    let listBuilder = "";
-    for (let thing of thingsHere) {
-      listBuilder += sep + thing.getListCanonical();
-      sep = i18n.__("_comma") + i18n.__("_space");
-    }
-    builder += "\n" + i18n.__("you_see", listBuilder) + i18n.__("_fullstop");
+    builder += "\n" + i18n.__("you_see", Thing.describeList(thingsHere)) + i18n.__("_fullstop");
   }
+  // also of the things which cannot be taken, which are only in the description
+  for (const line of Thing.describeContents(Thing.findAllByLocation(this, true))) builder += "\n" + line;
   return builder;
 };

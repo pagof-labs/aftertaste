@@ -8,9 +8,12 @@ const { ThingOnLocation } = require("../../../../../adb/entities/thing-on-locati
 const { ThingOnThing } = require("../../../../../adb/entities/thing-on-thing");
 const { variableConsequences } = require("../../../../../adb/entities/variable-consequences");
 const { WordEntityType } = require("../../../../../adb/entities/word");
+const { ACCESS } = require("../../../../../adb/containers");
+const { Thing } = require("../../../../../adb/entities/thing");
 const story = require("../../../../../game/story");
 const { mainLog } = require("../../../../../utils/log");
 const { findConsequences, hasConsequences, planConsequences, applyConsequences } = require("../../consequences");
+const { findNameable } = require("../../../../parsing/names");
 const { OneActionExecutor } = require("./one-action-executor");
 
 /** The entities of the consequences, by type of the complement and of the target */
@@ -28,6 +31,25 @@ const CONSEQUENCES = {
     variable: variableConsequences.CharacterOnVariable,
   },
 };
+
+/** Which of the entities are containers whose contents are hidden, before an action which can show them */
+const findHiddenContainers = (entities) =>
+  entities.filter((entity) => entity instanceof Thing && entity.getContentsAccess() === ACCESS.hidden);
+
+/**
+ * What the player discovers in the containers which an action has opened
+ * @param {Object} subject - The main character
+ * @param {Thing[]} hidden - From findHiddenContainers
+ * @param {boolean} refresh - Whether the location is described again, with the contents of what is not carried
+ * @returns {string[]}
+ */
+function describeRevealed(subject, hidden, refresh) {
+  if (hidden.length === 0) return [];
+  // the action can also have moved or hidden them
+  const nameable = findNameable(subject);
+  const isShown = (thing) => nameable.some(({ entity, isCarried }) => entity === thing && (isCarried || !refresh));
+  return Thing.describeContents(hidden.filter(isShown), true);
+}
 
 class OneActionDo extends OneActionExecutor {
   constructor(terminal, wordMap, toBeConfirmed) {
@@ -54,6 +76,7 @@ class OneActionDo extends OneActionExecutor {
       : { thing: [], location: [], character: [], variable: [] };
     const plan = planConsequences(consequences);
     if (plan.isRefused) return this.refusedResults(plan.texts);
+    const hidden = findHiddenContainers([this.complement]);
     this.executeVerb();
     if (hasConsequences(consequences)) this.doable = true;
     const { refresh, texts, transition, finale } = applyConsequences(plan);
@@ -77,8 +100,13 @@ class OneActionDo extends OneActionExecutor {
         style: terminalStyles.ERROR,
       });
     }
-    results.texts.push(...texts);
+    results.texts.push(...texts, ...this.describeRevealed(hidden, refresh));
     return results;
+  }
+
+  /** The lines about the contents which were hidden before the action */
+  describeRevealed(hidden, refresh) {
+    return describeRevealed(this.subject, hidden, refresh);
   }
 
   /** What the verb does by itself, before the consequences. It is not called if their conditions stop the action */
@@ -94,3 +122,5 @@ class OneActionDo extends OneActionExecutor {
 }
 
 exports.OneActionDo = OneActionDo;
+exports.findHiddenContainers = findHiddenContainers;
+exports.describeRevealed = describeRevealed;

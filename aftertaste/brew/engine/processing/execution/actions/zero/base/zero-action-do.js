@@ -15,7 +15,7 @@ class ZeroActionDo extends ZeroActionExecutor {
     return super.buildPossibilityCheckResults(possibility);
   }
 
-  /** Those of the location, of the inventory and of the main character, as for the possibilities. All of them apply */
+  /** Those of the location, of what is carried and of the main character, as for the possibilities. All of them apply */
   findConsequences() {
     const verbCanonical = this.verb.getCanonical();
     const find = (owner) => {
@@ -29,7 +29,7 @@ class ZeroActionDo extends ZeroActionExecutor {
     };
     const owners = [
       this.subject.getLocation(),
-      ...Thing.findAllByWhere({ LocationId: this.subject.getInventory().id }),
+      ...Thing.findAllCarried(this.subject.getInventory()),
       this.subject,
     ];
     const found = owners.filter((owner) => owner.getStatus()).map(find);

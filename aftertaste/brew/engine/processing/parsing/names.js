@@ -8,6 +8,7 @@
 const { i18n } = require("../../../../core/i18n");
 const { Character } = require("../../adb/entities/character");
 const { Location } = require("../../adb/entities/location");
+const { ACCESS } = require("../../adb/containers");
 const { Thing } = require("../../adb/entities/thing");
 const { Word, WordEntityType, WordPosition, WordType } = require("../../adb/entities/word");
 const { KINDS, hasKind } = require("../../adb/word-kinds");
@@ -60,15 +61,39 @@ function createNameOf(entity) {
   return word ? createName(word, entity) : null;
 }
 
-/** The entities which the main character can name, in the order in which they are looked for */
+/** An entity which can be named: see findNameable */
+const createNameable = (entity, place) => ({
+  entity,
+  isInInventory: false,
+  isCarried: false,
+  isReachable: true,
+  ...place,
+});
+
+/** A thing, followed by its visible contents, also those inside other containers */
+function withContents(thing, place = {}) {
+  const nameable = createNameable(thing, place);
+  const contentsPlace = {
+    isCarried: nameable.isCarried,
+    isReachable: nameable.isReachable && thing.getContentsAccess() === ACCESS.reachable,
+  };
+  return [nameable, ...thing.findVisibleContents().flatMap((other) => withContents(other, contentsPlace))];
+}
+
+/**
+ * The entities which the main character can name, in the order in which they are looked for
+ * @returns {Array<{ entity: Object, isInInventory: boolean, isCarried: boolean, isReachable: boolean }>} isInInventory is true
+ *   only for what is directly in the inventory, and isCarried also for what is in a carried container. What is not
+ *   reachable, as in a glass case, can only be examined
+ */
 function findNameable(subject) {
   const inLocation = Thing.findAllByWhere({ LocationId: subject.LocationId, visible: true });
   const inInventory = Thing.findAllByWhere({ LocationId: subject.getInventory().id, visible: true });
   const characters = Character.findAllByWhere({ LocationId: subject.LocationId, visible: true });
   return [
-    ...inLocation.map((entity) => ({ entity, isInInventory: false })),
-    ...inInventory.map((entity) => ({ entity, isInInventory: true })),
-    ...characters.map((entity) => ({ entity, isInInventory: false })),
+    ...inLocation.flatMap((entity) => withContents(entity)),
+    ...inInventory.flatMap((entity) => withContents(entity, { isInInventory: true, isCarried: true })),
+    ...characters.map((entity) => createNameable(entity)),
   ];
 }
 
@@ -106,25 +131,26 @@ function addLabels(candidates) {
  * @param {Object} name - See createName
  * @param {Character} subject - The main character
  * @param {string} [position] - Where the verb needs it to be: see WordPosition
- * @returns {Array<{ entity: Object, isInInventory: boolean, label?: string }>} None if it is not here, and more than one
- *   if the player must choose
+ * @returns {Object[]} As those of findNameable, also with a `label` if the player must choose. None if it is not here
  */
 function findCandidates(name, subject, position) {
   const nameable = findNameable(subject);
   const location = subject.getLocation();
   if (name.chosen) {
-    if (isSame(name.chosen, location)) return [{ entity: location, isInInventory: false }];
+    if (isSame(name.chosen, location)) return [createNameable(location)];
     return nameable.filter(({ entity }) => isSame(entity, name.chosen));
   }
 
   const matching = match(name, nameable);
-  const isInPosition = ({ isInInventory }) => !position || isInInventory === (position === WordPosition.inventory);
+  // what is in a carried bag can be dropped, and also taken out of it
+  const isInPosition = ({ isInInventory, isCarried }) =>
+    !position || (position === WordPosition.inventory ? isCarried : !isInInventory);
   // the wrong position is an error, but it must be about the right thing
   const inPosition = matching.filter(isInPosition);
   const found = inPosition.length > 0 ? inPosition : matching;
   if (found.length > 0) return found.length > 1 ? addLabels(found) : found;
 
-  return isNameOf(name, location) ? [{ entity: location, isInInventory: false }] : [];
+  return isNameOf(name, location) ? [createNameable(location)] : [];
 }
 
 /** The name to use in the replies: what the player typed, unless it can mean something else too */

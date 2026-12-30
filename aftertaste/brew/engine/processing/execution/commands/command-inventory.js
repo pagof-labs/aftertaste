@@ -10,7 +10,6 @@ class CommandInventory extends Executor {
   }
 
   async execute() {
-    let sep = i18n.__("_space");
     let builder = "";
 
     builder += i18n.__("you_currently_own");
@@ -18,11 +17,8 @@ class CommandInventory extends Executor {
     if (inventoryList.length == 0) {
       builder += "\n   - " + i18n.__("nothing") + " -";
     } else {
-      for (let thing of inventoryList) {
-        builder += sep + thing.getListCanonical();
-        sep = i18n.__("_comma") + i18n.__("_space");
-      }
-      builder += i18n.__("_fullstop");
+      builder += i18n.__("_space") + Thing.describeList(inventoryList) + i18n.__("_fullstop");
+      for (const line of Thing.describeContents(inventoryList)) builder += "\n" + line;
     }
 
     return this.buildResults({ success: true, feedback: builder });

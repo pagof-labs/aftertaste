@@ -1,6 +1,6 @@
 # Containers
 
-Status: step 1 of the order below is done on 2026-12-30. Planned on the same day.
+Status: steps 1 and 2 of the order below are done on 2026-12-30. Planned on the same day.
 
 ## Goal
 
@@ -17,7 +17,7 @@ the condition on where a thing is, and the variables which can be taken, which h
 | ------------------------------------------- | ------------------------------------------------------------------------ |
 | description of the location                 | a line for each container with visible contents: "In the chest: a lamp." |
 | `open chest`, or any other action           | the same line, if the action made the contents visible                   |
-| `examine chest`                             | the description, then the same line, or "The chest is empty."            |
+| `examine chest`                             | the description, then the same line, or "There is nothing in the chest." |
 | `inventory`                                 | the things, then the same line for the containers which are carried      |
 | `take lamp`                                 | also takes it from a container, if the contents can be reached           |
 | `take lamp from chest`                      | the same, but only from the chest                                        |
@@ -97,8 +97,8 @@ inventory is visible.
 lines of the contents, also of the containers inside the others. It lists all the visible things, not only the takeable ones
 as "You see" does: nothing else tells that they are there.
 
-`OneActionDo` and `TwoActionDo` compare the access of the complement before and after the consequences. If its contents were
-hidden and now are not, they add the line after the texts of the author, unless the location is described again anyway.
+`OneActionDo` and `TwoActionDo` compare the access of the complement, and of the supplement, before and after the consequences. If its contents were
+hidden and now are not, they add the line, or "There is nothing in the chest.", after the texts of the author, unless the location is described again anyway.
 
 The new messages go in both `core/translations/*.json`.
 
@@ -158,7 +158,7 @@ says so.
 Each step can be committed alone, and leaves everything working.
 
 1. (done) Data: fields, `containers.js`, hooks of `entity-types.js`, folders, hidden locations out of the map and the lists.
-2. Engine: names, reach, effects of what is carried, texts, the consequences which would put a container in itself, and `take` without `from`. A chest prepared by the author is playable.
+2. (done) Engine: names, reach, effects of what is carried, texts, the consequences which would put a container in itself, and `take` without `from`. A chest prepared by the author is playable.
 3. `put`, with the reserved words also for the existing stories.
 4. `take ... from`.
 5. Builder: form of the thing, of the statuses, and lists of the locations.

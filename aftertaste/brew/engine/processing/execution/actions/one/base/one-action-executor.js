@@ -10,7 +10,7 @@ const { askWhichOne, findCandidates, getReplyName } = require("../../../../parsi
 class OneActionExecutor extends ZeroActionExecutor {
   cName;
   complement;
-  complementIsInInventory;
+  complementPlace;
   complementReference;
 
   constructor(terminal, wordMap, toBeConfirmed) {
@@ -20,7 +20,8 @@ class OneActionExecutor extends ZeroActionExecutor {
 
   /**
    * Finds what a name means. If it can be more than one thing, throws the results which ask the player
-   * @returns {{ name: Object, entity: Object|null, isInInventory: boolean, reference: string|undefined }}
+   * @returns {{ name: Object, entity: Object|null, place: Object, reference: string|undefined }} place is where
+   *   the entity is: see findNameable
    */
   resolveName(name, position) {
     const candidates = findCandidates(name, this.subject, position);
@@ -30,19 +31,20 @@ class OneActionExecutor extends ZeroActionExecutor {
       results.question = question;
       throw results;
     }
-    if (candidates.length === 0) return { name, entity: null, isInInventory: false };
+    if (candidates.length === 0) return { name, entity: null, place: null };
 
-    const [{ entity, isInInventory }] = candidates;
+    const [place] = candidates;
+    const { entity } = place;
     // read before the consequences, which can change it: the reply uses the name known when the command is given
     const reference = entity instanceof Character ? entity.getReference() : undefined;
-    return { name: getReplyName(name, entity), entity, isInInventory, reference };
+    return { name: getReplyName(name, entity), entity, place, reference };
   }
 
   resolveComplement() {
-    const { name, entity, isInInventory, reference } = this.resolveName(this.cName, this.verb.complementPosition);
+    const { name, entity, place, reference } = this.resolveName(this.cName, this.verb.complementPosition);
     this.cName = name;
     this.complement = entity;
-    this.complementIsInInventory = isInInventory;
+    this.complementPlace = place;
     this.complementReference = reference;
     if (entity) conversation.referent = { name, entity };
   }
@@ -54,15 +56,26 @@ class OneActionExecutor extends ZeroActionExecutor {
         throw this.buildResults({ feedback: this.cantDoThat() });
       }
       throw this.buildResults({ feedback: this.noSuchComplement() });
-    } else if (this.verb.complementPosition == WordPosition.inventory && !this.complementIsInInventory) {
+    } else if (this.verb.complementPosition == WordPosition.inventory && !this.complementPlace.isCarried) {
       throw this.buildResults({
         feedback: this.complementNotInInventory(),
       });
-    } else if (this.verb.complementPosition == WordPosition.location && this.complementIsInInventory) {
+    } else if (this.verb.complementPosition == WordPosition.location && this.complementPlace.isInInventory) {
       throw this.buildResults({
         feedback: this.complementNotInLocation(),
       });
+    } else if (this.needsReach() && !this.complementPlace.isReachable) {
+      throw this.buildResults({ feedback: this.notReachable(this.cName) });
     }
+  }
+
+  /** Whether the player must reach the complement: what is in a glass case can only be examined */
+  needsReach() {
+    return true;
+  }
+
+  notReachable(name) {
+    return i18n.__("you_cant_reach", name.getCanonical().text);
   }
 
   /**

@@ -6,7 +6,7 @@ class TwoActionExecutor extends OneActionExecutor {
   preposition;
   sName;
   supplement;
-  supplementIsInInventory;
+  supplementPlace;
   supplementReference;
 
   constructor(terminal, wordMap, toBeConfirmed) {
@@ -16,10 +16,10 @@ class TwoActionExecutor extends OneActionExecutor {
   }
 
   resolveSupplement() {
-    const { name, entity, isInInventory, reference } = this.resolveName(this.sName, this.verb.supplementPosition);
+    const { name, entity, place, reference } = this.resolveName(this.sName, this.verb.supplementPosition);
     this.sName = name;
     this.supplement = entity;
-    this.supplementIsInInventory = isInInventory;
+    this.supplementPlace = place;
     this.supplementReference = reference;
   }
 
@@ -30,14 +30,16 @@ class TwoActionExecutor extends OneActionExecutor {
         throw this.buildResults({ feedback: this.cantDoThat() });
       }
       throw this.buildResults({ feedback: this.noSuchSupplement() });
-    } else if (this.verb.supplementPosition == WordPosition.inventory && !this.supplementIsInInventory) {
+    } else if (this.verb.supplementPosition == WordPosition.inventory && !this.supplementPlace.isCarried) {
       throw this.buildResults({
         feedback: this.supplementNotInInventory(),
       });
-    } else if (this.verb.supplementPosition == WordPosition.location && this.supplementIsInInventory) {
+    } else if (this.verb.supplementPosition == WordPosition.location && this.supplementPlace.isInInventory) {
       throw this.buildResults({
         feedback: this.supplementNotInLocation(),
       });
+    } else if (!this.supplementPlace.isReachable) {
+      throw this.buildResults({ feedback: this.notReachable(this.sName) });
     }
   }
 }

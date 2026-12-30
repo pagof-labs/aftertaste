@@ -6,6 +6,7 @@ const { ADBDeltableEntityDecorator } = require("../abstractions/adb-deltable-ent
 const { addInitialStatusGetter, findAllEffective } = require("../abstractions/adb-inheriting-status-decorator");
 const { ThingStatus } = require("./thing-status");
 const { ThingStatusPossibility } = require("./thing-status-possibility");
+const { getAccess, ACCESS } = require("../containers");
 const { normalizeName } = require("../../utils/entity-names");
 const { mainLog } = require("../../utils/log");
 
@@ -98,6 +99,53 @@ Thing.prototype.setContentsLocation = function () {
   else this.setContents(Location.create(values));
 };
 
+/** What the player can do with the contents, in the current status: see containers.js. Null if it is not a container */
+Thing.prototype.getContentsAccess = function () {
+  const status = this.getStatus();
+  return getAccess(this, status, status?.getInitialStatus());
+};
+
+/** The visible things directly inside a container, or none if its contents are hidden */
+Thing.prototype.findVisibleContents = function () {
+  const access = this.getContentsAccess();
+  if (!access || access === ACCESS.hidden) return [];
+  return Thing.findAllByWhere({ LocationId: this.ContentsId, visible: true });
+};
+
+/**
+ * What a character carries: the things in its inventory and those in their containers, at any depth, also if they are not
+ * visible. The contents come before their containers, because the last possibility wins: the one closest to the character
+ */
+Thing.findAllCarried = (inventoryLocation) => {
+  const findInside = (locationId) => {
+    const things = Thing.findAllByWhere({ LocationId: locationId });
+    return [...things.filter(({ ContentsId }) => ContentsId).flatMap(({ ContentsId }) => findInside(ContentsId)), ...things];
+  };
+  return findInside(inventoryLocation.id);
+};
+
+/** "a lamp, a key" */
+Thing.describeList = (things) =>
+  things.map((thing) => thing.getListCanonical()).join(i18n.__("_comma") + i18n.__("_space"));
+
+/**
+ * The lines about the visible contents of some things, and of the containers inside them: "In the chest: a lamp."
+ * @param {Thing[]} things
+ * @param {boolean} [withEmpty] - Whether to say that one of these is empty, if the player can see it
+ * @returns {string[]}
+ */
+Thing.describeContents = (things, withEmpty = false) =>
+  things.flatMap((thing) => {
+    const contents = thing.findVisibleContents();
+    const name = Thing.getCanonicalName(thing) ?? thing.name;
+    if (contents.length > 0) {
+      const line = i18n.__(`contents_${thing.container}`, name, Thing.describeList(contents)) + i18n.__("_fullstop");
+      return [line, ...Thing.describeContents(contents)];
+    }
+    const access = thing.getContentsAccess();
+    return withEmpty && access && access !== ACCESS.hidden ? [i18n.__(`contents_${thing.container}_empty`, name)] : [];
+  });
+
 Thing.findAllByLocation = (location, visible = null, takeable = null) => {
   const where = {};
   where.LocationId = location.id;
@@ -140,12 +188,9 @@ ThingStatus.findByThingAndLabel = (thing, statusLabel) => {
   });
 };
 
-/** Those of the current statuses, also the inherited ones */
+/** Those of the current statuses, also the inherited ones, of all that is carried */
 ThingStatusPossibility.findAllByInventory = (inventoryLocation) => {
-  const things = Thing.findAllByWhere({
-    LocationId: inventoryLocation.id,
-  });
-  return things.flatMap((item) =>
+  return Thing.findAllCarried(inventoryLocation).flatMap((item) =>
     findAllEffective(ThingStatusPossibility, "StatusId", "ActionId", item.getStatus())
   );
 };
