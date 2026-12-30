@@ -28,8 +28,11 @@ test("a story can be played from the intro to the first command, and restarted",
 
   page.on("terminal-confirm", () => page.send("terminal-confirm-response", answer));
   const restarted = nextMessage("terminal-print", (text) => /restarted/i.test(text));
+  // the picture is drawn after the message: a prompt which opens later would be taken for one of the next test
+  const reopened = nextMessage("terminal-open-input");
   page.send("terminal-input", "restart");
   await restarted;
+  await reopened;
 });
 
 test("a new game starts with empty stats, and a saved one goes on with its own", async () => {
