@@ -1,5 +1,4 @@
 <script>
-import InheritanceBadge from "./InheritanceBadge.svelte";
 import SelectWithNew from "./SelectWithNew.svelte";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 import { getHiddenLocationIds } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
@@ -58,9 +57,6 @@ const handleVerbChange = (e) => {
 </script>
 
 <div class="container-fluid">
-  {#if entryState !== "own"}
-    <div class="mb-1 text-center"><InheritanceBadge state={entryState} /></div>
-  {/if}
   <div class="row">
     <div class="col-6 px-1">
       <div class="form-floating">

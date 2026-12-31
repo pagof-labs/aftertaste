@@ -79,6 +79,9 @@ test.describe("in test.zip", () => {
     await expect(verb().locator("option:checked")).toHaveText("fly");
     await verb().selectOption("go");
     await expect(badge(night, "Overrides initial")).toBeVisible();
+    // the badge is next to the label of its direction
+    await expect(night.getByText(/^\s*N\s+Overrides initial\s*$/)).toBeVisible();
+    await expect(badge(night, "Overrides initial")).toHaveAttribute("title", "It replaces the north exit of the initial status");
     await expect(north().locator("option:checked")).toHaveText("tower");
     await north().selectOption({ label: "tower (inherited)" });
     await expect(badge(night, "Inherited")).toBeVisible();

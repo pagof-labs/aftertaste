@@ -1,6 +1,7 @@
 <script>
 import { getContext } from "svelte";
 import DirectionForm from './DirectionForm.svelte';
+import InheritanceBadge from './InheritanceBadge.svelte';
 import { PENDING_CHANGES } from './pending-changes.svelte.js';
 
 let {
@@ -67,7 +68,15 @@ const handleDirectionChange = (name, locationId, verbId, negated) => {
 </script>
 
 {#snippet direction(name, label = name, align = '')}
-  <div class="small text-muted {align} mb-1">{label}</div>
+  <div class="small text-muted {align} mb-1">
+    <span class="position-relative">
+      {label}
+      <!-- out of the flow next to a centered label, which stays in the center -->
+      <span class={align === 'text-center' && 'position-absolute top-50 start-100 translate-middle-y ms-1'}>
+        <InheritanceBadge state={values[name].state} noun="{DIRECTION_MAP[name]} exit" />
+      </span>
+    </span>
+  </div>
   <DirectionForm
     directionName={name}
     locationId={values[name].locationId}

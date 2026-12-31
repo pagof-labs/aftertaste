@@ -6,6 +6,10 @@ are summarized.
 
 ## [Unreleased]
 
+### Changed
+
+- Builder: the badge "Inherited", "Overrides initial" or "Negated" of an exit is next to the name of its direction.
+
 ## [2.5.0] - 2026-12-30
 
 ### Added

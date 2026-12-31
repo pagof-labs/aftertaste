@@ -5,6 +5,7 @@ import { saveChanges } from "../../../../core/entities/entity-utils.js";
 import { liveMode } from "../../../../core/live-mode.svelte.js";
 import ReadOnlyWhileLive from "../ReadOnlyWhileLive.svelte";
 import DirectionForm from "../edit/DirectionForm.svelte";
+import InheritanceBadge from "../edit/InheritanceBadge.svelte";
 import { createPendingChanges } from "../edit/pending-changes.svelte.js";
 import { chooseStatus, findReplacedExit } from "./exit-form-model.js";
 import { tooltip } from "./tooltip.js";
@@ -105,7 +106,8 @@ function restore() {
   aria-label="{location.name} {direction}"
 >
   <div class="d-flex align-items-center mb-2 px-1">
-    <strong class="text-truncate me-auto">{location.name} → {direction}</strong>
+    <strong class="text-truncate">{location.name} → {direction}</strong>
+    <span class="ms-2 me-auto"><InheritanceBadge state={value.state} noun="{direction} exit" /></span>
     <button type="button" class="btn-close btn-sm ms-2" aria-label="Close" onclick={close}></button>
   </div>
   {#if statusId && directionId}
