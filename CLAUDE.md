@@ -105,6 +105,8 @@ The statuses inherit from the one labelled `initial` of the same entity: directi
 
 - A row of a status replaces the inherited ones with the same key: the direction, the canonical verb of a possibility, or the whole action of a consequence (verb, preposition and status of the supplement, whatever the target is). With `negated: true` it only removes them. `LocationStatus.noImage` does the same for the image.
 - A negated consequence is a row without effects whose target is the complement itself, or the owner of a 0-action. On a location, whose `AfterStatusId` is required, "no change" is the same status before and after.
+- `LocationXLocation.feedback` is what the player reads if they cannot go in a direction. A negated row can have it too, and a
+  row can have only that, without `ToLocationId`: read it with `findFeedback`. `adb/exits.js` says when it is allowed.
 - To know what applies in a status never read the rows with `findAllByField`: use `LocationXLocation.findAllByFromStatus`, the finders of the possibilities by location, inventory and character, and `findConsequences` (`actions/consequences.js`). In the builder use `getDirection`, `getPossibilityEntries` and `getConsequenceGroups` of `pending-changes.svelte.js`, which include the unsaved changes.
 - A consequence with `anyStatus` applies whatever the status of its target is. Its `BeforeStatusId` is the initial status and
   only says what the target is, so never compare it with the current status, or with `AfterStatusId`, without checking this.

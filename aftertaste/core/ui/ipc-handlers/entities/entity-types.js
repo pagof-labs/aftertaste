@@ -29,6 +29,7 @@ const { Location } = require("../../../../brew/engine/adb/entities/location");
 const { Text } = require("../../../../brew/engine/adb/entities/text");
 const { Thing } = require("../../../../brew/engine/adb/entities/thing");
 const { Variable } = require("../../../../brew/engine/adb/entities/variable");
+const { canHaveFeedback } = require("../../../../brew/engine/adb/exits");
 const { KIND_FLAGS, getKinds, hasKind } = require("../../../../brew/engine/adb/word-kinds");
 const { isSameName, normalizeName } = require("../../../../brew/engine/utils/entity-names");
 const { mapStatusLine } = require("../../../../brew/engine/utils/status-line");
@@ -479,6 +480,7 @@ const checkNoConditionOn = (type, { id, name }) => checkUnused(name, (row) => ha
 const TEXT_FIELDS = Object.freeze({
   "thing-status": ["description"],
   "location-status": ["description"],
+  "location-x-location": ["feedback"],
   "character-status": ["description", "brief", "presence"],
   ...Object.fromEntries(Object.keys(OWNER_COLUMNS).map((kind) => [`${kind}-status-possibility`, ["feedback"]])),
   ...Object.fromEntries(consequenceTypes.map(({ type }) => [type, ["afterText", "otherwiseText"]])),
@@ -536,8 +538,13 @@ const entityTypes = Object.freeze({
   "character-status-possibility": createPossibilityType("character"),
 
   "location-x-location": {
-    fields: { negated: false },
-    beforeSave: checkNegated("location-status", "FromStatusId"),
+    fields: { negated: false, feedback: "" },
+    beforeSave(data, row) {
+      const { ToLocationId, VerbId } = { ...row, ...data };
+      const verb = Word.findById(VerbId);
+      const isUseful = canHaveFeedback(ToLocationId, (verb?.getCanonical() ?? verb)?.text);
+      return checkNegated("location-status", "FromStatusId")(isUseful ? data : { ...data, feedback: "" }, row);
+    },
     relations: [
       { name: "FromStatus", type: "location-status", required: true },
       { name: "Direction", type: "word", required: true },
@@ -579,8 +586,11 @@ const entityTypes = Object.freeze({
     },
     afterDelete(context) {
       removeReferences("word", context);
-      // a direction needs a location or a verb, unless it negates the inherited one
-      context.remove("location-x-location", (row) => !row.ToLocationId && !row.VerbId && !row.negated);
+      // a direction needs a location, a verb or a feedback, unless it negates the inherited one
+      context.remove(
+        "location-x-location",
+        (row) => !row.ToLocationId && !row.VerbId && !row.feedback && !row.negated,
+      );
     },
   },
 

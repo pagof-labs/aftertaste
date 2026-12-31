@@ -145,6 +145,8 @@ statuses. The first one is always called `initial`.
 
 - **Directions** say where each exit leads. An exit can require a verb, for example `fly`. The builder also adds the way
   back, unless you turn this off in "Preferences". An exit which leads to its own location has no way back.
+  The **feedback** of a direction is what the game says if the player cannot go there: because there is no exit, or because
+  it requires a verb which the player did not use. If it is empty, the game has its own message.
 - A **transition** is a text group shown once, when the main character is in that status or location. The player can read
   it again with `memory`.
 - A **finale** is a text group which ends the story.
@@ -166,7 +168,8 @@ The builder shows what a status inherits, marked as "Inherited". For each item y
 
 - **override** it: the status has its own instead. Choose another image or another exit, or "Override" a possibility or an
   action
-- **negate** it: the status has none. An exit is negated with "No exit" in its list, the others with "Negate"
+- **negate** it: the status has none. An exit is negated with "No exit" in its list, and can still have
+  its own feedback. The others are negated with "Negate"
 - **restore** it, with "Restore inherited", or by choosing the inherited location in the list of an exit.
 
 Some details about the actions:

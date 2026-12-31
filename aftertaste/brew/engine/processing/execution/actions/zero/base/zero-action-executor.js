@@ -1,4 +1,6 @@
 const { i18n } = require("../../../../../../../core/i18n");
+const { DEFAULT_VERB } = require("../../../../../adb/exits");
+const { LocationXLocation } = require("../../../../../adb/entities/location-x-location");
 const { LocationStatusPossibility } = require("../../../../../adb/entities/location-status-possibility");
 const { ThingStatusPossibility } = require("../../../../../adb/entities/thing-status-possibility");
 const { CharacterStatusPossibility } = require("../../../../../adb/entities/character-status-possibility");
@@ -45,13 +47,39 @@ class ZeroActionExecutor extends Executor {
   }
 
   /**
-   * The results of an action which the conditions of its consequences stop
+   * The results of an action which cannot be done, e.g. because the conditions of its consequences stop it
    * @param {string[]} texts - What the author wrote instead of the message of the engine. It can be empty
    */
   refusedResults(texts) {
     const results = ExecutionResults.from({ success: false, feedback: texts.length > 0 ? null : this.cantDoThat() });
     results.texts.push(...texts);
     return results;
+  }
+
+  /**
+   * Moves the player in a direction, if there is an exit which can be used with the verb
+   * @param {Word} direction
+   * @param {Word|null} [verb] - Null if the player typed only the direction
+   */
+  move(direction, verb = null) {
+    const status = this.subject.getLocation().getStatus();
+    const directionText = direction.getCanonical().text;
+    const verbTexts = [DEFAULT_VERB, verb?.getCanonical().text];
+    const exit = LocationXLocation.findAllByFromStatus(status).find((connection) => {
+      const requiredVerb = connection.getVerb()?.getCanonical();
+      return (
+        // a direction can have only a verb or a feedback
+        connection.ToLocationId &&
+        connection.getDirection().text === directionText &&
+        (!requiredVerb || verbTexts.includes(requiredVerb.text))
+      );
+    });
+    if (!exit) {
+      const feedback = LocationXLocation.findFeedback(status, direction);
+      return this.refusedResults(feedback ? [feedback] : []);
+    }
+    this.subject.setLocation(exit.getToLocation());
+    return this.buildResults({ success: true, refresh: true, feedback: this.doneFeedback() });
   }
 
   checkVerb() {

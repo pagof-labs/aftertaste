@@ -69,17 +69,24 @@ function setReverseDirection({ statusId, directionId, locationId, verbId }, oldL
 }
 
 /**
- * Sets where a direction leads from a location status, or deletes it if it has no location and no verb: then the status
- * inherits that of the initial one. If it is negated there is no exit
- * @param {{ statusId: number, directionId: number, locationId: number|null, verbId: number|null, negated?: boolean, withReverse: boolean }} direction
+ * Sets where a direction leads from a location status, or deletes it if it has no location, verb and feedback: then the
+ * status inherits that of the initial one. If it is negated there is no exit, but it can have a feedback.
+ * The way back changes only with the exit, and not with its feedback
+ * @param {{ statusId: number, directionId: number, locationId: number|null, verbId: number|null, negated?: boolean, feedback?: string, withReverse: boolean }} direction
  * @param {{ save: Function, remove: Function }} context - See entity-types.js
  */
 function setDirection(direction, { save, remove }) {
-  const { statusId, directionId, negated = false, withReverse } = direction;
+  const { statusId, directionId, negated = false, feedback, withReverse } = direction;
   const { locationId, verbId } = negated ? { locationId: null, verbId: null } : direction;
   const existing = findDirection(statusId, directionId);
   const oldLocationId = existing?.ToLocationId;
-  if (locationId || verbId || negated) {
+  const applied = LocationXLocation.findAllByFromStatus(LocationStatus.findById(statusId)).find(
+    ({ DirectionId }) => DirectionId === directionId,
+  );
+  const isSameExit =
+    (applied?.ToLocationId ?? null) === (locationId ?? null) && (applied?.VerbId ?? null) === (verbId ?? null);
+  const isOnlyFeedback = isSameExit && feedback !== undefined && feedback !== (applied?.feedback ?? "");
+  if (locationId || verbId || negated || feedback) {
     save(TYPE, {
       id: existing?.id ?? null,
       FromStatusId: statusId,
@@ -87,11 +94,12 @@ function setDirection(direction, { save, remove }) {
       ToLocationId: locationId,
       VerbId: verbId,
       negated,
+      feedback,
     });
   } else if (existing) {
     remove(TYPE, (row) => row === existing);
   }
-  if (withReverse) setReverseDirection({ ...direction, locationId, verbId }, oldLocationId, { save, remove });
+  if (withReverse && !isOnlyFeedback) setReverseDirection({ ...direction, locationId, verbId }, oldLocationId, { save, remove });
 }
 
 exports.setDirection = setDirection;

@@ -1,9 +1,7 @@
 // The locations and the exits of the open story, for the map
 import { getHiddenLocationIds } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
+import { DEFAULT_VERB } from "../../../../../../aftertaste/brew/engine/adb/exits.js";
 import { INITIAL_STATUS, resolveInherited } from "../../../../../../aftertaste/brew/engine/adb/inheritance.js";
-
-// An exit with this verb needs only the direction, as one without a verb
-const DEFAULT_VERB = "go";
 
 /**
  * @param {Object} data - The rows of dataMap, and the story. `characters` are always the written ones, while
@@ -103,7 +101,7 @@ export function createStoryMap({ story, locations, locationStatuses, directions,
         verb: verb && verb !== DEFAULT_VERB ? verb : null,
       };
     })
-    // a direction can have only a verb
+    // a direction can have only a verb or a feedback
     .filter(({ from, to }) => known.has(from) && known.has(to));
 
   const startId = String(characters.find(isMain)?.LocationId);

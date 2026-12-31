@@ -6,6 +6,10 @@ are summarized.
 
 ## [Unreleased]
 
+### Added
+
+- A direction can have a feedback, shown if there is no exit or the player does not use its verb.
+
 ### Changed
 
 - Game: the reply to an unknown name is now "I don't know what you're talking about.", and an unknown verb is quoted.

@@ -15,6 +15,8 @@ class LocationXLocationDefinition extends ADBEntityDefinition {
 
     // there is no exit, also if the initial status has one
     columns.negated = DataTypes.BOOLEAN;
+    // what the player reads instead of the message of the engine, without an exit or without the verb which it requires
+    columns.feedback = DataTypes.TEXT;
 
     return columns;
   }
@@ -34,6 +36,22 @@ LocationXLocation.belongsTo(Word, { as: "Verb" });
 /** Those which exist in a status, also the inherited ones */
 LocationXLocation.findAllByFromStatus = (status) => {
   return findAllEffective(LocationXLocation, "FromStatusId", "DirectionId", status);
+};
+
+/**
+ * What the author wrote for who cannot go in a direction, or null. Also a negated row has it
+ * @param {Object} status
+ * @param {Object} direction - The word
+ */
+LocationXLocation.findFeedback = (status, direction) => {
+  const canonicalId = direction.getCanonical().id;
+  const findRow = (from) =>
+    from &&
+    LocationXLocation.findAllByField("FromStatusId", from.id).find(
+      (row) => row.getDirection()?.getCanonical()?.id === canonicalId,
+    );
+  const row = findRow(status) ?? findRow(status?.getInitialStatus());
+  return row?.feedback || null;
 };
 
 exports.LocationXLocation = LocationXLocation;

@@ -53,6 +53,12 @@ const warnings = $derived.by(() => {
   if (!withReverse) return [];
   const texts = location.statuses
     .filter(({ id }) => pendingChanges.isDirectionChanged(id, directionId))
+    .filter(({ id }) => {
+      // the way back does not change if only the feedback does: see setDirection in directions.js
+      const current = pendingChanges.getDirection(id, directionId);
+      const { locationId, verbId, feedback } = getSaved(id);
+      return current.locationId !== locationId || current.verbId !== verbId || current.feedback === feedback;
+    })
     .map(({ id }) => {
       const to = pendingChanges.getDirection(id, directionId).locationId;
       return findReplacedExit(
@@ -65,8 +71,8 @@ const warnings = $derived.by(() => {
   return [...new Set(texts)];
 });
 
-const change = (locationId, verbId, negated) =>
-  pendingChanges.setDirection(statusId, directionId, Number(locationId) || null, Number(verbId) || null, negated);
+const change = (locationId, verbId, negated, feedback) =>
+  pendingChanges.setDirection(statusId, directionId, Number(locationId) || null, Number(verbId) || null, negated, feedback);
 
 let isSaving = $state(false);
 
@@ -132,6 +138,8 @@ function restore() {
         directionName="map"
         locationId={value.locationId ? String(value.locationId) : ""}
         verbId={value.verbId ? String(value.verbId) : ""}
+        feedback={value.feedback}
+        canHaveFeedback={pendingChanges.canDirectionHaveFeedback(value.locationId, value.verbId)}
         state={value.state}
         inherited={value.inherited}
         isError={Boolean(value.verbId && !value.locationId)}
@@ -166,7 +174,7 @@ function restore() {
           >Restore inherited</button
         >
       {/if}
-      {#if savedTargetId || saved.verbId}
+      {#if savedTargetId || saved.verbId || (saved.feedback && saved.state !== "negated")}
         <button type="button" class="btn btn-sm btn-outline-danger" disabled={isSaving} onclick={remove}>Remove</button>
       {/if}
       <button

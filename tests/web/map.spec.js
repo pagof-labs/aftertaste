@@ -590,21 +590,23 @@ test("another story has its own map, from its ground layer", async ({ builder, p
 });
 
 const getExitForm = (page) => page.getByRole("dialog");
+/** The name of a new location, in the form of an exit */
+const getNameField = (page) => getExitForm(page).getByRole("textbox", { name: "New location" });
 const openExit = async (page, name, label) => {
   await getBox(page, name).getByRole("button", { name: label, exact: true }).click();
   await expect(getExitForm(page)).toBeInViewport({ ratio: 0.99 });
 };
 const typeName = async (page, name) => {
   await getExitForm(page).getByLabel("Target location").selectOption({ label: "New location…" });
-  await expect(getExitForm(page).getByRole("textbox")).toBeFocused();
-  await getExitForm(page).getByRole("textbox").fill(name);
+  await expect(getNameField(page)).toBeFocused();
+  await getNameField(page).fill(name);
 };
 
 test("a free spot creates a location in its direction, in the same folder", async ({ builder, page }, testInfo) => {
   await openExit(page, "island", "Add exit east");
-  await expect(getExitForm(page).getByRole("textbox")).toHaveCount(0);
+  await expect(getNameField(page)).toHaveCount(0);
   await typeName(page, "reef");
-  await getExitForm(page).getByRole("textbox").press("Enter");
+  await getNameField(page).press("Enter");
   await expect(getExitForm(page)).toHaveCount(0);
   await expect(getBox(page, "reef")).toBeInViewport({ ratio: 0.99 });
   await expect(page.getByLabel("island east to reef, and back west")).toBeAttached();
@@ -626,10 +628,10 @@ test("a name which is already used is refused, and can be corrected", async ({ p
   await openExit(page, "island", "Add exit east");
   dialogs.expect(/already exists/);
   await typeName(page, "hall");
-  await getExitForm(page).getByRole("textbox").press("Enter");
+  await getNameField(page).press("Enter");
   const location = getExitForm(page).getByLabel("Target location");
   await location.selectOption({ label: 'Rename "hall"…' });
-  await getExitForm(page).getByRole("textbox").fill("reef");
+  await getNameField(page).fill("reef");
   await getExitForm(page).getByRole("button", { name: "Save" }).click();
   await expect(getBox(page, "reef")).toBeVisible();
 });
@@ -668,10 +670,26 @@ test("the form of an exit warns if the way back replaces another exit", async ({
   await expect(page.getByLabel(/island north to garden, and back south|garden south to island, and back north/)).toBeAttached();
 });
 
+test("direction feedback: a free spot can have only that, and it can be removed", async ({ page }) => {
+  const feedback = getExitForm(page).getByLabel("Feedback");
+  const click = (name) => getExitForm(page).getByRole("button", { name, exact: true }).click();
+  await openExit(page, "island", "Add exit north");
+  await feedback.fill("Only water.");
+  await click("Save");
+  await expect(getExitForm(page)).toHaveCount(0);
+
+  await openExit(page, "island", "Add exit north");
+  await expect(feedback).toHaveValue("Only water.");
+  await click("Remove");
+  await expect(getExitForm(page)).toHaveCount(0);
+  await openExit(page, "island", "Add exit north");
+  await expect(feedback).toHaveValue("");
+});
+
 test("the spots up and down create a location on another layer", async ({ page }) => {
   await openExit(page, "island", "Add exit up");
   await typeName(page, "cloud");
-  await getExitForm(page).getByRole("textbox").press("Enter");
+  await getNameField(page).press("Enter");
   await expect(page.getByTestId("map-layer")).toHaveText("Layer 1");
   await expect(getBox(page, "cloud")).toHaveClass(/location-current/);
 });

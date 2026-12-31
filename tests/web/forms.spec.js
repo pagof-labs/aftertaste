@@ -962,3 +962,29 @@ test.describe("the entities related to the one of the form", () => {
     await expect(add(builder, "character")).toHaveCount(0);
   });
 });
+
+test("direction feedback: enabled without a location or with a verb, otherwise empty and disabled", async ({ builder }, testInfo) => {
+  await builder.start("test.zip");
+  await builder.openFolders();
+  await builder.edit("garden");
+  const open = async () => (await builder.openStatus("initial", "Directions")).locator(".accordion-collapse.show");
+  let form = await open();
+  const field = (name) => form.locator(`#direction${name}_U`);
+
+  await field("Feedback").fill("Only the sky.");
+  await field("Location").selectOption({ label: "tower" });
+  await expect(field("Feedback")).toBeDisabled();
+  await expect(field("Feedback")).toHaveValue("");
+  await field("Verb").selectOption({ label: "go" });
+  await expect(field("Feedback")).toBeDisabled();
+  await field("Verb").selectOption({ label: "fly" });
+  await field("Feedback").fill("It is too high.");
+  await builder.save();
+
+  await builder.reopen("garden", testInfo);
+  form = await open();
+  await expect(field("Feedback")).toHaveValue("It is too high.");
+  await field("Verb").selectOption("");
+  await expect(field("Feedback")).toBeDisabled();
+  await expect(field("Feedback")).toHaveValue("");
+});

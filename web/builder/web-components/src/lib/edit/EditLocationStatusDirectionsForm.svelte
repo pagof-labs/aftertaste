@@ -38,7 +38,7 @@ let verbs = $derived(
 
 const findDirectionWord = (name) => words.find(w => w.type === 'direction' && w.text === DIRECTION_MAP[name]);
 
-// The target location and verb of each direction, including the unsaved changes
+// The target location, verb and feedback of each direction, including the unsaved changes
 let values = $derived.by(() => {
   return Object.fromEntries(
     Object.keys(DIRECTION_MAP).map(name => {
@@ -47,6 +47,8 @@ let values = $derived.by(() => {
       return [name, {
         locationId: value?.locationId ? String(value.locationId) : '',
         verbId: value?.verbId ? String(value.verbId) : '',
+        feedback: value?.feedback ?? '',
+        canHaveFeedback: pendingChanges.canDirectionHaveFeedback(value?.locationId, value?.verbId),
         state: value?.state,
         inherited: value?.inherited
       }];
@@ -54,7 +56,7 @@ let values = $derived.by(() => {
   );
 });
 
-const handleDirectionChange = (name, locationId, verbId, negated) => {
+const handleDirectionChange = (name, locationId, verbId, negated, feedback) => {
   const directionWord = findDirectionWord(name);
   if (!statusId || !directionWord) return;
   pendingChanges.setDirection(
@@ -62,7 +64,8 @@ const handleDirectionChange = (name, locationId, verbId, negated) => {
     directionWord.id,
     locationId ? Number(locationId) : null,
     verbId ? Number(verbId) : null,
-    negated
+    negated,
+    feedback
   );
 };
 </script>
@@ -81,6 +84,8 @@ const handleDirectionChange = (name, locationId, verbId, negated) => {
     directionName={name}
     locationId={values[name].locationId}
     verbId={values[name].verbId}
+    feedback={values[name].feedback}
+    canHaveFeedback={values[name].canHaveFeedback}
     state={values[name].state}
     inherited={values[name].inherited}
     isError={Boolean(values[name].verbId && !values[name].locationId)}
@@ -89,7 +94,7 @@ const handleDirectionChange = (name, locationId, verbId, negated) => {
     {verbs}
     onCreateLocation={pendingChanges.createLocation}
     onRenameLocation={pendingChanges.renameLocation}
-    onChange={(locationId, verbId, negated) => handleDirectionChange(name, locationId, verbId, negated)}
+    onChange={(...values) => handleDirectionChange(name, ...values)}
   />
 {/snippet}
 

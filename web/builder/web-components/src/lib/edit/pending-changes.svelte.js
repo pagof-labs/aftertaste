@@ -4,6 +4,7 @@
  */
 
 import { consequenceTypes } from "../../../../../../aftertaste/brew/engine/adb/consequence-types.js";
+import { canHaveFeedback } from "../../../../../../aftertaste/brew/engine/adb/exits.js";
 import { usesVariable } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
 import { isAutomaticVariable, isSameVariable, isVariableName } from "../../../../../../aftertaste/brew/engine/utils/variable-names.js";
 import { INITIAL_STATUS, isInitial, resolveInherited, retargetThis } from "../../../../../../aftertaste/brew/engine/adb/inheritance.js";
@@ -143,7 +144,7 @@ function createPendingRows({ getSaved, isRowValid, toSaveOperation, toDeleteOper
  */
 export function createPendingChanges(entityType, getStatuses = () => dataMap.get(`${entityType}-status`) || []) {
   // Changed directions, in the order in which the user changed them:
-  // { statusId, directionId, locationId, verbId, negated, isCloned }, where isCloned is true if it was copied from another status
+  // { statusId, directionId, locationId, verbId, negated, feedback, isCloned }, where isCloned is true if it was copied from another status
   let directions = $state.raw([]);
   // Locations created from the directions: { id, name }, where id is temporary. Those which no direction uses are ignored
   let newLocations = $state.raw([]);
@@ -171,7 +172,12 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
 
   const getSavedDirection = (statusId, directionId) => {
     const saved = getSavedDirections(statusId).find((lxl) => lxl.DirectionId === directionId);
-    return { locationId: saved?.ToLocationId ?? null, verbId: saved?.VerbId ?? null, negated: saved?.negated ?? false };
+    return {
+      locationId: saved?.ToLocationId ?? null,
+      verbId: saved?.VerbId ?? null,
+      negated: saved?.negated ?? false,
+      feedback: saved?.feedback || ""
+    };
   };
 
   /** The status from which another one inherits, or null */
@@ -184,6 +190,10 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
   };
 
   const toCanonicalId = (wordId) => (dataMap.get("word") || []).find(({ id }) => id === wordId)?.CanonicalId ?? wordId;
+
+  /** Whether the player can fail to go in a direction, and then read its feedback */
+  const canDirectionHaveFeedback = (locationId, verbId) =>
+    canHaveFeedback(locationId, (dataMap.get("word") || []).find(({ id }) => id === toCanonicalId(verbId))?.text);
 
   const possibilities = createPendingRows({
     getSaved: (statusId) =>
@@ -291,20 +301,25 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
     directions.find((d) => d.statusId === statusId && d.directionId === directionId) ??
     getSavedDirection(statusId, directionId);
 
-  const isDirectionSet = ({ locationId, verbId, negated }) => Boolean(locationId || verbId || negated);
+  const isDirectionSet = ({ locationId, verbId, negated, feedback }) => Boolean(locationId || verbId || negated || feedback);
 
   /**
    * Where a direction leads from a status, and what it inherits, which is there also if it is not used
-   * @returns {{ locationId: number|null, verbId: number|null, state: EntryState, inherited: { locationId: number, verbId: number|null }|null }}
+   * @returns {{ locationId: number|null, verbId: number|null, feedback: string, state: EntryState,
+   *   inherited: { locationId: number|null, verbId: number|null, feedback: string }|null }} What is inherited has no location
+   *   if the initial status has only a feedback
    */
   const resolveDirection = (getOwn, statusId, directionId) => {
     const own = getOwn(statusId, directionId);
     const initialId = getInitialStatusId(statusId);
     const initial = initialId === null ? null : getOwn(initialId, directionId);
-    const inherited = initial?.locationId ? { locationId: initial.locationId, verbId: initial.verbId } : null;
+    const inherited =
+      initial?.locationId || initial?.feedback
+        ? { locationId: initial.locationId, verbId: initial.verbId, feedback: initial.feedback }
+        : null;
     if (!isDirectionSet(own) && inherited) return { ...inherited, state: "inherited", inherited };
     const state = own.negated ? "negated" : inherited ? "overrides" : "own";
-    return { locationId: own.locationId, verbId: own.verbId, state, inherited };
+    return { locationId: own.locationId, verbId: own.verbId, feedback: own.feedback, state, inherited };
   };
   const getDirection = (statusId, directionId) => resolveDirection(getOwnDirection, statusId, directionId);
 
@@ -408,12 +423,14 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
     getSavedDirection: (statusId, directionId) => resolveDirection(getSavedDirection, statusId, directionId),
     isDirectionChanged: (statusId, directionId) =>
       directions.some((d) => d.statusId === statusId && d.directionId === directionId),
-    /** Without a location and a verb, and if it is not negated, the direction is the inherited one */
-    setDirection(statusId, directionId, locationId, verbId, negated = false) {
+    canDirectionHaveFeedback,
+    /** Without a location, a verb and a feedback, and if it is not negated, the direction is the inherited one */
+    setDirection(statusId, directionId, locationId, verbId, negated = false, feedback = "") {
+      if (!canDirectionHaveFeedback(locationId, verbId)) feedback = "";
       const others = withoutDirection(statusId, directionId);
-      directions = isSame({ locationId, verbId, negated }, getSavedDirection(statusId, directionId))
+      directions = isSame({ locationId, verbId, negated, feedback }, getSavedDirection(statusId, directionId))
         ? others
-        : [...others, { statusId, directionId, locationId, verbId, negated }];
+        : [...others, { statusId, directionId, locationId, verbId, negated, feedback }];
     },
 
     /** The locations which will be created when the form is saved, because a direction uses them: { id, name } */
@@ -581,8 +598,7 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
         ...directions.filter((d) => d.statusId === fromId).map((d) => d.directionId)
       ]);
       const clonedDirections = [...directionIds].map((directionId) => {
-        const { locationId, verbId, negated } = getOwnDirection(fromId, directionId);
-        return { statusId: toId, directionId, locationId, verbId, negated, isCloned: true };
+        return { ...getOwnDirection(fromId, directionId), statusId: toId, directionId, isCloned: true };
       });
       directions = [...directions, ...clonedDirections.filter(isDirectionSet)];
 

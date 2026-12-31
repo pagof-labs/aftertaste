@@ -277,8 +277,8 @@ function describe(operations) {
  *   is temporary: the entity is created, and the following operations can refer to it with the same id
  * - `{ action: "delete", type, id }`: deletes an entity and those which cannot exist without it
  * - `{ action: "delete-folder", path }`: deletes a folder with its subfolders and all their entities
- * - `{ action: "set-direction", statusId, directionId, locationId, verbId, negated, withReverse }`: see directions.js. The ids of
- *   the status and of the location can be temporary
+ * - `{ action: "set-direction", statusId, directionId, locationId, verbId, negated, feedback, withReverse }`: see
+ *   directions.js. The ids of the status and of the location can be temporary
  * - `{ action: "set-image", statusId, dataUrl }`: changes the image of a location status, or deletes it if it is null
  * - `{ action: "set-folder-expansion", statuses }`: changes which folders are expanded in the builder: { [path]: true,
  *   false or null }. Null forgets the status of a folder, and those which are missing do not change

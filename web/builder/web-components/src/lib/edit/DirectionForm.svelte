@@ -10,14 +10,16 @@ let {
   directionName = "",
   locationId = "",
   verbId = "",
+  feedback = "",
+  canHaveFeedback = true, // false if the player can always go there: see exits.js
   state: entryState = "own", // see EntryState in pending-changes.svelte.js
-  inherited = null, // { locationId, verbId } of the initial status, also if they are not used
+  inherited = null, // { locationId, verbId, feedback } of the initial status, also if they are not used
   locations = [],
   newLocations = [], // not saved yet, with a temporary id
   verbs = [],
   onCreateLocation = () => {},
   onRenameLocation = () => {},
-  onChange = () => {}, // with the ids, and whether the direction is negated. Without ids it is the inherited one
+  onChange = () => {}, // (locationId, verbId, negated, feedback). Without any of them it is the inherited one
   onConfirmName = () => {}, // when the user presses Enter in the name of a new location
   isError = false
 } = $props();
@@ -35,7 +37,8 @@ let primaryVerbs = $derived(
 );
 
 const isInherited = $derived(entryState === "inherited");
-const isNegated = $derived(entryState === "negated");
+// also if the status has only a feedback, instead of the inherited exit
+const isNegated = $derived(entryState === "negated" || (entryState === "overrides" && !locationId && !verbId));
 // The value of the list: the empty one is the inherited location, if there is one
 const selected = $derived(isNegated ? NO_EXIT : isInherited ? "" : locationId);
 
@@ -45,14 +48,20 @@ const getName = (id) => {
 };
 
 const selectLocation = (id) => {
-  if (id === NO_EXIT) onChange("", "", true);
-  else if (id === "" && inherited) onChange("", "");
-  else onChange(id, verbId);
+  if (id === NO_EXIT) onChange("", "", true, isInherited ? "" : feedback);
+  else if (id === "" && inherited) onChange("", "", false, "");
+  else onChange(id, verbId, false, feedback);
 };
 
 const handleVerbChange = (e) => {
   // of an inherited direction this copies the location too
-  onChange(locationId, e.target.value || "");
+  onChange(locationId, e.target.value || "", false, feedback);
+};
+
+const handleFeedbackChange = (e) => {
+  // without a location it must stay negated, or an empty text would be replaced by the inherited one
+  const negated = !locationId && !verbId && Boolean(inherited || isNegated);
+  onChange(locationId, verbId, negated, e.currentTarget.value);
 };
 </script>
 
@@ -74,7 +83,7 @@ const handleVerbChange = (e) => {
           selectClass={{ "is-invalid": isError, "opacity-50": isInherited || isNegated }}
           aria-label="Target location">
           {#snippet before()}
-            <option value="">{inherited ? `${getName(inherited.locationId)} (inherited)` : ""}</option>
+            <option value="">{inherited ? `${inherited.locationId ? getName(inherited.locationId) : "No exit"} (inherited)` : ""}</option>
             {#if inherited || isNegated}
               <option value={NO_EXIT}>No exit</option>
             {/if}
@@ -105,6 +114,21 @@ const handleVerbChange = (e) => {
           {/each}
         </select>
         <label for="directionVerb_{directionName}">Verb</label>
+      </div>
+    </div>
+    <div class="col-12 px-1 mt-1">
+      <div class="form-floating">
+        <input
+          type="text"
+          class={["form-control", isInherited && "opacity-50"]}
+          disabled={!canHaveFeedback}
+          id="directionFeedback_{directionName}"
+          value={feedback}
+          oninput={handleFeedbackChange}
+          title={canHaveFeedback ? "What the game says if the player cannot go there, or does not use the verb" : "Only without a location, or with a verb"}
+          placeholder="Feedback"
+          autocomplete="off" />
+        <label for="directionFeedback_{directionName}">Feedback</label>
       </div>
     </div>
   </div>

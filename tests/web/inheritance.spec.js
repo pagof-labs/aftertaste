@@ -186,6 +186,34 @@ test.describe("in test.zip", () => {
   });
 });
 
+test("direction feedback: an inherited one is overridden, emptied and restored", async ({ builder }, testInfo) => {
+  await builder.start("test.zip");
+  await builder.openFolders();
+  await builder.edit("garden");
+  const initial = await openSection(builder, "initial", "Directions");
+  await initial.locator("#directionFeedback_U").fill("Only the sky.");
+  await addStatus(builder, "night");
+  let night = await openSection(builder, "night", "Directions");
+  const feedback = () => night.locator("#directionFeedback_U");
+  const chosen = () => night.locator("#directionLocation_U option:checked");
+  await expect(feedback()).toHaveValue("Only the sky.");
+  await expect(chosen()).toHaveText("No exit (inherited)");
+
+  // the inherited text does not come back while the user types
+  await feedback().fill("");
+  await expect(feedback()).toHaveValue("");
+  await expect(chosen()).toHaveText("No exit");
+  await feedback().pressSequentially("Stars.");
+  await expect(feedback()).toHaveValue("Stars.");
+  await builder.save();
+
+  await builder.reopen("garden", testInfo);
+  night = await openSection(builder, "night", "Directions");
+  await expect(feedback()).toHaveValue("Stars.");
+  await night.locator("#directionLocation_U").selectOption({ label: "No exit (inherited)" });
+  await expect(feedback()).toHaveValue("Only the sky.");
+});
+
 test("an inherited exit is marked, negated and restored on the map", async ({ builder, page }) => {
   await builder.start("test-map.zip");
   await page.getByRole("tab", { name: "story map" }).click();
