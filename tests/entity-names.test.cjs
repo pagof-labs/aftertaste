@@ -11,6 +11,7 @@ const { getEntityRepo } = require("../aftertaste/brew/engine/adb/aftertaste-adb"
 const { getHiddenLocationIds } = require("../aftertaste/brew/engine/adb/containers");
 const { getKinds, KINDS } = require("../aftertaste/brew/engine/adb/word-kinds");
 const { Character } = require("../aftertaste/brew/engine/adb/entities/character");
+const { CharacterStatus } = require("../aftertaste/brew/engine/adb/entities/character-status");
 const { Location } = require("../aftertaste/brew/engine/adb/entities/location");
 const { Thing } = require("../aftertaste/brew/engine/adb/entities/thing");
 const { Word, WordType } = require("../aftertaste/brew/engine/adb/entities/word");
@@ -180,7 +181,10 @@ test.describe("in the game", () => {
     thing.setStatus(Thing.findByName("pencil").getStatus());
     const character = Character.create({ name: "rose", visible: false });
     character.setLocation(place);
-    character.setStatus(Character.findByName("nix").getStatus());
+    // not the one of a character of the story, which can have another name for the player
+    const status = CharacterStatus.create({ label: "initial", description: "Rose smiles." });
+    status.setCharacter(character);
+    character.setStatus(status);
 
     assert.equal((await play("examine rose"))[0], "You examine the rose.");
     // only the thing is known
