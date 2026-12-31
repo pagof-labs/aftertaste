@@ -56,8 +56,10 @@ test("an exit can require its own verb", async () => {
   await startGame("test.zip");
   removeFinales();
   story.getMainCharacter().setLocation(Location.findByName("garden"));
-  assert.deepEqual(await play("north"), ["You can't go in that direction."]);
-  assert.deepEqual(await play("go north"), ["You can't go in that direction."]);
+  // the feedback of the direction, in the story
+  const feedback = "You try to go north but the vegetation is too thick.";
+  assert.deepEqual(await play("north"), [feedback]);
+  assert.deepEqual(await play("go north"), [feedback]);
   assert.equal(currentLocation(), "garden");
   // the character cannot fly without the hammer
   assert.deepEqual(await play("fly north"), ["You can't do that.", "Do you think you have wings??"]);
