@@ -1,10 +1,10 @@
 import { test, expect } from "./fixtures.js";
 
-const INVENTORIES = "Show the inventories and the contents of the containers as locations in the builder";
+const INVENTORIES = "Show the hidden locations in the builder";
 const RESERVED_WORDS = "Show reserved words in the builder";
-const PROTECTED_WORDS = "Show protected words in the builder";
+const PROTECTED_WORDS = "Always show protected words in the builder";
 const DISTANT_LAYERS = "Show two layers above and below in the location map, instead of one";
-const REVERSE_DIRECTIONS = "Auto-save reverse directions in a location status";
+const REVERSE_DIRECTIONS = "Auto-add reverse directions in a location status";
 
 test.beforeEach(async ({ builder }) => {
   await builder.start("test.zip");
@@ -61,6 +61,20 @@ test("protected words are shown at once", async ({ builder }) => {
 
   await setPreferences(builder, { [PROTECTED_WORDS]: false });
   await expect(builder.entity("pencil", "word")).toHaveCount(0);
+});
+
+test("a protected name which is also a synonym is shown in any case", async ({ builder }) => {
+  await setPreferences(builder, { [PROTECTED_WORDS]: true });
+  await builder.edit("pencil", "word");
+  const synonym = builder.modal.getByLabel("New synonym", { exact: true });
+  await synonym.fill("note");
+  await synonym.press("Enter");
+  await builder.save();
+  await setPreferences(builder, { [PROTECTED_WORDS]: false });
+  await expect(builder.entity("pencil", "word")).toHaveCount(0);
+  await expect(builder.entity("note", "word")).toHaveCount(1);
+  await openPreferences(builder);
+  await expect(preference(builder, PROTECTED_WORDS)).toHaveAccessibleDescription(/synonyms of other names are shown in any case/);
 });
 
 test("the layers two away from the current one are shown at once on the map", async ({ builder }) => {

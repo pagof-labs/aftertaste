@@ -5,7 +5,6 @@ import EntityButton from "../EntityButton.svelte";
 // The synonyms of the word of the form, and the field which adds one: a word which exists, or a new one
 let {
   synonyms = [], // words. Those which are not saved yet have a negative id
-  canonicalId = null, // the canonical word, if it is one of the list: the word of the form is a synonym itself
   canEdit = false,
   suggestions = [], // the texts of the words which can be added
   text = $bindable(""),
@@ -25,8 +24,8 @@ const handleKeydown = (e) => {
 </script>
 
 <div class="col-12 px-0 mt-2 mb-3">
-  <h6 class="mb-1">Synonyms</h6>
-  <div class="d-flex flex-wrap gap-1" role="group" aria-label="Synonyms">
+  <h6 class="mb-1">Synonyms of this word</h6>
+  <div class="d-flex flex-wrap gap-1" role="group" aria-label="Synonyms of this word">
     {#each sorted as word (word.id)}
       <div class="d-inline-flex align-items-center">
         <div class="btn-group">
@@ -45,9 +44,6 @@ const handleKeydown = (e) => {
               onclick={() => onRemove(word)}><i class="bi bi-x-lg" aria-hidden="true"></i></button>
           {/if}
         </div>
-        {#if word.id === canonicalId}
-          <small class="ms-1 text-muted">(canonical)</small>
-        {/if}
       </div>
     {:else}
       <small class="text-muted">None</small>

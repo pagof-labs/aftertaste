@@ -13,7 +13,7 @@ let {
             {id}
             bind:value
             placeholder="Builder notes"
-            style="min-height: 200px;"></textarea>
+            style="min-height: 100px;"></textarea>
         <label for={id}>Builder notes</label>
     </div>
 </div>

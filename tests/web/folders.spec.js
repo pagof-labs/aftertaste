@@ -223,6 +223,21 @@ test.describe("search", () => {
   });
 });
 
+test("a new story has a folder for each type, and others can be added next to them", async ({ builder, dialogs }) => {
+  await builder.open();
+  await builder.menu("Story", "New story");
+  await expect(builder.title).toHaveValue("New Story");
+  await builder.openFolders();
+  const bars = builder.folders.locator(".folder-tree > .mb-2 > .folder-bar");
+  await expect(bars).toHaveText([/characters/, /locations/, /things/, /other entities/]);
+  for (const name of ["hero", "start", "can of beer"]) await expect(builder.entity(name)).toBeVisible();
+
+  dialogs.expect(/folder name/, "maps");
+  await builder.otherEntities.getByRole("button", { name: "Folder menu" }).click();
+  await builder.otherEntities.getByRole("button", { name: "Add folder", exact: true }).click();
+  await expect(bars).toHaveText([/characters/, /locations/, /maps/, /things/, /other entities/]);
+});
+
 // The folders of the story are "story/locations", with start, and "story/characters", with hero
 test.describe("drag and drop", () => {
   test.beforeEach(async ({ builder }) => {

@@ -11,7 +11,7 @@ import EntityButton from './EntityButton.svelte';
 import EntityIcon from './EntityIcon.svelte';
 import { getStatusTexts, isEmptyQuery, searchEntities } from './entity-search.js';
 import { getHiddenLocationIds } from '../../../../../aftertaste/brew/engine/adb/containers.js';
-import { sortEntities } from './utils.js';
+import { mergeWordRows, sortEntities } from './utils.js';
 import { onMount } from 'svelte';
 import { createReactivePreference } from './preferences-reactive.js';
 
@@ -1037,6 +1037,10 @@ async function moveFolder(entityFolder, oldPath, newPath, { operations = [], err
               <li>
                 <button class="dropdown-item" onclick={(e) => {e.stopPropagation(); addVariable()}}><EntityIcon type="variable" />Add variable</button>
               </li>
+              <li><hr class="dropdown-divider"></li>
+              <li>
+                <button class="dropdown-item" title="Add a folder which is not inside another one" onclick={(e) => {e.stopPropagation(); addSubfolder("", e)}}><EntityIcon type="folder" />Add folder</button>
+              </li>
             </ul>
           </div>
           {/if}
@@ -1081,7 +1085,7 @@ async function moveFolder(entityFolder, oldPath, newPath, { operations = [], err
               <div class="entity-section">
                 <div class="section-label">Words</div>
                 <div class="d-flex flex-wrap">
-                  {#each sortEntities(entitiesWithoutFolders.words.filter(wordFilter), true) as entity (entity.id)}
+                  {#each sortEntities(mergeWordRows(entitiesWithoutFolders.words.filter(wordFilter), wordsArray), true) as entity (entity.id)}
                     <EntityButton {entity} onclick={wordEdit} entityType="word" />
                   {/each}
                 </div>

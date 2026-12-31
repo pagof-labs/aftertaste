@@ -6,7 +6,7 @@
 <script>
 import { onMount } from "svelte";
 import * as preferencesStore from "../../../../common/preferences.js";
-import { PREFERENCE_DESCRIPTIONS } from "../../../core/builder-preferences-init-service.js";
+import { PREFERENCE_TEXTS } from "../../../core/builder-preferences-init-service.js";
 
 let preferences = {};
 let editedPreferences = $state.raw({});
@@ -97,6 +97,7 @@ function savePreferences() {
   flex-direction: row;
   align-items: flex-start;
   justify-content: space-between;
+  gap: 1rem;
   padding: 0.5rem;
   min-height: 2.5rem;
   border-radius: 0.25rem;
@@ -141,17 +142,19 @@ function savePreferences() {
   </div>
   <div class="offcanvas-body pt-0 px-1">
     <div class="bwc-edit-form">
-      {#each Object.entries(PREFERENCE_DESCRIPTIONS) as [key, description]}
+      {#each Object.entries(PREFERENCE_TEXTS) as [key, { description, hint }]}
         {const value = $derived(editedPreferences[key] === true)}
         <div class="preference-item">
           <div class="preference-key-container">
             <div class="preference-key">{description}</div>
+            <small class="text-muted" id="pref-hint-{key}">{hint}</small>
           </div>
           <div class="form-check form-switch">
             <input
               class="form-check-input"
               type="checkbox"
               id="pref-{key}"
+              aria-describedby="pref-hint-{key}"
               checked={value}
               onchange={(e) => handleChange(key, getCheckedValue(e))}
             />

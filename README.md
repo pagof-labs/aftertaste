@@ -273,11 +273,12 @@ To add a verb, create a word of one of these types:
 You can also create it while you choose the action, here or in a [possibility](#possibilities): "New verb, no
 complement…", "New verb, 1 complement…" and "New verb, 2 complements…" are in the list. It is created when you save the form.
 
-- To add a **synonym**, open the original word, and choose or type the other one under "Synonyms". You can also open the other
-  word and choose the original one as "Canonical". A synonym which you remove stays as a word of its own: delete it if you do
-  not need it. A verb which has consequences cannot become a synonym, because they would not happen any more. Two names can
-  have the same synonym: add it to each of them. For example, if `hammer` is a synonym of both `big hammer` and
-  `small hammer`, the game asks which one the player means, but only when both are there.
+- To add a **synonym**, open the original word, and choose or type the other one under "Synonyms of this word". You can
+  also open the other word, and choose the original one under "This word is a synonym of". A synonym which you remove
+  stays as a word of its own: delete it if you do not need it. A verb which has consequences cannot become a synonym,
+  because they would not happen any more. Two names can have the same synonym: add it to each of them, or add both names
+  in its form. For example, if `hammer` is a synonym of both `big hammer` and `small hammer`, the game asks which one
+  the player means, but only when both are there. In the builder it is one word. A verb can be a synonym of only one.
 - **Name of** says if a name is of a location, a thing or a character: it can be of more than one. The names of the entities are
   already marked. For a synonym, choose among those of the original word.
 - The **complement position** is where the first name must be: in the inventory, as for `drop`, or in the location, as for

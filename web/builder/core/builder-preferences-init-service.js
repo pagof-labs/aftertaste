@@ -1,17 +1,38 @@
 import * as preferences from "../../common/preferences.js";
 
+// The hints are shown under the descriptions, to explain what is not evident
 const INITIAL_PREFERENCES = Object.freeze({
-  "builder.show-inventory-locations": {value: false, description: "Show the inventories and the contents of the containers as locations in the builder"},
-  "builder.show-reserved-words": {value: false, description: "Show reserved words in the builder"},
-  "builder.show-protected-words": {value: false, description: "Show protected words in the builder"},
-  "builder.show-distant-layers": {value: false, description: "Show two layers above and below in the location map, instead of one"},
-  "builder.auto-save-reverse-directions": {value: true, description: "Auto-save reverse directions in a location status"},
+  "builder.show-distant-layers": {
+    value: false,
+    description: "Show two layers above and below in the location map, instead of one",
+    hint: 'They are faded, and visible only while "Other layers" is on at the top of the map.',
+  },
+  "builder.auto-save-reverse-directions": {
+    value: true,
+    description: "Auto-add reverse directions in a location status",
+    hint: "For example, an exit to the north also creates the one which leads back south, replacing any other exit there. Changing or removing an exit updates its way back too.",
+  },
+  "builder.show-inventory-locations": {
+    value: false,
+    description: "Show the hidden locations in the builder",
+    hint: "Each character has one for what they carry, the inventory, and each container, such as a chest or a table, has one for what is in it or on it. They are listed only in the folders, never on the map.",
+  },
+  "builder.show-reserved-words": {
+    value: false,
+    description: "Show reserved words in the builder",
+    hint: "These are the words which all the stories have, such as the commands, the directions and the basic verbs. They are gray.",
+  },
+  "builder.show-protected-words": {
+    value: false,
+    description: "Always show protected words in the builder",
+    hint: "The names of the locations, things and characters are protected. Those which you also added as synonyms of other names are shown in any case.",
+  },
 });
 
-// Export descriptions map for use in UI components
-export const PREFERENCE_DESCRIPTIONS = Object.freeze(
+// Export the texts for use in UI components: { [key]: { description, hint } }
+export const PREFERENCE_TEXTS = Object.freeze(
   Object.fromEntries(
-    Object.entries(INITIAL_PREFERENCES).map(([key, {description}]) => [key, description])
+    Object.entries(INITIAL_PREFERENCES).map(([key, {description, hint}]) => [key, {description, hint}])
   )
 );
 

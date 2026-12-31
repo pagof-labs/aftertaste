@@ -74,10 +74,7 @@ function registerStoryHandlers(services) {
       reservedWords.load();
 
       // Create folders
-      const storyFolder = EntityFolder.findOrCreateByPath("story");
-      const locationsFolder = EntityFolder.findOrCreateByPath("story/locations");
-      const charactersFolder = EntityFolder.findOrCreateByPath("story/characters");
-      const thingsFolder = EntityFolder.findOrCreateByPath("story/things");
+      for (const path of ["characters", "locations", "things"]) EntityFolder.findOrCreateByPath(path);
 
       // Create placeholder entities
       // 1. TextGroup "intro" with one Text entry
@@ -95,7 +92,7 @@ function registerStoryHandlers(services) {
       const startLocation = Location.create({
         name: "start",
         protected: false,
-        folder: "story/locations"
+        folder: "locations"
       });
 
       const startLocationStatus = LocationStatus.create({
@@ -111,7 +108,7 @@ function registerStoryHandlers(services) {
       const heroCharacter = Character.create({
         name: "hero",
         visible: false,
-        folder: "story/characters"
+        folder: "characters"
       });
 
       // Set location
@@ -138,7 +135,7 @@ function registerStoryHandlers(services) {
         takeable: true,
         droppable: true,
         plural: false,
-        folder: "story/things"
+        folder: "things"
       });
       beer.setLocation(startLocation);
 

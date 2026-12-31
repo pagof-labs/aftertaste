@@ -10,6 +10,7 @@ let {
   isDirty = false,
   isValid = true,
   isProtected = false,
+  deletedIds = [entity?.id], // what is deleted with the button: a word can have more rows
   onSave = async (close) => {} // close: whether to close the modal after saving
 } = $props();
 
@@ -52,7 +53,10 @@ const handleDelete = async () => {
   if (!confirm(`Are you sure you want to delete the ${name}?${others}`)) return;
   isSaving = true;
   try {
-    const deleted = await saveChanges([{ action: "delete", type, id: entity.id }], `Failed to delete the ${name}`);
+    const deleted = await saveChanges(
+      deletedIds.map((id) => ({ action: "delete", type, id })),
+      `Failed to delete the ${name}`
+    );
     if (deleted) hideEditModal();
   } finally {
     isSaving = false;

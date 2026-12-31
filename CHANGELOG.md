@@ -6,6 +6,17 @@ are summarized.
 
 ## [Unreleased]
 
+### Added
+
+- Builder: "Add folder", in the menu of "other entities", adds a folder which is not inside another one.
+
+### Changed
+
+- Builder: a synonym shared by more names is listed once, and its form shows and changes all its names.
+- Builder: "This word is a synonym of" replaces "Canonical" in the form of a word, and can have more names.
+- Builder: each preference has a note which explains it.
+- Builder: the folders of a new story are no longer inside a folder called "story".
+
 ## [2.6.1] - 2026-12-31
 
 ### Added

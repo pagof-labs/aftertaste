@@ -8,7 +8,7 @@ import { saveChanges, saveEntity } from "../../../../core/entities/entity-utils.
 import EntityIcon from "../EntityIcon.svelte";
 import { mapFocus } from "../map/map-focus.svelte.js";
 import { getHiddenLocationIds } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
-import { hideEditModal, isMainCharacter, setEditModalSize } from "../utils.js";
+import { getWordRows, hideEditModal, isMainCharacter, setEditModalSize } from "../utils.js";
 import { REPLACE_FORM_EVENT } from "./form-utils.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 
@@ -29,9 +29,11 @@ const textGroups = $derived(dataMap.get("text-group") ?? []);
 const variables = $derived(dataMap.get("variable") ?? []);
 
 // The entity as it is now, after the last save. The types of the modal have spaces instead of dashes
-const current = $derived(
+const saved = $derived(
   entity?.id ? (dataMap.get(type?.replace(/ /g, "-"))?.find((row) => row.id === entity.id) ?? entity) : entity
 );
+// A synonym of different names has a row for each of them, but its form is the same
+const current = $derived(type === "word" && saved?.id ? getWordRows(saved, words)[0] : saved);
 
 // Not in the class attribute: writing it again would remove the classes added by Bootstrap, and hide an open modal
 $effect(() => setEditModalSize(modalSizeClass(type)));

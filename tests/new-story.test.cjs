@@ -9,13 +9,13 @@ before(async () => {
   page.on("terminal-press-enter", () => page.send("keypress-enter"));
 });
 
-test("a new story has a can of beer in the folder of the things", async () => {
+test("a new story has its folders, and a can of beer in the one of the things", async () => {
   const newStory = await page.invoke("create-new-story");
   await loadInBuilder(newStory);
   const folders = await page.invoke("fetch-entities", "entity-folder");
-  assert.ok(folders.some(({ path }) => path === "story/things"));
+  assert.deepEqual(folders.map(({ path }) => path).sort(), ["characters", "locations", "things"]);
   const beer = Thing.findByName("can of beer");
-  assert.equal(beer.folder, "story/things");
+  assert.equal(beer.folder, "things");
   assert.equal(beer.getLocation().name, "start");
 
   const prompt = nextMessage("terminal-open-input");

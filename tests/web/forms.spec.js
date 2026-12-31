@@ -215,6 +215,12 @@ test.describe("words", () => {
   /** What a name can be of: "Location", "Thing" or "Character" */
   const nameOf = (builder, label) =>
     builder.modal.getByRole("group", { name: "Name of", exact: true }).getByLabel(label, { exact: true });
+  /** The words which have the one of the form as a synonym */
+  const names = (builder, title = "This word is a synonym of") =>
+    builder.modal.getByRole("group", { name: title, exact: true });
+  const removeName = (builder, text) =>
+    builder.modal.getByRole("button", { name: `Remove name ${text}`, exact: true });
+  const addName = (builder, label) => field(builder, "Add a name").selectOption({ label });
 
   test("the word of an entity is its name, and can name others too", async ({ builder }, testInfo) => {
     await builder.edit("toolshed", "word");
@@ -228,10 +234,15 @@ test.describe("words", () => {
     await builder.save();
     await builder.reopen("toolshed", testInfo, "word");
     for (const kind of ["Location", "Thing", "Character"]) await expect(nameOf(builder, kind)).toBeChecked();
-    // it cannot be a synonym of the word of something else
-    await field(builder, "Canonical word").selectOption({ label: "tower" });
-    await expect(builder.modal.getByText('This word is the name of a thing, and "tower" is not')).toBeVisible();
+    // it can be a synonym too, but it stays a name
+    await addName(builder, "tower");
+    await expect(names(builder, "This word is also a synonym of")).toHaveText(/tower/);
+    await builder.saveButton("Save and continue").click();
     await expect(builder.saveButton()).toBeDisabled();
+    for (const kind of ["Location", "Thing", "Character"]) await expect(nameOf(builder, kind)).toBeChecked();
+    await builder.close();
+    await builder.edit("tower", "word");
+    await expect(removeSynonym(builder, "toolshed")).toBeVisible();
   });
 
   test("a word is created, changed and checked", async ({ builder }) => {
@@ -252,15 +263,69 @@ test.describe("words", () => {
     await expect(builder.entity("screwdriver", "word")).toHaveCount(0);
   });
 
+  test("a word becomes a synonym of others, and then a word of its own, in its form", async ({ builder }) => {
+    await builder.add("word");
+    await expect(names(builder)).toHaveCount(0); // the type is missing
+    await builder.modal.getByLabel("Text").fill("spanner");
+    await builder.modal.getByLabel("Word type").selectOption("name");
+    await expect(names(builder)).toHaveText(/None/);
+    // a new word can have many names at once
+    for (const name of ["pencil", "note"]) await addName(builder, name);
+    const saveAndContinue = async () => {
+      await builder.saveButton("Save and continue").click();
+      await expect(builder.saveButton()).toBeDisabled();
+      await expect(builder.saveButton("Delete")).toBeVisible();
+    };
+    await saveAndContinue();
+    await expect(names(builder)).toHaveText(/note.*pencil/s);
+    await expect(synonyms(builder)).toHaveCount(0);
+    for (const name of ["pencil", "note"]) await removeName(builder, name).click();
+    await expect(names(builder)).toHaveText(/None/);
+    await saveAndContinue();
+    await expect(names(builder)).toHaveText(/None/);
+    await expect(synonyms(builder)).toHaveText(/None/);
+    // what was typed there is discarded, because a synonym cannot have it
+    await newSynonym(builder).fill("lost");
+    await addName(builder, "pencil");
+    await saveAndContinue();
+    await removeName(builder, "pencil").click();
+    await saveAndContinue();
+    await expect(synonyms(builder)).toHaveText(/None/);
+    await builder.close();
+    await expect(builder.entity("lost", "word")).toHaveCount(0);
+    await expect(builder.entity("spanner", "word")).toHaveCount(1);
+    for (const name of ["pencil", "note"]) {
+      await builder.edit(name, "word");
+      await expect(synonyms(builder)).toHaveText(/None/);
+      await builder.close();
+    }
+  });
+
+  test("a verb is a synonym of only one", async ({ builder }) => {
+    await builder.add("word");
+    await builder.modal.getByLabel("Text").fill("sniff");
+    await builder.modal.getByLabel("Word type").selectOption("_1_action");
+    const choice = field(builder, "Choose a verb");
+    await expect(choice.getByRole("option", { name: "wrench", exact: true, includeHidden: true })).toHaveCount(0); // a name
+    await choice.selectOption({ label: "smell" });
+    await expect(choice).toHaveCount(0);
+    await builder.save();
+    await builder.edit("sniff", "word");
+    await expect(names(builder)).toHaveText(/smell/);
+    await builder.close();
+    await builder.edit("read", "word");
+    await expect(builder.modal.getByText("A verb which has consequences cannot be a synonym")).toBeVisible();
+    await expect(choice).toHaveCount(0);
+  });
+
   test("two names can share a synonym, and the game asks which one", async ({ builder }) => {
     const text = builder.modal.getByLabel("Text");
-    const canonical = builder.modal.getByLabel("Canonical word");
     const error = builder.modal.getByText("A word with this text already exists");
     const add = async (name) => {
       await builder.add("word");
       await text.fill("gadget");
       await builder.modal.getByLabel("Word type").selectOption("name");
-      await canonical.selectOption({ label: name });
+      await addName(builder, name);
       // from the canonical word
       await expect(nameOf(builder, "Thing")).toBeChecked();
     };
@@ -272,13 +337,14 @@ test.describe("words", () => {
     await add("pencil");
     await expect(error).toBeVisible();
     await expect(builder.saveButton()).toBeDisabled();
-    await canonical.selectOption({ label: "note" });
+    await removeName(builder, "pencil").click();
+    await addName(builder, "note");
     await expect(error).toBeHidden();
     await builder.save();
-    await expect(builder.entity("gadget", "word")).toHaveCount(2);
+    await expect(builder.entity("gadget", "word")).toHaveCount(1);
   });
 
-  const synonyms = (builder) => builder.modal.getByRole("group", { name: "Synonyms", exact: true });
+  const synonyms = (builder) => builder.modal.getByRole("group", { name: "Synonyms of this word", exact: true });
   const newSynonym = (builder) => field(builder, "New synonym");
   const removeSynonym = (builder, text) =>
     synonyms(builder).getByRole("button", { name: `Remove synonym ${text}`, exact: true });
@@ -307,16 +373,16 @@ test.describe("words", () => {
 
     await builder.reopen("pencil", testInfo, "word");
     await expect(removeSynonym(builder, "ruler")).toHaveCount(0);
-    // the badges open the words, which show the others and cannot have synonyms of their own
+    // the badges open the words, which cannot have synonyms of their own
     await synonyms(builder).getByRole("button", { name: "crayon", exact: true }).click();
     await expect(builder.modal.getByLabel("Text")).toHaveValue("crayon");
-    await expect(field(builder, "Canonical word").locator("option:checked")).toHaveText("pencil");
+    await expect(names(builder)).toHaveText(/pencil/);
     await expect(nameOf(builder, "Thing")).toBeChecked();
     for (const kind of ["Location", "Character"]) {
       await expect(nameOf(builder, kind)).not.toBeChecked();
       await expect(nameOf(builder, kind)).toBeDisabled();
     }
-    await expect(synonyms(builder).getByRole("button")).toHaveText(["chalk", "pencil"]);
+    await expect(synonyms(builder)).toHaveCount(0);
     await expect(newSynonym(builder)).toHaveCount(0);
   });
 
@@ -337,9 +403,8 @@ test.describe("words", () => {
     await refuse("Sniff", "It is already a synonym");
     await newSynonym(builder).fill("");
     // a synonym of a synonym would not work
-    await field(builder, "Canonical word").selectOption({ label: "read" });
-    await expect(builder.modal.getByText("This word has synonyms")).toBeVisible();
-    await expect(builder.saveButton()).toBeDisabled();
+    await expect(builder.modal.getByText("A verb which has synonyms cannot be a synonym")).toBeVisible();
+    await expect(field(builder, "Choose a verb")).toHaveCount(0);
   });
 
   test("a synonym of two names is added to each of them, and removed from one", async ({ builder }) => {
@@ -349,13 +414,85 @@ test.describe("words", () => {
       await newSynonym(builder).press("Enter");
       await builder.save();
     }
-    await expect(builder.entity("gadget", "word")).toHaveCount(2);
+    await expect(builder.entity("gadget", "word")).toHaveCount(1);
     await builder.edit("pencil", "word");
     await removeSynonym(builder, "gadget").click();
     await builder.save();
     await expect(builder.entity("gadget", "word")).toHaveCount(1);
     await builder.edit("note", "word");
     await expect(removeSynonym(builder, "gadget")).toBeVisible();
+  });
+
+  test.describe("a synonym of two names is one word", () => {
+    const addSynonym = async (builder, name, synonym) => {
+      await builder.edit(name, "word");
+      await newSynonym(builder).fill(synonym);
+      await newSynonym(builder).press("Enter");
+      await builder.save();
+    };
+    const expectSynonym = async (builder, name, synonym, isSynonym = true) => {
+      await builder.edit(name, "word");
+      await expect(removeSynonym(builder, synonym)).toHaveCount(isSynonym ? 1 : 0);
+      await builder.close();
+    };
+
+    test.beforeEach(async ({ builder }) => {
+      for (const name of ["pencil", "note"]) await addSynonym(builder, name, "gadget");
+    });
+
+    test("its form changes it for all its names", async ({ builder }, testInfo) => {
+      await builder.edit("gadget", "word");
+      await expect(names(builder)).toHaveText(/note.*pencil/s);
+      await builder.modal.getByLabel("Text").fill("gizmo");
+      await field(builder, "Builder notes").fill("shared");
+      await field(builder, "Add a name").selectOption({ label: "window" });
+      await builder.save();
+      await expect(builder.entity("gadget", "word")).toHaveCount(0);
+      await builder.reopen("gizmo", testInfo, "word");
+      await expect(names(builder)).toHaveText(/note.*pencil.*window/s);
+      await expect(field(builder, "Builder notes")).toHaveValue("shared");
+      await builder.close();
+      for (const name of ["note", "pencil", "window"]) await expectSynonym(builder, name, "gizmo");
+    });
+
+    test("one of its names is removed", async ({ builder }) => {
+      await builder.edit("gadget", "word");
+      // the name of the main row, which takes the place of the other one
+      await removeName(builder, "pencil").click();
+      await builder.saveButton("Save and continue").click();
+      await expect(names(builder)).toHaveText(/^\s*note\s*$/);
+      await expect(builder.modal.getByLabel("Text")).toHaveValue("gadget");
+      await builder.close();
+      await expectSynonym(builder, "note", "gadget");
+      await expectSynonym(builder, "pencil", "gadget", false);
+    });
+
+    test("it is opened from its names, and deleted as a whole", async ({ builder, dialogs }) => {
+      for (const name of ["pencil", "note"]) {
+        await builder.edit(name, "word");
+        await synonyms(builder).getByRole("button", { name: "gadget", exact: true }).click();
+        await expect(names(builder)).toHaveText(/note.*pencil/s);
+        await builder.close();
+      }
+      await builder.edit("gadget", "word");
+      dialogs.expect(/delete the word "gadget"/);
+      await builder.saveButton("Delete").click();
+      await expect(builder.modal).toBeHidden();
+      await expect(builder.entity("gadget", "word")).toHaveCount(0);
+      await expectSynonym(builder, "note", "gadget", false);
+    });
+
+    test("it can also be a name by itself", async ({ builder }) => {
+      await addSynonym(builder, "pencil", "note");
+      await expect(builder.entity("note", "word")).toHaveCount(1);
+      await builder.edit("note", "word");
+      await expect(names(builder, "This word is also a synonym of")).toHaveText(/pencil/);
+      await expect(removeSynonym(builder, "gadget")).toBeVisible();
+      await removeName(builder, "pencil").click();
+      await builder.save();
+      await expect(builder.entity("note", "word")).toHaveCount(1);
+      await expectSynonym(builder, "pencil", "note", false);
+    });
   });
 
   test("closing the form discards its changes", async ({ builder, dialogs }) => {

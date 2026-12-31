@@ -5,12 +5,13 @@
 
 <script>
 import ReadOnlyWhileLive from "../ReadOnlyWhileLive.svelte";
-import { hideEditModal } from "../utils.js";
+import { getWordRows, hideEditModal } from "../utils.js";
 import { setupModalReset } from "./form-utils.js";
 import BuilderNotesField from "./BuilderNotesField.svelte";
 import EditFormHeader from "./EditFormHeader.svelte";
+import WordNames from "./WordNames.svelte";
 import WordSynonyms from "./WordSynonyms.svelte";
-import { getSynonymError, isNameOfEntity, isSameText } from "./word-synonyms.js";
+import { getSynonymError, hasConsequences, isNameOfEntity, isSameText } from "./word-synonyms.js";
 import { getKindFlags, getKinds } from "../../../../../../aftertaste/brew/engine/adb/word-kinds.js";
 
 let {
@@ -62,7 +63,6 @@ let wordType = $state("");
 let checkedKinds = $state.raw([]); // what the word can name
 let wordComplementPosition = $state("");
 let wordSupplementPosition = $state("");
-let wordCanonicalId = $state("");
 let wordReserved = $state(false);
 let wordProtected = $state(false);
 let wordNotes = $state("");
@@ -72,6 +72,42 @@ let addedSynonyms = $state.raw([]); // words, with their new values. The new one
 let removedSynonymIds = $state.raw([]);
 let synonymText = $state(""); // what the user is typing
 let lastTemporaryId = 0;
+
+// The canonical words of the word, which are "names" here also if they are verbs. A synonym of different names has a row for
+// each of them, which the user sees as one word: `entity` is the main row
+let rows = $derived(entity?.id ? getWordRows(entity, words) : []);
+let isShared = $derived(rows.length > 1);
+let savedNameIds = $derived(rows.map(({ CanonicalId }) => CanonicalId).filter((id) => id && id !== entity.id));
+// the rows saved before could have different notes: none is lost
+let savedNotes = $derived(
+  rows.length > 0
+    ? [...new Set(rows.map(({ builder_notes }) => builder_notes).filter(Boolean))].join("\n")
+    : entity?.builder_notes || ""
+);
+
+// The names which have the word as a synonym, as the user changed them
+let addedNameIds = $state.raw([]);
+let removedNameIds = $state.raw([]);
+let nameIds = $derived([...savedNameIds.filter((id) => !removedNameIds.includes(id)), ...addedNameIds]);
+let names = $derived(words.filter(({ id }) => nameIds.includes(id)));
+
+const isName = ({ type }) => type === "name";
+const findRow = (nameId) => rows.find(({ CanonicalId }) => CanonicalId === nameId);
+
+/** What the synonym of a name can name: what its row does or, for a new one, the same as the name */
+const findKinds = (nameId) => getKinds(findRow(nameId) ?? words.find(({ id }) => id === nameId) ?? {});
+
+const handleNameAdd = (id) => {
+  if (wordType === "name" && !isOwnName && nameIds.length === 0) checkedKinds = findKinds(id);
+  if (savedNameIds.includes(id)) removedNameIds = removedNameIds.filter((other) => other !== id);
+  else addedNameIds = [...addedNameIds, id];
+  if (!isOwnName) synonymText = ""; // a synonym has no field for its own ones
+};
+
+const handleNameRemove = (id) => {
+  if (savedNameIds.includes(id)) removedNameIds = [...removedNameIds, id];
+  else addedNameIds = addedNameIds.filter((other) => other !== id);
+};
 
 // Discard the unsaved changes when the modal closes: the same entity can be opened again
 let resetCount = $state(0);
@@ -83,6 +119,8 @@ $effect(() => {
   resetCount;
   addedSynonyms = [];
   removedSynonymIds = [];
+  addedNameIds = [];
+  removedNameIds = [];
   synonymText = "";
   if (entity) {
     wordText = entity.text || "";
@@ -90,10 +128,9 @@ $effect(() => {
     checkedKinds = getKinds(entity);
     wordComplementPosition = entity.complementPosition || "";
     wordSupplementPosition = entity.supplementPosition || "";
-    wordCanonicalId = entity.CanonicalId ? String(entity.CanonicalId) : "";
     wordReserved = entity.reserved ?? false;
     wordProtected = entity.protected ?? false;
-    wordNotes = entity.builder_notes || "";
+    wordNotes = savedNotes;
   } else {
     // Clear all fields when in add mode (entity is null)
     wordText = "";
@@ -101,7 +138,6 @@ $effect(() => {
     checkedKinds = [];
     wordComplementPosition = "";
     wordSupplementPosition = "";
-    wordCanonicalId = "";
     wordReserved = false;
     wordProtected = false;
     wordNotes = "";
@@ -118,16 +154,24 @@ let wordKinds = $derived(wordTypeInfo.entity ? getKinds(getKindFlags(checkedKind
 // The word is the name of these entities, which need it
 let entityKinds = $derived(getKinds(entity ?? {}).filter((kind) => isNameOfEntity(kind, entity.text)));
 
+// Whether the word stays a name by itself when it is a synonym of others: the name of an entity, or one with its synonyms
+let isOwnName = $derived(
+  entity?.id != null &&
+    entity.CanonicalId === entity.id &&
+    wordType === "name" &&
+    (entityKinds.length > 0 || isShared || ownSynonyms.length > 0)
+);
+let isSynonym = $derived(!isOwnName && nameIds.length > 0);
+
+// With more than one row, each of them names what its canonical word does
+let hasManyRows = $derived(isShared || nameIds.length + (isOwnName ? 1 : 0) > 1);
+let shownKinds = $derived(hasManyRows ? [...new Set([wordKinds, ...nameIds.map(findKinds)].flat())] : wordKinds);
+
 // A synonym can name only what its canonical word does
-let allowedKinds = $derived(isSynonym ? getKinds(canonicalWord ?? {}) : Object.keys(KIND_LABELS));
+let allowedKinds = $derived(isSynonym ? getKinds(names[0] ?? {}) : Object.keys(KIND_LABELS));
 
 const toggleKind = (kind) =>
   (checkedKinds = checkedKinds.includes(kind) ? checkedKinds.filter((other) => other !== kind) : [...checkedKinds, kind]);
-
-/** The synonyms start from what the canonical word can name */
-const handleCanonicalChange = () => {
-  if (isSynonym && wordType === "name") checkedKinds = getKinds(canonicalWord ?? {});
-};
 
 /**
  * Two names can have the same synonym: the game asks the player which one they mean. At least one of the two words must be a
@@ -135,9 +179,8 @@ const handleCanonicalChange = () => {
  */
 const isSharedSynonym = (word) => {
   if (wordType !== "name" || word.type !== "name" || word.reserved) return false;
-  const canonicalId = wordCanonicalId ? Number(wordCanonicalId) : (entity?.id ?? null);
-  const isSynonym = canonicalId !== (entity?.id ?? null);
-  return (isSynonym || word.CanonicalId !== word.id) && canonicalId !== word.CanonicalId;
+  if (nameIds.includes(word.CanonicalId)) return false;
+  return isSynonym || (word.CanonicalId !== word.id && word.CanonicalId !== entity?.id);
 };
 
 // Validation: Text and Type are mandatory, and Text must be unique, except for the synonyms of different names
@@ -146,14 +189,14 @@ let duplicateText = $derived(
   textTrimmed !== "" && words.some(word => 
     word.text && word.text.trim().toLowerCase() === textTrimmed &&
     (!entity || word.id !== entity.id) &&
+    !rows.includes(word) &&
     !isSharedSynonym(word)
   ) || addedSynonyms.some(({ text }) => isSameText(text, wordText))
 );
 let isValid = $derived(
   wordText.trim() !== "" && 
   wordType !== "" && 
-  !duplicateText &&
-  !canonicalError
+  !duplicateText
 );
 
 let dirty = $derived(
@@ -167,9 +210,10 @@ let dirty = $derived(
       wordKinds.join() !== getKinds(entity).join() ||
       wordComplementPosition !== (entity.complementPosition || "") ||
       wordSupplementPosition !== (entity.supplementPosition || "") ||
-      wordCanonicalId !== (entity.CanonicalId ? String(entity.CanonicalId) : "") ||
       wordReserved !== (entity.reserved ?? false) ||
-      wordNotes !== (entity.builder_notes || "") ||
+      wordNotes !== savedNotes ||
+      addedNameIds.length > 0 ||
+      removedNameIds.length > 0 ||
       wordProtected !== (entity.protected ?? false)
     )
     : (
@@ -178,48 +222,15 @@ let dirty = $derived(
       wordKinds.length > 0 ||
       wordComplementPosition !== "" ||
       wordSupplementPosition !== "" ||
-      wordCanonicalId !== "" ||
+      addedNameIds.length > 0 ||
       wordReserved !== false ||
       wordNotes !== "" ||
       wordProtected !== false
     )
 );
 
-// Filter out current word from canonical options (self-referential)
-// Also filter to only show "primary" words (not referencing a Canonical word)
-// Primary words have CanonicalId === id, while words referencing another canonical have CanonicalId !== id
-// Only show words of these types: _d_action, _0_action, _1_action, _2_action, name
-// Exclude reserved names (like characterstatus, characteronthing, etc.) but allow reserved action words
+// The types of the words which can have synonyms
 const ALLOWED_CANONICAL_TYPES = ['_d_action', '_0_action', '_1_action', '_2_action', 'name'];
-
-let canonicalOptions = $derived.by(() => {
-  // Filter to only show "primary" words (CanonicalId === id)
-  // Only show words of these types: _d_action, _0_action, _1_action, _2_action, name
-  // Exclude reserved names (like characterstatus, characteronthing, etc.) but allow reserved action words
-  const primaryWords = words.filter(word => 
-    word.CanonicalId === word.id && 
-    ALLOWED_CANONICAL_TYPES.includes(word.type) &&
-    !(word.reserved && word.type === 'name')
-  );
-  
-  // For self-referential filter: exclude current word UNLESS it's a primary word (CanonicalId === id)
-  // This allows primary words to show themselves as selected in the dropdown
-  const afterSelfRefFilter = entity && entity.id
-    ? primaryWords.filter(word => {
-        // Include the current word if it's a primary word (so it can be selected)
-        if (word.id === entity.id && entity.CanonicalId === entity.id) {
-          return true;
-        }
-        // Otherwise exclude the current word
-        return word.id !== entity.id;
-      })
-    : primaryWords;
-
-  return afterSelfRefFilter;
-});
-
-let isSynonym = $derived(wordCanonicalId !== "" && Number(wordCanonicalId) !== entity?.id);
-let canonicalWord = $derived(words.find(({ id }) => id === Number(wordCanonicalId)));
 
 // Including the unsaved changes
 let ownSynonyms = $derived(
@@ -229,24 +240,6 @@ let ownSynonyms = $derived(
         ...addedSynonyms
       ]
     : []
-);
-
-// If the word is a synonym, all the others with the same meaning
-let shownSynonyms = $derived(
-  isSynonym
-    ? words.filter(({ id, CanonicalId }) => id !== entity?.id && CanonicalId === Number(wordCanonicalId))
-    : ownSynonyms
-);
-
-let lostKind = $derived(entityKinds.find((kind) => !allowedKinds.includes(kind)));
-
-// The game does not follow a synonym of a synonym
-let canonicalError = $derived(
-  isSynonym && ownSynonyms.length > 0 && Number(wordCanonicalId) !== entity?.CanonicalId
-    ? "This word has synonyms: remove them before making it a synonym of another one"
-    : lostKind
-      ? `This word is the name of a ${lostKind}, and "${canonicalWord?.text}" is not`
-      : ""
 );
 
 let canEditSynonyms = $derived(
@@ -334,11 +327,72 @@ let modifiedEntity = $derived({
   ...getKindFlags(wordKinds),
   complementPosition: wordComplementPosition || null,
   supplementPosition: wordSupplementPosition || null,
-  CanonicalId: wordCanonicalId ? Number(wordCanonicalId) : null,
   reserved: wordReserved,
   protected: wordProtected,
   builder_notes: wordNotes
 });
+
+/** Why the word cannot become a synonym, or an empty string. The game does not follow a synonym of a synonym */
+let nameError = $derived.by(() => {
+  if (wordType === "name" || nameIds.length > 0) return "";
+  if (ownSynonyms.length > 0) return "A verb which has synonyms cannot be a synonym";
+  return entity?.id && hasConsequences(entity) ? "A verb which has consequences cannot be a synonym" : "";
+});
+
+let canEditNames = $derived(
+  ALLOWED_CANONICAL_TYPES.includes(wordType) && !wordReserved && (isOwnName || !isProtected)
+);
+
+/** The words which can be added. A verb can be a synonym of only one, and names of many: the game asks which one */
+let nameOptions = $derived(
+  wordType === "name" || nameIds.length === 0
+    ? words.filter(
+        (word) =>
+          word.type === wordType &&
+          word.CanonicalId === word.id &&
+          word.id !== entity?.id &&
+          !(isName(word) && word.reserved) &&
+          !nameIds.includes(word.id) &&
+          !addedSynonyms.some(({ id }) => id === word.id) &&
+          !isSameText(word.text, wordText)
+      )
+    : []
+);
+
+/**
+ * What the names of the word change: `main` has the values of the main row, which is never deleted, and `operations` give a
+ * row to each of the other names, with the same texts
+ */
+const getNameChanges = () => {
+  const ownId = entity?.id ?? null;
+  // if the name of the main row was removed, the row takes the place of another one
+  const mainNameId = !isSynonym ? ownId : nameIds.includes(entity?.CanonicalId) ? entity.CanonicalId : nameIds[0];
+  const otherIds = nameIds.filter((id) => id !== mainNameId);
+  const values = {
+    text: wordText,
+    builder_notes: wordNotes,
+    // the protection of a name is not that of its synonyms
+    ...(isOwnName ? {} : { protected: wordProtected })
+  };
+  return {
+    main: {
+      CanonicalId: mainNameId,
+      ...(isSynonym && hasManyRows ? getKindFlags(findKinds(mainNameId)) : {})
+    },
+    operations: [
+      ...rows
+        .filter(({ id, CanonicalId }) => id !== ownId && !otherIds.includes(CanonicalId))
+        .map(({ id }) => ({ action: "delete", type: "word", id })),
+      ...otherIds.map((nameId) => {
+        const row = findRow(nameId);
+        const data = row
+          ? { id: row.id }
+          : { id: --lastTemporaryId, type: "name", CanonicalId: nameId, ...getKindFlags(findKinds(nameId)) };
+        return { action: "save", type: "word", data: { ...data, ...values } };
+      })
+    ]
+  };
+};
 
 /**
  * @param {boolean} close whether to close the modal after saving
@@ -347,7 +401,8 @@ const handleSave = async (close) => {
   // the text which was typed, but not added yet
   if (!handleSynonymAdd()) return;
   if (dirty && isValid && modifiedEntity) {
-    const success = await save(modifiedEntity, getSynonymOperations());
+    const { main, operations } = getNameChanges();
+    const success = await save({ ...modifiedEntity, ...main }, [...operations, ...getSynonymOperations()]);
     if (success && close) {
       hideEditModal();
     }
@@ -363,6 +418,7 @@ const handleSave = async (close) => {
         isDirty={dirty}
         isValid={isValid}
         isProtected={isProtected}
+        deletedIds={rows.map(({ id }) => id)}
         onSave={handleSave}>
     </EditFormHeader>
     <ReadOnlyWhileLive>
@@ -384,13 +440,13 @@ const handleSave = async (close) => {
         {/if}
       </div>
     </div>
-    <div class="col-6">
+    <div class="col-6 pe-1">
       <div class="form-floating mb-2">
         <select 
           class="form-select {dirty && wordType === '' ? 'is-invalid' : ''}" 
           id="wordType" 
           bind:value={wordType}
-          disabled={isProtected}
+          disabled={isProtected || nameIds.length > 0}
           aria-label="Word type"
           required>
           <option value="">Select a type</option>
@@ -414,9 +470,9 @@ const handleSave = async (close) => {
               type="checkbox"
               class="form-check-input"
               id="wordKind_{kind}"
-              checked={wordKinds.includes(kind)}
+              checked={shownKinds.includes(kind)}
               onchange={() => toggleKind(kind)}
-              disabled={isProtected || entityKinds.includes(kind) || (!allowedKinds.includes(kind) && !wordKinds.includes(kind))}>
+              disabled={isProtected || hasManyRows || entityKinds.includes(kind) || (!allowedKinds.includes(kind) && !wordKinds.includes(kind))}>
             <label class="form-check-label" for="wordKind_{kind}">{label}</label>
           </div>
         {/each}
@@ -424,7 +480,7 @@ const handleSave = async (close) => {
       {/if}
     </div>
     {#if wordTypeInfo.complement}
-    <div class="col-6">
+    <div class="col-6 pe-1">
       <div class="form-floating mb-2">
         <select 
           class="form-select" 
@@ -463,27 +519,6 @@ const handleSave = async (close) => {
     {:else}
     <input type="hidden" name="wordSupplementPosition" value="">
     {/if}
-    <div class="col-12">
-      <div class="form-floating mb-2">
-        <select 
-          class={["form-select", { "is-invalid": canonicalError }]}
-          id="wordCanonicalId" 
-          bind:value={wordCanonicalId}
-          onchange={handleCanonicalChange}
-          disabled={isProtected}
-          aria-label="Canonical word">
-          <option value="">-</option>
-          {#each canonicalOptions as word}
-            <option value={String(word.id)}>{word.text || `Word ${word.id}`}</option>
-          {/each}
-        </select>
-        <label for="wordCanonicalId">Canonical</label>
-        {#if canonicalError}
-          <div class="invalid-feedback">{canonicalError}</div>
-        {/if}
-        <div class="small text-primary mt-1">If left empty, the word is primary (self-canonical).</div>
-      </div>
-    </div>
     <div class="col-3">
         <div class="form-group form-check">
             <input
@@ -504,23 +539,35 @@ const handleSave = async (close) => {
             id="wordReserved"
             value={true}
             bind:checked={wordReserved}
-            disabled={isProtected}
+            disabled={isProtected || hasManyRows}
             aria-label="Reserved">
             <label class="form-check-label" for="wordReserved">Reserved</label>
         </div>
     </div>
     <BuilderNotesField id="wordNotes" bind:value={wordNotes} />
     </ReadOnlyWhileLive>
-    {#if entity?.id && (canEditSynonyms || shownSynonyms.length > 0)}
+    {#if entity?.id && !isSynonym && (canEditSynonyms || ownSynonyms.length > 0)}
     <WordSynonyms
-      synonyms={shownSynonyms}
-      canonicalId={isSynonym ? Number(wordCanonicalId) : null}
+      synonyms={ownSynonyms}
       canEdit={canEditSynonyms}
       suggestions={[...new Set(availableWords.map(({ text }) => text))].sort((a, b) => a.localeCompare(b))}
       bind:text={synonymText}
       error={synonymChoice.error}
       onAdd={handleSynonymAdd}
       onRemove={handleSynonymRemove}
+      openWord={(word) => openEntity("word", word)}
+    />
+    {/if}
+    {#if canEditNames || nameIds.length > 0}
+    <WordNames
+      title={isOwnName ? "This word is also a synonym of" : "This word is a synonym of"}
+      {names}
+      options={nameOptions}
+      addLabel={wordType === "name" ? "Add a name" : "Choose a verb"}
+      error={nameError}
+      canEdit={canEditNames}
+      onAdd={handleNameAdd}
+      onRemove={handleNameRemove}
       openWord={(word) => openEntity("word", word)}
     />
     {/if}

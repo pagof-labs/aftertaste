@@ -8,7 +8,8 @@ export const isSameText = (a, b) => (a ?? "").trim().toLowerCase() === (b ?? "")
 /** Whether a thing, a location or a character has this name */
 export const isNameOfEntity = (kind, text) => (dataMap.get(kind) ?? []).some(({ name }) => name === text);
 
-const hasConsequences = ({ id }) =>
+/** Whether a verb is used by some consequences */
+export const hasConsequences = ({ id }) =>
   consequenceTypes.some(({ type }) => dataMap.get(type)?.some((row) => row.ActionId === id));
 
 /**
