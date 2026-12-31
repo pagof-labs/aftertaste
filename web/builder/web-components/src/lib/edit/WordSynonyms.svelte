@@ -54,7 +54,7 @@ const handleKeydown = (e) => {
     {/each}
   </div>
   {#if canEdit && !liveMode.isOn}
-    <div class="input-group input-group-sm has-validation mt-2">
+    <div class={["input-group input-group-sm mt-2", { "has-validation": error }]}>
       <input
         type="text"
         class={["form-control", { "is-invalid": error }]}
