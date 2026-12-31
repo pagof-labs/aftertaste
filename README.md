@@ -198,6 +198,8 @@ You can do the same from [the map](#the-map-of-the-locations), without opening t
 
 If you close the form without saving, nothing is created. Two locations cannot have the same name.
 
+The button with the name of a direction, such as `N`, opens the location where the exit leads, in place of the current one.
+
 ## The map of the locations
 
 The last tab of the builder shows all the locations and their exits. Click the name of a location to open its form.

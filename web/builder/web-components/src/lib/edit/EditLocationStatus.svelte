@@ -24,6 +24,7 @@ let {
   locations = [],
   words = [],
   labelError = "", // what is wrong with the label, if anything
+  openEntity = (type, entity) => {}, // opens another entity in place of the location
   isCurrent = false, // whether it is the one selected in the form
   onUpdate = () => {},
   onDelete = () => {}
@@ -413,13 +414,14 @@ const toggleCollapsed = () => {
                         <div id="flush-collapse-location-status-{statusId}-directions" class="accordion-collapse collapse"
                              data-bs-parent="#location-status-{statusId}-accordion">
                             <div class="accordion-body p-2">
-                                <ReadOnlyWhileLive>
+                                <!-- its fields are read-only while live, but not its buttons, which navigate -->
                                 <EditLocationStatusDirectionsForm
                                     {statusId}
+                                    locationId={status?.LocationId}
                                     {locations}
                                     {words}
+                                    {openEntity}
                                 />
-                                </ReadOnlyWhileLive>
                             </div>
                         </div>
                     </div>

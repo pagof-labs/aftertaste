@@ -6,6 +6,10 @@ are summarized.
 
 ## [Unreleased]
 
+### Added
+
+- Builder: the names of the directions in the form of a location are buttons which open the connected location.
+
 ## [2.5.1] - 2026-12-31
 
 ### Added

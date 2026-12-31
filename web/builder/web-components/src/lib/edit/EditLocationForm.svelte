@@ -391,6 +391,7 @@ const handleStatusAdd = async (sourceId) => {
                             textGroups={textGroups}
                             {locations}
                             {words}
+                            {openEntity}
                             onUpdate={(updatedStatus) => handleStatusUpdate(index, updatedStatus)}
                             isCurrent={String(status.id) === locationStatusId}
                             labelError={getStatusLabelError(status, locationStatusesForLocation)}

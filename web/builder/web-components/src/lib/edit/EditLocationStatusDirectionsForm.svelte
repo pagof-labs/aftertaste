@@ -1,13 +1,16 @@
 <script>
 import { getContext } from "svelte";
+import ReadOnlyWhileLive from '../ReadOnlyWhileLive.svelte';
 import DirectionForm from './DirectionForm.svelte';
 import InheritanceBadge from './InheritanceBadge.svelte';
 import { PENDING_CHANGES } from './pending-changes.svelte.js';
 
 let {
   statusId = null,
+  locationId: ownId = null, // the location of the status
   locations = [],
-  words = []
+  words = [],
+  openEntity = (type, entity) => {} // opens another entity in place of the location
 } = $props();
 
 // Provided by the location form, which saves the changes
@@ -68,18 +71,45 @@ const handleDirectionChange = (name, locationId, verbId, negated, feedback) => {
     feedback
   );
 };
+
+// Where a direction leads. A new location has no form until it is saved
+const findTarget = (name) => locations.find(({ id }) => String(id) === values[name].locationId);
+
+const openTarget = (target) => {
+  if (target.id !== ownId) openEntity('location', target); // an exit can lead to its own location, already open
+};
 </script>
 
+<style>
+/* Smaller than btn-sm, and as large as the longest label */
+.direction-button {
+  --bs-btn-padding-x: 0;
+  --bs-btn-padding-y: 0.05rem;
+  --bs-btn-font-size: 0.7rem;
+  /* also without an exit it is the label of the fields */
+  --bs-btn-disabled-color: var(--bs-secondary-color);
+  --bs-btn-disabled-opacity: 1;
+  width: 3.25rem;
+}
+</style>
+
 {#snippet direction(name, label = name, align = '')}
+  {@const target = findTarget(name)}
   <div class="small text-muted {align} mb-1">
     <span class="position-relative">
-      {label}
+      <button
+        type="button"
+        class="direction-button btn {target ? 'btn-info' : 'btn-outline-secondary'}"
+        disabled={!target}
+        title={target && `Open ${target.name}`}
+        onclick={() => openTarget(target)}>{label}</button>
       <!-- out of the flow next to a centered label, which stays in the center -->
       <span class={align === 'text-center' && 'position-absolute top-50 start-100 translate-middle-y ms-1'}>
         <InheritanceBadge state={values[name].state} noun="{DIRECTION_MAP[name]} exit" />
       </span>
     </span>
   </div>
+  <ReadOnlyWhileLive>
   <DirectionForm
     directionName={name}
     locationId={values[name].locationId}
@@ -96,6 +126,7 @@ const handleDirectionChange = (name, locationId, verbId, negated, feedback) => {
     onRenameLocation={pendingChanges.renameLocation}
     onChange={(...values) => handleDirectionChange(name, ...values)}
   />
+  </ReadOnlyWhileLive>
 {/snippet}
 
 <div class="container-fluid">

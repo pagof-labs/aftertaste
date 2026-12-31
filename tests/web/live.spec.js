@@ -44,6 +44,11 @@ test("the open forms follow the game, and nothing can be changed", async ({ buil
   const section = await builder.openStatus("initial");
   await expect(section.getByLabel("Label", { exact: true })).toBeDisabled();
 
+  // the buttons of the directions only navigate
+  const directions = await builder.openStatus("door.opened", "Directions");
+  await expect(directions.locator("#directionLocation_N")).toBeDisabled();
+  await expect(directions.locator(".direction-button:enabled")).not.toHaveCount(0);
+
   await modal.getByRole("group", { name: "Things in this location" }).getByRole("button", { name: "toolshed door" }).click();
   await expect(modal.getByLabel("Thing status").locator("option:checked")).toHaveText("open");
   await builder.close();
