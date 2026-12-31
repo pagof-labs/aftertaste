@@ -90,7 +90,7 @@ test("a script stops at a failure and at a breakpoint, and starts again", async 
   await expect(panel(page).locator(".cm-breakpoint:visible")).toHaveCount(1);
   await control(page, "Run all").click();
   // the comments say what happened, instead of those which were there
-  const failure = '# feedback: I do not understand the following words: "moon"';
+  const failure = "# feedback: I don't know what you're talking about.";
   await expect(panel(page).locator(".cm-failed-line")).toHaveText(`take moon ${failure}`);
   await expect(running(page).locator(".cm-comment")).toHaveText(["# feedback: Under one of the cans you spot a small note on paper. You feel encumbered. # transition: that cans of paint can be heavy", failure]);
   await expect(position(page)).toHaveText("open door");

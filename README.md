@@ -62,7 +62,8 @@ A story to try is [test.zip](resources/brew/stories/test.zip).
   `I mean the big one`, or type another command. If the game does not understand the answer, try again.
   In the older stories, two things with the same name can also be called with the place they come from: `examine garden door`.
 - The game understands the name of a thing, a character or a place only after you have seen it, or read about it. Before, it
-  answers as with any word which it does not know.
+  answers "I don't know what you're talking about.", as with any name which does not exist.
+- If the game does not know a verb, it tells you which one: try another one.
 - `examine` also works with characters, and with the name of the place where you are.
 - The picture of a place disappears at your next command, to leave more room for the text. `look` shows it again.
 
@@ -414,7 +415,8 @@ Until the name in the replies contains `john`, or a text of the story mentions i
 ## Names which the player does not know yet
 
 The game does not understand the name of a thing, a character or a location which the player has not discovered, so the
-replies do not reveal that it exists. A name is known, with its synonyms, when one of these is true:
+replies do not reveal that it exists: `open trapdoor` gives "I don't know what you're talking about.", whether the story has
+a trapdoor or not. A name is known, with its synonyms, when one of these is true:
 
 - The thing or the character is visible where the main character is, or was before. A thing in the inventory counts too,
   and what is in a container only if its contents are not hidden.

@@ -102,6 +102,8 @@
   "_list_separator_or": ", ",
   "_list_last_separator_or": " or ",
   "which_one": "Which one do you mean: {0}?",
+  "unknown_name": "I don't know what you're talking about.",
+  "unknown_verb": "I don't know how to \"{0}\".",
   "unknown_referent": "I don't know what \"{0}\" is.",
   "nothing_to_repeat": "There is nothing to repeat.",
   "nothing_to_take": "There is nothing to take here.",

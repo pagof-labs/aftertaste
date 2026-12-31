@@ -238,7 +238,7 @@ async function createThings({ closed = ACCESS.hidden, chest: chestData = {} } = 
 test("the contents of a closed container are unknown until it is opened", async () => {
   await createThings();
   await startGame();
-  assert.match((await play("take lamp")).join(), /do not understand/);
+  assert.match((await play("take lamp")).join(), /don't know what you're talking about/);
   assert.deepEqual(await playTexts("examine chest"), ["A big chest."]);
   assert.deepEqual(await playTexts("open chest"), ["It creaks.", "In the chest: a lamp, a bag.", "In the bag: a coin."]);
   assert.deepEqual((await play("look")).join("\n").split("\n").filter((line) => /^In the/.test(line)), [

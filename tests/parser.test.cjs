@@ -68,16 +68,35 @@ test("the case matters only between the command i and the ignored word I", async
   assert.deepEqual(await play("The"), [i18n.__("cant_understand_sentence")]);
 });
 
-test("the player is told which words are not understood", async () => {
+test("the reply to unknown words depends on their position", async () => {
   await startGame("test.zip");
   // it can mean two things, but neither was ever visible
-  assert.deepEqual(await play("examine hammer"), ['I do not understand the following words: "hammer"']);
+  const unknownName = ["I don't know what you're talking about."];
+  for (const input of ["examine hammer", "take glass bottle", "open door with foo", "take the foo bar", "go foo"]) {
+    assert.deepEqual(await play(input), unknownName, input);
+  }
   assert.deepEqual(tokenize("frobnicate pencil quickly").unknown, ["frobnicate", "quickly"]);
-  const [reply] = await play("frobnicate pencil quickly");
-  // the pencil is somewhere else, and the player does not know it yet
-  assert.match(reply, /frobnicate, pencil, quickly/);
+  // only the verb is quoted, and not the pencil, which the player does not know yet
+  for (const input of ["frobnicate pencil quickly", "frobnicate tools", "frobnicate north", "frobnicate"]) {
+    assert.deepEqual(await play(input), ['I don\'t know how to "frobnicate".'], input);
+  }
+  // what cannot be a name is quoted
+  const quoted = (words) => [`I do not understand the following words: "${words}"`];
+  assert.deepEqual(await play("open door using tools"), quoted("using"));
+  assert.deepEqual(await play("kindly examine pencil"), quoted("kindly"));
   // known words, in an order which means nothing
   assert.deepEqual(await play("tools examine"), [i18n.__("cant_understand_sentence")]);
+});
+
+test("a word between two names is quoted only if the player knows both", async () => {
+  await startGame("test.zip");
+  assert.deepEqual(await play("open door using tools"), ['I do not understand the following words: "using"']);
+  // the pencil is not discovered yet, and the story has no trapdoor: the reply is the same
+  for (const name of ["pencil", "trapdoor"]) {
+    for (const input of [`open door using ${name}`, `open ${name} using tools`, `open ${name} using ${name}`]) {
+      assert.deepEqual(await play(input), ["I don't know what you're talking about."], input);
+    }
+  }
 });
 
 test("Japanese is split without spaces", async () => {
@@ -100,7 +119,18 @@ test("unknown Japanese words are not split where they contain a particle", async
   assert.deepEqual(tokenize("とけいを取る"), { ...NOTHING_ELSE, words: ["を", "取る"], unknown: ["とけい"] });
   assert.deepEqual(tokenize("時計と花").unknown, ["時計"]);
   assert.deepEqual(tokenize("時計と花").words, ["と", "花"]);
-  assert.match((await play("とけいを取る"))[0], /とけい/);
+});
+
+test("the reply to unknown words depends on their position in Japanese too", async () => {
+  await startGame("test_ja.zip");
+  for (const input of ["とけいを取る", "とけい取る", "とけいで扉を開ける", "とけいを"]) {
+    assert.deepEqual(await play(input), ["何のことか分かりません。"], input);
+  }
+  assert.deepEqual(await play("花をねじる"), ["「ねじる」のやり方が分かりません。"]);
+  assert.deepEqual(await play("扉をゆっくり開ける"), ["次の言葉が分かりません：「ゆっくり」"]);
+  // the answer to a question
+  assert.deepEqual(await play("取る"), ["何を？"]);
+  assert.deepEqual(await play("とけい"), ["何のことか分かりません。"]);
 });
 
 test("the two complements can be in any order in Japanese", async () => {

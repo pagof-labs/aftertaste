@@ -189,7 +189,7 @@ test("a changed consequence happens in the game", async ({ builder, context }) =
   await builder.menu("Story", "Play");
   const game = new GamePage(await opening);
   await game.skipIntro();
-  expect(await game.command("examine hatch")).toContain('I do not understand the following words: "hatch"');
+  expect(await game.command("examine hatch")).toContain("I don't know what you're talking about.");
   expect(await game.command("pull lever")).toContain("A hatch creaks open.");
   expect(await game.command("examine hatch")).toContain("HATCH INITIAL.");
 });

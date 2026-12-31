@@ -334,9 +334,9 @@ test("all the types are played", () => {
 });
 
 test("what is revealed later cannot be seen at the beginning", async () => {
-  assert.deepEqual(await play("examine hatch"), ['I do not understand the following words: "hatch"']);
-  assert.deepEqual(await play("take pearl"), ['I do not understand the following words: "pearl"']);
-  assert.deepEqual(await play("hit mage with sword"), ['I do not understand the following words: "sword"']);
+  assert.deepEqual(await play("examine hatch"), ["I don't know what you're talking about."]);
+  assert.deepEqual(await play("take pearl"), ["I don't know what you're talking about."]);
+  assert.deepEqual(await play("hit mage with sword"), ["I don't know what you're talking about."]);
   assert.deepEqual(getState(), initialState);
 });
 

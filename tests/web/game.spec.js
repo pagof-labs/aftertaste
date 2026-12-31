@@ -12,7 +12,7 @@ test("a story is played from its zip", async ({ game }) => {
   await expect(game.page.locator("#picture-canvas")).toBeVisible();
 
   expect(await game.command("look")).toContain(TOOLSHED);
-  expect(await game.command("xyzzy")).toContain('I do not understand the following words: "xyzzy"');
+  expect(await game.command("xyzzy")).toContain('I don\'t know how to "xyzzy".');
 });
 
 test("the picture leaves its room to the texts at the next command, until look", async ({ game }) => {

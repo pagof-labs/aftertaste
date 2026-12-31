@@ -1,18 +1,19 @@
 const { i18n } = require("../../../../../core/i18n");
-const { Executor, ExecutionResults } = require("./executor");
+const { Executor } = require("./executor");
 
+/** Replies to a sentence with unknown words: see unknown-words.js */
 class UnknownTokensExecutor extends Executor {
-  offendingTokens;
+  message;
   isUnderstood = false;
 
-  constructor(terminal, offendingTokens) {
+  constructor(terminal, message) {
     super(terminal);
-    this.offendingTokens = offendingTokens;
+    this.message = message;
   }
 
   execute() {
-    let tokenCommaList = this.offendingTokens.join(", ");
-    const results = this.buildResults({ feedback: i18n.__("cant_understand", tokenCommaList) });
+    const results = this.buildResults({ feedback: i18n.__(...this.message) });
+    // the reply can repeat a name which the player does not know: it must not make it known
     results.hasUnknownWords = true;
     return results;
   }

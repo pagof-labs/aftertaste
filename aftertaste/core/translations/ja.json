@@ -102,6 +102,8 @@
   "_list_separator_or": "、",
   "_list_last_separator_or": "、",
   "which_one": "どれのことですか：{0}？",
+  "unknown_name": "何のことか分かりません。",
+  "unknown_verb": "「{0}」のやり方が分かりません。",
   "unknown_referent": "「{0}」が何のことか分かりません。",
   "nothing_to_repeat": "繰り返すことがありません。",
   "nothing_to_take": "ここには取れるものがありません。",

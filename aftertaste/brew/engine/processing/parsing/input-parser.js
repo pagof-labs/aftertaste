@@ -11,6 +11,7 @@ const story = require("../../game/story");
 const conversation = require("./conversation");
 const knowledge = require("./knowledge");
 const { createName, createSpecialName, findAnswers, findNameable } = require("./names");
+const { getUnknownWordsMessage } = require("./unknown-words");
 const { OBJECT_PARTICLE, WordMap } = require("./word-mapping");
 
 class TokenizeResults {
@@ -270,11 +271,11 @@ module.exports = class InputParser {
       words = InputParser._addObject(words);
       if (!words) return new AskObjectExecutor(terminal, results.sequence[0]);
     }
-    const unknownTokens = words.filter(({ isUnknown }) => isUnknown).map(({ text }) => text);
-    if (unknownTokens.length > 0) {
+    if (words.some(({ isUnknown }) => isUnknown)) {
+      const message = getUnknownWordsMessage(words, conversation.question != null);
       return (
         DrinkBeerExecutor.create(terminal, str, results.stopWords) ??
-        executorFactory.getUnknownTokensExecutor(terminal, unknownTokens)
+        executorFactory.getUnknownTokensExecutor(terminal, message)
       );
     }
     if (words.some(({ isIt }) => isIt)) {

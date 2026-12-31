@@ -142,8 +142,8 @@ class ExecutorFactory {
     return new AmbiguousTokenExecutor(terminal, offendingToken);
   }
 
-  getUnknownTokensExecutor(terminal, offendingTokens) {
-    return new UnknownTokensExecutor(terminal, offendingTokens);
+  getUnknownTokensExecutor(terminal, message) {
+    return new UnknownTokensExecutor(terminal, message);
   }
 }
 

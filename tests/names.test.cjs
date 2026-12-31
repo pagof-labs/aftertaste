@@ -91,7 +91,7 @@ test("another command cancels the question", async () => {
   await startWithHammers();
   await play("take hammer");
   assert.equal((await play("examine tools"))[0], "You examine the tools.");
-  assert.match((await play("big"))[0], /do not understand/);
+  assert.match((await play("big"))[0], /don't know how to "big"/);
   assert.deepEqual(owned(), []);
 });
 
@@ -106,13 +106,13 @@ test("an answer can start with I mean", async () => {
 test("an answer which is not understood does not cancel the question", async () => {
   await startWithHammers();
   await play("take hammer");
-  assert.match((await play("the purple one"))[0], /do not understand/);
+  assert.match((await play("the purple one"))[0], /don't know what you're talking about/);
   // known words, but not a sentence
   await play("window tools");
   assert.deepEqual(owned(), []);
   assert.equal((await play("big"))[0], "You take the big hammer.");
   // it was answered
-  assert.match((await play("small"))[0], /do not understand/);
+  assert.match((await play("small"))[0], /don't know how to "small"/);
   assert.deepEqual(owned(), [BIG]);
 });
 

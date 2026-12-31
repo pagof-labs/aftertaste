@@ -110,7 +110,7 @@ test("the results have what was printed, and the transition", async () => {
   const failed = await getResult("take moon");
   assert.deepEqual(
     [failed.answer, failed.feedback, failed.transition],
-    ['I do not understand the following words: "moon"', "", null],
+    ["I don't know what you're talking about.", "", null],
   );
   const taken = await getResult("take cans of paint");
   assert.equal(taken.transition, "that cans of paint can be heavy");
