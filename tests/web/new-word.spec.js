@@ -56,7 +56,8 @@ test("a word is created from a consequence, and used also in a possibility", asy
 
 test("a location can only have a word used alone, and the game understands it", async ({ builder, game }, testInfo) => {
   await builder.edit("start");
-  const actions = await builder.openStatus("initial", "Actions");
+  // only the open section, because the directions have a feedback too
+  const actions = (await builder.openStatus("initial", "Actions")).locator(".accordion-collapse.show");
   await button(actions, "Add Consequence").click();
   await expect(field(actions, "Action").getByRole("option", { name: /^New verb/ })).toHaveText(["New verb, no complement…"]);
   await (await typeWord(actions, "no complement", "meditate")).press("Enter");
