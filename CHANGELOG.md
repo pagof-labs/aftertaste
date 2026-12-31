@@ -6,6 +6,8 @@ are summarized.
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-31
+
 ### Added
 
 - Builder: the names of the directions in the form of a location are buttons which open the connected location.
@@ -237,7 +239,8 @@ are summarized.
 
 - First version for the browser: the engine and the game in the browser.
 
-[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.5.1...devel
+[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.6.0...devel
+[2.6.0]: https://github.com/pagof-labs/aftertaste/compare/2.5.1...2.6.0
 [2.5.1]: https://github.com/pagof-labs/aftertaste/compare/2.5.0...2.5.1
 [2.5.0]: https://github.com/pagof-labs/aftertaste/compare/2.4.1...2.5.0
 [2.4.1]: https://github.com/pagof-labs/aftertaste/compare/2.4.0...2.4.1
