@@ -22,6 +22,7 @@ class Terminal extends TerminalBase {
 
   // without the turns, which must not make the game print it again
   lastLocationDescription;
+  lastLocationId;
   inLoading = false;
   currentLoadingFrame = 0;
   inGame = false;
@@ -29,6 +30,7 @@ class Terminal extends TerminalBase {
   constructor() {
     super();
     setTerminalInputListener(async (userInput) => {
+      this.isImageOld = true;
       let results = await this.executeInput(userInput);
       if (results != null) {
         if (!(results instanceof ExecutionResults)) {
@@ -47,6 +49,7 @@ class Terminal extends TerminalBase {
 
   restart() {
     this.lastLocationDescription = null;
+    this.lastLocationId = null;
     this.imgSeen = [];
     conversation.clear();
   }
@@ -221,6 +224,7 @@ class Terminal extends TerminalBase {
     let location = story.getMainCharacter().getLocation();
     await this.printLocationImage(location);
     this.lastLocationDescription = fillValuesExceptTurns(location.getDescription());
+    this.lastLocationId = location.id;
     const description = fillValues(location.getDescription());
     await this.primary(description);
     knowledge.read(description);
@@ -290,14 +294,18 @@ class Terminal extends TerminalBase {
       for (const step of results.steps ?? [results]) await this.printResults(step);
 
       let lastLineSkipped = false;
-      const currentLocationDescription = fillValuesExceptTurns(
-        story.getMainCharacter().getLocation().getDescription()
-      );
-      if (results.refresh && currentLocationDescription != this.lastLocationDescription) {
+      const location = story.getMainCharacter().getLocation();
+      // two locations can have the same description
+      const isChanged =
+        location.id !== this.lastLocationId ||
+        fillValuesExceptTurns(location.getDescription()) != this.lastLocationDescription;
+      if (results.refresh && isChanged) {
         // await this.skip();
         await this.showLocation();
         lastLineSkipped = true;
       }
+      // also before the pages of a transition or of a finale
+      await this.removeOldImage();
 
       if (!(await this.checkForFinale(results, lastLineSkipped))) {
         if (!(await this.checkForTransition(results))) {

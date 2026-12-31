@@ -53,3 +53,13 @@ test("empty lines are not empty strings, which would have no height", () => {
   assert.ok(printed.includes("\u00a0"));
   assert.ok(!printed.includes(""));
 });
+
+test("a location is shown when it is entered, also if its description is the same as the previous one", async () => {
+  const pictures = [];
+  page.on("show-picture-canvas", () => pictures.push("show"));
+  page.on("hide-picture", () => pictures.push("hide"));
+  await command("open door");
+  pictures.length = 0;
+  assert.ok((await command("e")).some((text) => text.startsWith(MARKUP)));
+  assert.deepEqual(pictures, ["show"]);
+});

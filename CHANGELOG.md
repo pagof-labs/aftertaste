@@ -8,6 +8,8 @@ are summarized.
 
 ### Changed
 
+- Game: the picture disappears at the next command, until you `look`, enter a location or its description changes.
+- Game: entering a location describes it also if its description is the same as the previous one.
 - Builder: the badge "Inherited", "Overrides initial" or "Negated" of an exit is next to the name of its direction.
 
 ## [2.5.0] - 2026-12-30

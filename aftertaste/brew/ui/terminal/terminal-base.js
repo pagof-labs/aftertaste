@@ -113,6 +113,7 @@ module.exports = class TerminalBase {
   }
 
   async openInput() {
+    await this.removeOldImage();
     await this.showStatusLine();
     sendToWeb("terminal-open-input", i18n.__("your_action"));
     gameWaits("prompt");
@@ -123,7 +124,10 @@ module.exports = class TerminalBase {
   }
 
   imgSeen = [];
+  // whether the picture was drawn before the last command
+  isImageOld = false;
   async printLocationImage(location) {
+    this.isImageOld = false;
     const status = location.getStatus();
     let imgFile = await this.getLocationStatusImage(location.name, status.label);
     const initial = status.noImage ? null : status.getInitialStatus();
@@ -146,7 +150,13 @@ module.exports = class TerminalBase {
   }
 
   async removeTopImage() {
+    this.isImageOld = false;
     sendToWeb("hide-picture");
+  }
+
+  /** Leaves more room to the texts, unless the last command drew the picture. Not before, or it would flicker */
+  async removeOldImage() {
+    if (this.isImageOld) await this.removeTopImage();
   }
 
   async getLocationStatusImage(locationName, statusLabel) {

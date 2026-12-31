@@ -64,6 +64,7 @@ A story to try is [test.zip](resources/brew/stories/test.zip).
 - The game understands the name of a thing, a character or a place only after you have seen it, or read about it. Before, it
   answers as with any word which it does not know.
 - `examine` also works with characters, and with the name of the place where you are.
+- The picture of a place disappears at your next command, to leave more room for the text. `look` shows it again.
 
 In a Japanese story, see [Playing in Japanese](JAPANESE.md).
 
@@ -71,7 +72,7 @@ In a Japanese story, see [Playing in Japanese](JAPANESE.md).
 
 | Command     | Short form       | What it does                                                             |
 | ----------- | ---------------- | ------------------------------------------------------------------------ |
-| `look`      | `l`              | Describes again the place where you are                                  |
+| `look`      | `l`              | Describes again the place where you are, and shows its picture           |
 | `inventory` | `i`              | Lists what you own                                                       |
 | `memory`    | `m`              | Lists the texts that you have read. `memory 1` shows the first one again |
 | `score`     |                  | Shows your score and the turns, if the story has a score                 |

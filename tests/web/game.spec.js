@@ -15,6 +15,19 @@ test("a story is played from its zip", async ({ game }) => {
   expect(await game.command("xyzzy")).toContain('I do not understand the following words: "xyzzy"');
 });
 
+test("the picture leaves its room to the texts at the next command, until look", async ({ game }) => {
+  const picture = game.page.locator("#picture");
+  await game.start("test.zip");
+  await expect(picture).toBeVisible();
+  await game.command("inventory");
+  await expect(picture).toBeHidden();
+  await expect(game.history).not.toHaveClass(/picture-padding/);
+  await game.command("look");
+  await expect(picture).toBeVisible();
+  await expect(game.page.locator("#picture-canvas")).toBeVisible();
+  await expect(game.history).toHaveClass(/picture-padding/);
+});
+
 test("the start page shows the version", async ({ game }) => {
   await game.open();
   const version = game.page.locator("#version");
