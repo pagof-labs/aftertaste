@@ -10,6 +10,7 @@ import { mainAPI } from "../../../../../main/main-worker.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 import { getContext, untrack } from "svelte";
 import EditLocationStatusBasicForm from './EditLocationStatusBasicForm.svelte';
+import DirectionCompass from './DirectionCompass.svelte';
 import EditLocationStatusDirectionsForm from './EditLocationStatusDirectionsForm.svelte';
 import EditStatusConsequencesForm from './EditStatusConsequencesForm.svelte';
 import InheritanceBadge from './InheritanceBadge.svelte';
@@ -234,6 +235,13 @@ const toggleCollapsed = () => {
 };
 </script>
 
+<style>
+/* The compass replaces the section of the directions while it is closed. Bootstrap changes the class of its button */
+.accordion-header:has(> :global(.accordion-button:not(.collapsed))) + .closed-directions {
+  display: none;
+}
+</style>
+
 <svelte:window onkeydowncapture={handleWindowKeydown} />
 
 <div class="mb-3 border rounded p-2">
@@ -411,6 +419,9 @@ const toggleCollapsed = () => {
                                 Directions
                             </button>
                         </h2>
+                        <div class="closed-directions">
+                            <DirectionCompass {statusId} locationId={status?.LocationId} {locations} {words} {openEntity} />
+                        </div>
                         <div id="flush-collapse-location-status-{statusId}-directions" class="accordion-collapse collapse"
                              data-bs-parent="#location-status-{statusId}-accordion">
                             <div class="accordion-body p-2">

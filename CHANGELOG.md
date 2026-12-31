@@ -9,6 +9,7 @@ are summarized.
 ### Added
 
 - Builder: the names of the directions in the form of a location are buttons which open the connected location.
+- Builder: a small compass with the same buttons is shown while the "Directions" section of a status is closed.
 
 ## [2.5.1] - 2026-12-31
 

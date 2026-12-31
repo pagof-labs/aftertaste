@@ -20,7 +20,7 @@ test("the button of a direction opens the connected location", async ({ builder,
 
   // all of the same size, smaller than btn-sm
   const sizes = await status
-    .locator(".direction-button")
+    .locator(".accordion-collapse.show .direction-button")
     .evaluateAll((all) => all.map(({ offsetWidth, offsetHeight }) => `${offsetWidth}x${offsetHeight}`));
   expect(sizes).toHaveLength(10);
   expect(new Set(sizes).size).toBe(1);
@@ -67,4 +67,33 @@ test("the button of an inherited exit works, and not that of a negated or new on
   await expect(north).toBeDisabled();
   dialogs.expect(UNSAVED, true);
   await builder.close();
+});
+
+test("a compass replaces the directions while their section is closed", async ({ builder, dialogs }) => {
+  await builder.start("test.zip");
+  await builder.openFolders();
+  await builder.edit("garden");
+  const { modal } = builder;
+  const name = modal.locator("#editModalCanvasLabel").first();
+  const compass = (label) => builder.status(label).getByRole("group", { name: "Connected locations" });
+  const button = (label, scope = compass("initial")) => scope.getByRole("button", { name: label, exact: true });
+
+  await expect(compass("initial").getByRole("button")).toHaveText(["NW", "N", "NE", "W", "UP", "DOWN", "E", "SW", "S", "SE"]);
+  await expect(button("N")).toBeEnabled();
+  await expect(button("NW")).toBeDisabled();
+
+  // it is hidden while the section is open, and then it has the unsaved changes
+  const status = await builder.openStatus("initial", "Directions");
+  await expect(compass("initial")).toBeHidden();
+  await status.locator("#directionLocation_NW").selectOption({ label: "toolshed" });
+  await status.locator("#directionLocation_N").selectOption({ index: 0 });
+  await builder.openStatus("initial", "Actions"); // closes the other section
+  await expect(button("NW")).toBeEnabled();
+  await expect(button("N")).toBeDisabled();
+  dialogs.expect(UNSAVED, false);
+  await button("NW").click();
+  await expect(name).toHaveText("garden");
+  dialogs.expect(UNSAVED, true);
+  await button("NW").click();
+  await expect(name).toHaveText("toolshed");
 });
