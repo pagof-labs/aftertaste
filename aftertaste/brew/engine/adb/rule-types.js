@@ -1,19 +1,23 @@
+const { isNumberValid, parseRandom, readNumber } = require("../utils/random-numbers");
+
 /**
  * What the consequences can require and do with the variables, shared by the worker and the page.
  * Plain data and pure functions: do not require entities here, or they end up in the page bundles.
  *
  * Every consequence has the list `conditions`, or null if there are none: it happens only if they are all true. A condition is
  * a plain object: `{ type: "variable", VariableId, operator, value }`, or `{ type: "thing", ThingId, operator, LocationId }` for
- * where a thing is. `{ type: "turns", operator, value }` and `{ type: "location", operator, LocationId }`, where the main character
- * is, are on the automatic variables: see variable-names.js. The lists are shared by the steps of undo: replace them, never change them.
+ * where a thing is. `{ type: "turns", operator, value }`, the same with "chance", and `{ type: "location", operator, LocationId }`, where the main character
+ * is, are on the automatic variables: see variable-names.js. `{ type: "random", random, operator, value }` is on a new random
+ * number, such as "random(1, 6)". Each `value`, also of a change, can be a random number too: see random-numbers.js. The lists are shared by the steps of undo: replace them, never change them.
  *
  * `conditionTypes` is the table of the conditions. A new kind of condition is a new entry:
  * - `relations`: relation `name` has the `${name}Id` field, which refers to an entity of `type`. It is always required
  * - `operators`: those which `operator` can be, with their names in the builder
- * - `hasValue`: whether it has a `value`, which must be a whole number
+ * - `hasValue`: whether it has a `value`, which must be a whole number or a random one
+ * - `hasRandom`: whether it has a `random`, which must be a random number
  * - `test(condition, game)`: whether it is true. `game.getValue(variableId)` returns undefined if there is no such variable, and
- *   so does `game.isThingIn(thingId, locationId)` if there is no such thing. The others are `game.getTurns()` and
- *   `game.getLocationId()`
+ *   so does `game.isThingIn(thingId, locationId)` if there is no such thing. The others are `game.getTurns()`,
+ *   `game.getChance()` and `game.getLocationId()`
  * - `describe(condition)`: for the builder, a list of texts and of entities: `{ type, id }`, shown with their names,
  *   or `{ type: "automatic", name }`
  *
@@ -44,7 +48,7 @@ const conditionTypes = Object.freeze({
     hasValue: true,
     test({ VariableId, operator, value }, { getValue }) {
       const current = getValue(VariableId);
-      return current !== undefined && COMPARISONS[operator](current, value);
+      return current !== undefined && COMPARISONS[operator](current, readNumber(value));
     },
     describe: ({ VariableId, operator, value }) => [{ type: "variable", id: VariableId }, ` ${operator} ${value}`],
   },
@@ -52,8 +56,23 @@ const conditionTypes = Object.freeze({
     relations: [],
     operators: COMPARISON_LABELS,
     hasValue: true,
-    test: ({ operator, value }, { getTurns }) => COMPARISONS[operator](getTurns(), value),
+    test: ({ operator, value }, { getTurns }) => COMPARISONS[operator](getTurns(), readNumber(value)),
     describe: ({ operator, value }) => [{ type: "automatic", name: "turns" }, ` ${operator} ${value}`],
+  },
+  chance: {
+    relations: [],
+    operators: COMPARISON_LABELS,
+    hasValue: true,
+    test: ({ operator, value }, { getChance }) => COMPARISONS[operator](getChance(), readNumber(value)),
+    describe: ({ operator, value }) => [{ type: "automatic", name: "chance" }, ` ${operator} ${value}`],
+  },
+  random: {
+    relations: [],
+    operators: COMPARISON_LABELS,
+    hasValue: true,
+    hasRandom: true,
+    test: ({ random, operator, value }) => COMPARISONS[operator](readNumber(random), readNumber(value)),
+    describe: ({ random, operator, value }) => [`${random} ${operator} ${value}`],
   },
   location: {
     relations: [{ name: "Location", type: "location" }],
@@ -96,17 +115,18 @@ const variableOperations = Object.freeze({
 /** Whether a condition is complete. It does not check that what it refers to exists */
 function isConditionValid(condition) {
   if (!Object.hasOwn(conditionTypes, condition?.type ?? "")) return false;
-  const { relations, operators, hasValue } = conditionTypes[condition.type];
+  const { relations, operators, hasValue, hasRandom } = conditionTypes[condition.type];
   return (
     Object.hasOwn(operators, condition.operator) &&
-    (!hasValue || Number.isSafeInteger(condition.value)) &&
+    (!hasValue || isNumberValid(condition.value)) &&
+    (!hasRandom || parseRandom(condition.random) !== null) &&
     relations.every(({ name }) => Number.isInteger(condition[`${name}Id`]))
   );
 }
 
 /** Whether it is complete what a consequence does to a variable */
 const isOperationValid = ({ operator, value }) =>
-  Object.hasOwn(variableOperations, operator ?? "") && Number.isSafeInteger(value);
+  Object.hasOwn(variableOperations, operator ?? "") && isNumberValid(value);
 
 /** Throws if a consequence has something which this version cannot execute */
 function checkRules(target, row) {

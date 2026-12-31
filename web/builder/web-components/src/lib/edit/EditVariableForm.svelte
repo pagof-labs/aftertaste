@@ -7,7 +7,7 @@
 import { consequenceTypes } from "../../../../../../aftertaste/brew/engine/adb/consequence-types.js";
 import { usesVariable } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
 import {
-  fillPlaceholders,
+  hasPlaceholder,
   isAutomaticVariable,
   isSameVariable,
   isScoreVariable,
@@ -91,7 +91,7 @@ const users = $derived(
 
 const isInStatusLine = $derived(
   entity?.id != null &&
-    Object.values(dataMap.get("story")?.statusLine ?? {}).some((text) => fillPlaceholders(text, [entity]) !== text)
+    Object.values(dataMap.get("story")?.statusLine ?? {}).some((text) => hasPlaceholder(text, entity.name))
 );
 
 const handleSave = async (close) => {

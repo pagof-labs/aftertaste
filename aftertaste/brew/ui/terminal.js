@@ -3,7 +3,7 @@ const { setTerminalInputListener, injectServices } = require("../../core/ui/cont
 const { commandDone, commandIsBuiltIn, finaleStarts, hasPauses, storyAnswers, transitionStarts } = require("../../core/ui/game-watch");
 const { Word } = require("../engine/adb/entities/word");
 const story = require("../engine/game/story");
-const { fillValues, fillValuesExceptTurns } = require("../engine/game/story-texts");
+const { fillValues, fillStableValues } = require("../engine/game/story-texts");
 const { ExecutionResults } = require("../engine/processing/execution/base/executor");
 const conversation = require("../engine/processing/parsing/conversation");
 const knowledge = require("../engine/processing/parsing/knowledge");
@@ -20,7 +20,7 @@ const NBSP = "\u00a0";
 class Terminal extends TerminalBase {
   static finale;
 
-  // without the turns, which must not make the game print it again
+  // without the turns and the random numbers, which must not make the game print it again
   lastLocationDescription;
   lastLocationId;
   inLoading = false;
@@ -223,7 +223,7 @@ class Terminal extends TerminalBase {
   async showLocation() {
     let location = story.getMainCharacter().getLocation();
     await this.printLocationImage(location);
-    this.lastLocationDescription = fillValuesExceptTurns(location.getDescription());
+    this.lastLocationDescription = fillStableValues(location.getDescription());
     this.lastLocationId = location.id;
     const description = fillValues(location.getDescription());
     await this.primary(description);
@@ -234,6 +234,7 @@ class Terminal extends TerminalBase {
 
   async executeInput(input) {
     let results = null;
+    story.rollChance();
 
     let executor = await InputParser.parse(this, input);
     if (executor?.isUnderstood) conversation.question = null;
@@ -298,7 +299,7 @@ class Terminal extends TerminalBase {
       // two locations can have the same description
       const isChanged =
         location.id !== this.lastLocationId ||
-        fillValuesExceptTurns(location.getDescription()) != this.lastLocationDescription;
+        fillStableValues(location.getDescription()) != this.lastLocationDescription;
       if (results.refresh && isChanged) {
         // await this.skip();
         await this.showLocation();

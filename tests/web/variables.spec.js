@@ -384,3 +384,55 @@ test("automatic variables: they are in the conditions, in the status line and in
   expect(await game.command("push chest")).toContain("Pushed.");
   expect(await game.command("score")).toContain("Your score is 0, in 2 turns.");
 });
+
+test("random numbers: they are in the conditions and in the values, and the chance is in the debugger", async ({ builder, page, context }, testInfo) => {
+  await builder.edit("chest");
+  const actions = await builder.openStatus("initial", "Actions");
+  await button(actions, "Add Consequence").last().click();
+  await field(actions, "Action").selectOption({ label: "push" });
+  await field(actions, "Target").selectOption({ label: "variable" });
+  await field(actions, "Variable").selectOption({ label: "tokens" });
+  await field(actions, "Operation").selectOption({ label: "set to" });
+  const done = button(actions, "Done");
+  for (const wrong of ["1.5", "random(6, 1)", "money"]) {
+    await field(actions, "Value").fill(wrong);
+    await expect(field(actions, "Value")).toHaveClass(/is-invalid/);
+    await expect(done).toBeDisabled();
+  }
+  await field(actions, "Value").fill("random(71,72)");
+  await expect(done).toBeEnabled();
+
+  await button(actions, "Add condition on a variable").click();
+  const first = actions.getByRole("group", { name: "only if 1" });
+  await field(first, "Variable").selectOption({ label: "random number" });
+  await expect(field(first, "Random number")).toHaveValue("random(1, 6)");
+  await expect(actions.getByText("Each consequence has its own random number")).toBeVisible();
+  await field(first, "Random number").fill("random(0)");
+  await field(first, "Value").fill("3");
+  await expect(done).toBeDisabled();
+  await field(first, "Random number").fill("random(3)");
+  await field(first, "Operation").selectOption("<=");
+  await expect(done).toBeEnabled();
+  await button(actions, "Add condition on a variable").click();
+  const second = actions.getByRole("group", { name: "only if 2" });
+  await field(second, "Variable").selectOption("chance");
+  await field(second, "Operation").selectOption("<=");
+  await field(second, "Value").fill("60");
+  await field(actions, "Feedback").fill("Chance {chance}, dice {random(6)}.");
+  await page.screenshot({ path: testInfo.outputPath("random.png") });
+  await done.click();
+  await expect(actions.getByText("variable tokens: set to random(71, 72)")).toBeVisible();
+  await expect(actions.getByText("only if random(1, 3) <= 3 and chance <= 60")).toBeVisible();
+  await builder.save();
+
+  await builder.menu("Story", "Debug");
+  const opening = context.waitForEvent("page");
+  await button(page, "Start debugging").click();
+  const game = new GamePage(await opening);
+  await game.waitForPrompt();
+  const answer = await game.command("push chest");
+  const [, chance] = answer.match(/Chance (\d+), dice [1-6]\./);
+  const list = page.getByRole("list", { name: "Variables" }).getByRole("listitem");
+  await expect(list.filter({ hasText: "chance" })).toHaveText(new RegExp(`^chance\\s*${chance}$`));
+  await expect(list.filter({ hasText: "tokens" })).toHaveText(/7[12]/);
+});

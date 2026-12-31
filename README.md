@@ -358,8 +358,23 @@ change them:
 - `location` is the place where the hero is. A condition chooses it from a list, and `{location}` writes its name.
 - `turns` is the number of actions which succeeded, as in `stats`. Commands such as `look` and `inventory` do not count. A
   condition does not count the action which is being done, but the texts printed after it do.
+- `chance` is a random number from 1 to 60, new for each command: see [Random numbers](#random-numbers).
 
 You cannot give these names to a variable. An older story which already has one keeps it, instead of the automatic one.
+
+### Random numbers
+
+`random(6)` is a random number from 1 to 6, and `random(10, 20)` one from 10 to 20, both ends included. You can use it:
+
+- in a condition: choose "random number" in the list of the variables. The value of any condition can be random too
+- as the value which a consequence adds to a variable, subtracts from it, or sets it to
+- in a text, between braces: `The dice shows {random(6)}.`
+
+Each use is a new number, also in the same command and in consequences with the same conditions. To show a number which you also
+use elsewhere, save it in a variable with a consequence, and write the name of the variable in the text.
+
+If more consequences must depend on the same number, use the automatic variable `chance`, from 1 to 60. For example, for three
+results with the same probability, use the conditions "at most 20", "at least 21" and "at most 40", and "at least 41".
 
 ### Score
 

@@ -6,6 +6,11 @@ are summarized.
 
 ## [Unreleased]
 
+### Added
+
+- Conditions, changes of variables and texts can use random numbers, such as `random(6)` or `random(10, 20)`.
+- Conditions and texts can use the automatic variable `chance`, a random number from 1 to 60, new for each command.
+
 ## [2.6.0] - 2026-12-31
 
 ### Added

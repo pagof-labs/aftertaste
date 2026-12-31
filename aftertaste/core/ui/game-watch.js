@@ -12,7 +12,9 @@ let hasPauses = true;
 const joinTexts = (texts) => texts.filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
 
 function sendState() {
-  if (isOn) sendToWeb("game-state", { waitsFor, turns: story.turns, entities: story.getGameState() });
+  if (!isOn) return;
+  const { turns, chance } = story;
+  sendToWeb("game-state", { waitsFor, turns, chance, entities: story.getGameState() });
 }
 
 /** Sends the state of the game to the page from now on, for the live mode of the builder. The first one is sent at once */

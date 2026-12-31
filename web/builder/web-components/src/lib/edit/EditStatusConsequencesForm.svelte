@@ -557,6 +557,9 @@ const plain = (list) => list.map(value => ({ value, label: value }));
                 handleFormChange();
               }} />
           </div>
+          <div class="small text-muted mb-2">
+            The value can be random: <code>random(6)</code> is from 1 to 6, and <code>random(10, 20)</code> from 10 to 20
+          </div>
         {/if}
 
         {#if target && (beforeStatusId || target === 'variable')}

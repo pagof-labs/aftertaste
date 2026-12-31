@@ -25,7 +25,12 @@ const { Variable } = require("../aftertaste/brew/engine/adb/entities/variable");
 const { Word } = require("../aftertaste/brew/engine/adb/entities/word");
 const SaveGame = require("../aftertaste/brew/engine/game/savegames/save-game");
 const story = require("../aftertaste/brew/engine/game/story");
-const { fillPlaceholders } = require("../aftertaste/brew/engine/utils/variable-names");
+const {
+  findUnknownPlaceholders,
+  fillPlaceholders,
+  hasPlaceholder,
+} = require("../aftertaste/brew/engine/utils/variable-names");
+const { parseRandom, readNumber } = require("../aftertaste/brew/engine/utils/random-numbers");
 
 const save = async (type, data) => (await saveEntity(type, data)).savedId;
 const labelOf = (Entity, name) => Entity.findByName(name).getStatus().label;
@@ -530,7 +535,7 @@ test("automatic variables: the conditions read them before the command", async (
 
 test("automatic variables: their names cannot be used, but an older story keeps its own", async () => {
   await loadInBuilder(zip);
-  for (const name of ["turns", "Location"]) {
+  for (const name of ["turns", "Location", "chance"]) {
     await assert.rejects(save("variable", { name }), /automatic/);
     await assert.rejects(save("variable", { id: ids.money, name }), /automatic/);
   }
@@ -553,6 +558,97 @@ test("automatic variables: wrong conditions are refused, and a location which on
   }
   await add(ids.buy, { conditions: [{ type: "location", operator: "=", LocationId }] });
   await assert.rejects(deleteEntity("location", LocationId), /"cellar" is used by a consequence of "sword"/);
+});
+
+/** Replaces Math.random with these values, which start again after the last one */
+function mockRandom(context, ...values) {
+  // otherwise the end of the test would only bring back the previous values
+  context.mock.restoreAll();
+  let count = 0;
+  context.mock.method(Math, "random", () => values[count++ % values.length]);
+}
+const LOWEST = 0;
+const HIGHEST = 0.999999;
+
+test("random numbers: how they are written, and their ends", (t) => {
+  assert.deepEqual(parseRandom("random(6)"), { min: 1, max: 6 });
+  assert.deepEqual(parseRandom(" Random ( -3 ,3 ) "), { min: -3, max: 3 });
+  for (const wrong of ["random()", "random(0)", "random(6, 1)", "random(1.5)", "random(1, 2, 3)", "random", "6", 6, null]) {
+    assert.equal(parseRandom(wrong), null, String(wrong));
+  }
+  assert.equal(parseRandom("random(1, 99999999999999999999)"), null);
+  mockRandom(t, LOWEST, HIGHEST);
+  assert.deepEqual([readNumber("random(-3, 3)"), readNumber("random(-3, 3)"), readNumber(7)], [-3, 3, 7]);
+});
+
+test("random numbers: each one in a text is a new roll, and the wrong ones stay", (t) => {
+  mockRandom(t, LOWEST, HIGHEST);
+  const text = "{random(6)} {RANDOM(10, 20)} {random(6, 1)} {random}";
+  assert.equal(fillPlaceholders(text, []), "1 20 {random(6, 1)} {random}");
+  assert.equal(fillPlaceholders("{random(6)} {x}", [{ name: "x", value: 2 }], { keepRandom: true }), "{random(6)} 2");
+  assert.deepEqual(findUnknownPlaceholders(text, []), ["random(6, 1)", "random"]);
+  assert.equal(hasPlaceholder("{random(6)} {X}", "x"), true);
+  assert.equal(hasPlaceholder("{random(6)}", "x"), false);
+});
+
+test("random numbers: they are in the conditions, in the changes and in the texts", async (t) => {
+  await openTwoRooms(async () => {
+    const conditions = [{ type: "random", random: "random(6)", operator: "=", value: 6 }];
+    await addOnVariable(ids.buy, { VariableId: ids.money, operator: "=", value: "random(10, 20)" });
+    await add(ids.buy, { conditions, afterText: "Six!", otherwiseText: "Not a six." });
+    await add(ids.buy, { conditions: [{ ...atLeast(0)[0], value: "random(15, 16)" }], afterText: "Rich {random(3)}." });
+  });
+  mockRandom(t, HIGHEST);
+  assert.deepEqual((await play("buy sword")).slice(1), ["Six!"]);
+  assert.equal(money(), 20);
+  setMoney(15);
+  mockRandom(t, LOWEST);
+  assert.deepEqual((await play("buy sword")).slice(1), ["Not a six.", "Rich 1."]);
+  assert.equal(money(), 10);
+});
+
+test("random numbers: the wrong ones cannot be saved", async () => {
+  await loadInBuilder(zip);
+  for (const value of ["random(6, 1)", "random(0)", "6", "money"]) {
+    await assert.rejects(addOnVariable(ids.buy, { ...spend(1), value }), value);
+    await assert.rejects(add(ids.buy, { conditions: [{ ...atLeast(1)[0], value }] }), value);
+    const conditions = [{ type: "random", random: value, operator: "=", value: 1 }];
+    await assert.rejects(add(ids.buy, { conditions }), value);
+  }
+});
+
+test("random numbers: alone, they do not describe the location again", async () => {
+  await openTwoRooms(async () => {
+    await save("location-status", { id: ids.room, description: "Rolls {random(1000000)} {chance}, with {money}." });
+    const effects = { BeforeStatusId: ids.room, AfterStatusId: ids.room };
+    await save("thing-on-location", { ActionId: ids.buy, ComplementStatusId: ids.sword, ...effects });
+  });
+  const isDescribed = async () => (await play("buy sword")).some((text) => text.startsWith("Rolls "));
+  assert.equal(await isDescribed(), false);
+  setMoney(1);
+  assert.equal(await isDescribed(), true);
+  assert.equal(await isDescribed(), false);
+});
+
+test("automatic variables: the chance is the same for the whole command, and changes with the next one", async () => {
+  await openTwoRooms(async () => {
+    const when = (operator, afterText) =>
+      add(ids.buy, { conditions: [{ type: "chance", operator, value: 30 }], afterText });
+    await when("<=", "low {chance}");
+    await when(">", "high {chance}");
+    await setStatusLine({ left: "{chance}" });
+  });
+  const seen = new Set();
+  for (let i = 0; i < 40; i++) {
+    let texts;
+    const sent = await watchStatusLine(async () => (texts = (await play("buy sword")).slice(1)));
+    const { chance } = story;
+    assert.ok(chance >= 1 && chance <= 60);
+    assert.deepEqual(texts, [`${chance <= 30 ? "low" : "high"} ${chance}`]);
+    assert.deepEqual(sent.at(-1), { left: String(chance) });
+    seen.add(chance);
+  }
+  assert.ok(seen.size > 1);
 });
 
 test("score: the command prints the score, the maximum and the turns", async () => {

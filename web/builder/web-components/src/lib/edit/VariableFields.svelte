@@ -1,6 +1,7 @@
 <script>
 import { getContext } from "svelte";
 import { getHiddenLocationIds } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
+import { isNumberValid, normalizeRandom, parseRandom } from "../../../../../../aftertaste/brew/engine/utils/random-numbers.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 import { PENDING_CHANGES } from "./pending-changes.svelte.js";
 import SelectWithNew from "./SelectWithNew.svelte";
@@ -11,9 +12,10 @@ let {
   operators, // { [operator]: name }
   VariableId = null,
   operator,
-  value = null, // null if it is missing
+  value = null, // a number, or the text of a random one. null if it is missing
   automaticNames = [], // the automatic variables which can be chosen
   automatic = null, // the name of the chosen one, instead of VariableId
+  random = null, // the text of the random number, if `automatic` is "random"
   LocationId = null, // instead of the value, if it is "location"
   onChange = (data) => {} // receives only the field which changes. It can be `automatic`
 } = $props();
@@ -32,7 +34,11 @@ const handleSelect = (selected) => {
   else onChange({ VariableId: selected ? Number(selected) : null });
 };
 
-const parseValue = (text) => (text.trim() === "" ? null : Number(text));
+// What is not a number stays as it is, because it can be a random one which is still being written
+const parseValue = (text) => {
+  if (text.trim() === "") return null;
+  return /^\s*-?\d+\s*$/.test(text) ? Number(text) : text;
+};
 </script>
 
 <div class="col-5">
@@ -56,12 +62,27 @@ const parseValue = (text) => (text.trim() === "" ? null : Number(text));
       {#if automaticNames.length > 0}
         <optgroup label="Automatic">
           {#each automaticNames as name (name)}
-            <option value={name}>{name}</option>
+            <option value={name}>{name === "random" ? "random number" : name}</option>
           {/each}
         </optgroup>
       {/if}
     </SelectWithNew>
   </div>
+  {#if automatic === "random"}
+    <div class="form-floating mb-2">
+      <input
+        type="text"
+        id="{id}-random"
+        class={["form-control", { "is-invalid": random && !parseRandom(random) }]}
+        value={random}
+        oninput={(e) => onChange({ random: e.currentTarget.value })}
+        onchange={(e) => onChange({ random: normalizeRandom(e.currentTarget.value) })}
+        autocomplete="off"
+        placeholder="Random number">
+      <label for="{id}-random">Random number</label>
+      <div class="invalid-feedback">Write random(6), or random(10, 20)</div>
+    </div>
+  {/if}
 </div>
 <div class="col-3">
   <div class="form-floating mb-2">
@@ -93,14 +114,17 @@ const parseValue = (text) => (text.trim() === "" ? null : Number(text));
       <label for="{id}-LocationId">Location</label>
     {:else}
       <input
-        type="number"
-        step="1"
+        type="text"
         id="{id}-value"
-        class={["form-control", { "is-invalid": value !== null && !Number.isSafeInteger(value) }]}
+        class={["form-control", { "is-invalid": value !== null && !isNumberValid(value) }]}
         {value}
         oninput={(e) => onChange({ value: parseValue(e.currentTarget.value) })}
+        onchange={(e) => onChange({ value: normalizeRandom(parseValue(e.currentTarget.value)) })}
+        autocomplete="off"
+        title="A whole number, or a random one: random(6), or random(10, 20)"
         placeholder="Value">
       <label for="{id}-value">Value</label>
+      <div class="invalid-feedback">A whole number, random(6), or random(10, 20)</div>
     {/if}
   </div>
 </div>

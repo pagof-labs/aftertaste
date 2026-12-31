@@ -14,12 +14,6 @@ Known problems and improvements which are not scheduled yet. Longer entries have
   points.", and the author does not write it in each consequence.
 - **Words instead of the numbers of a variable.** Ranges of values with a text, such as 0-20 "dying" and 21-60 "wounded", to be
   shown in any text of the story and in the status line.
-- **Random numbers.** `random(min, max)`, and `random(n)` for 1 to n, both ends included, wherever a variable or its value can be
-  used: conditions, changes and texts. Each use is a new roll, also in the same command: to show a number, save it in a variable.
-  A random number in the description of a location must not make the game print it again when nothing else has changed.
-- **Automatic variable `chance`.** A read-only number from 1 to 60, rolled once for each command, so that more consequences can
-  depend on the same roll: `chance <= 20` happens one time out of three. It is 60 because it can be divided exactly in 2, 3, 4, 5
-  and 6 parts. Part of the random numbers, and with a reserved name as the other automatic variables.
 - **Time.** The game counts the turns, and something can happen after some of them, without a command: a lamp which goes out,
   or characters which move by themselves. Also what happens as soon as a variable has a value, such as a finale when the health is
   0. Use the conditions of `rule-types.js`. To decide: which commands take a turn.

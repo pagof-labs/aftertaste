@@ -6,6 +6,7 @@ const story = require("./story");
 const getAutomaticVariables = () => [
   { name: "location", value: story.getMainCharacter()?.getLocation()?.name ?? "" },
   { name: "turns", value: story.turns },
+  { name: "chance", value: story.chance },
 ];
 
 // The variables of the story come first, because an older one can have the name of an automatic one
@@ -13,6 +14,11 @@ const getAutomaticVariables = () => [
 /** A text of the story, with the values of the variables instead of their names: see variable-names.js */
 exports.fillValues = (text) => fillPlaceholders(text, [...Variable.findAll(), ...getAutomaticVariables()]);
 
-/** The same without the turns, which are different after each command: to know if anything else has changed */
-exports.fillValuesExceptTurns = (text) =>
-  fillPlaceholders(text, [...Variable.findAll(), ...getAutomaticVariables().filter(({ name }) => name !== "turns")]);
+// They are different after each command
+const CHANGING_VARIABLES = ["turns", "chance"];
+
+/** The same without what is different after each command, as the random numbers: to know if anything else has changed */
+exports.fillStableValues = (text) => {
+  const automatic = getAutomaticVariables().filter(({ name }) => !CHANGING_VARIABLES.includes(name));
+  return fillPlaceholders(text, [...Variable.findAll(), ...automatic], { keepRandom: true });
+};

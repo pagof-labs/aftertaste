@@ -11,6 +11,8 @@ class LiveMode {
   isOn = $state(false);
   /** Those passed in the game: the other automatic variables come from the entities */
   turns = $state(0);
+  /** The number of the last command in the game */
+  chance = $state(1);
   /** Why it ended, if the user did not end it from here */
   notice = $state("");
   /** The script of a session which the game ended, if it has unsaved changes: the panel asks what to do with it */
@@ -108,6 +110,7 @@ class LiveMode {
     this.#written = {};
     this.runner = null;
     this.turns = 0;
+    this.chance = 1;
     this.isOn = false;
   }
 
@@ -115,6 +118,7 @@ class LiveMode {
     switch (type) {
       case "state":
         this.turns = message.turns;
+        this.chance = message.chance;
         this.#show(message.entities);
         this.runner?.handleState(message.waitsFor);
         break;

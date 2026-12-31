@@ -7,6 +7,7 @@ const { Location } = require("../adb/entities/location");
 const { Thing } = require("../adb/entities/thing");
 const { Variable } = require("../adb/entities/variable");
 const { mainLog } = require("../utils/log");
+const { rollChance } = require("../utils/random-numbers");
 const { StorySaveInfo } = require("./story-save-info");
 
 const entityMap = Object.freeze({
@@ -104,6 +105,8 @@ class Story {
   locationPositions = {};
   // The texts which are always visible in the game, by part: see status-line.js. Replace it, never change it
   statusLine = {};
+  // The automatic variable: a new number for each command. It is not saved, because loading a game is a command too
+  chance = rollChance();
   _stats;
 
   constructor() {
@@ -153,6 +156,10 @@ class Story {
   /** The turns passed. Not from `stats`, which also updates the time */
   get turns() {
     return this._stats.totalPlayTurns;
+  }
+
+  rollChance() {
+    this.chance = rollChance();
   }
 
   loadStats(stats) {

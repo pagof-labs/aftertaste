@@ -5,6 +5,7 @@ const { retargetThis } = require("../../../adb/inheritance");
 const { conditionTypes, variableOperations } = require("../../../adb/rule-types");
 const story = require("../../../game/story");
 const { mainLog, LogLevel } = require("../../../utils/log");
+const { readNumber } = require("../../../utils/random-numbers");
 
 /**
  * The consequences of an action which an entity has: those of its current status or, if it has none for this action, those
@@ -75,7 +76,7 @@ const applyConsequenceOnCharacter = (action, before) => {
 };
 
 const applyConsequenceOnVariable = ({ operator, value }, before) => {
-  before.update({ value: variableOperations[operator].apply(before.value, value) });
+  before.update({ value: variableOperations[operator].apply(before.value, readNumber(value)) });
 };
 
 /** Whether a target with statuses is in the right one, or can be in any */
@@ -115,6 +116,7 @@ exports.hasConsequences = (consequences) => TARGETS.some(({ target }) => consequ
 const game = {
   getValue: (id) => Variable.findById(id)?.value,
   getTurns: () => story.turns,
+  getChance: () => story.chance,
   getLocationId: () => story.getMainCharacter().LocationId,
   isThingIn(id, locationId) {
     const thing = Thing.findById(id);

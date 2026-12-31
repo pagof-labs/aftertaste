@@ -218,13 +218,15 @@ test("the Japanese commands have the same canonical names", async () => {
   page.send("watch-game", false);
 });
 
-test("the state has the turns, for the automatic variables", async () => {
+test("the state has the turns and the chance, for the automatic variables", async () => {
   page.on("terminal-press-enter", pressEnter);
   page.send("watch-game", true);
   const prompt = nextMessage("game-state", ({ waitsFor }) => waitsFor === "prompt");
   await page.invoke("load-memory-zip", readStory("test.zip"));
   assert.equal((await prompt)[0].turns, 0);
   assert.equal((await step("look")).turns, 0);
-  assert.equal((await step("take cans of paint")).turns, 1);
+  const { turns, chance } = await step("take cans of paint");
+  assert.equal(turns, 1);
+  assert.ok(chance >= 1 && chance <= 60);
   page.send("watch-game", false);
 });

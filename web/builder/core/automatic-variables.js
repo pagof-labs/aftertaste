@@ -13,6 +13,7 @@ export function getAutomaticVariables() {
   const values = {
     location: (dataMap.get("location") ?? []).find(({ id }) => id === hero?.LocationId)?.name ?? "",
     turns: liveMode.turns,
+    chance: liveMode.chance,
   };
   return getAutomaticNames().map((name) => ({ name, value: values[name] }));
 }

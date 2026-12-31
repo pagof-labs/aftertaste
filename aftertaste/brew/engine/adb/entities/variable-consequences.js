@@ -36,7 +36,8 @@ class VariableConsequenceDefinition extends ADBEntityDefinition {
 
     // how the variable changes: see variableOperations in rule-types.js
     columns.operator = DataTypes.STRING;
-    columns.value = DataTypes.INTEGER;
+    // a number, or the text of a random one
+    columns.value = DataTypes.ANY;
     columns.afterText = DataTypes.TEXT;
     columns.negated = DataTypes.BOOLEAN;
     addConditionColumns(columns);
