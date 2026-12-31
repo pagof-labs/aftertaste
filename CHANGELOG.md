@@ -201,10 +201,6 @@ are summarized.
 - Builder: exits can be added, edited and removed on the map.
 - Builder: notes for the author, and links between the related entities in the forms.
 
-### Changed
-
-- **The stories already saved can behave differently**, because their statuses now inherit from `initial`.
-
 ## 1.5.0 - 2026-12-25
 
 ### Added
