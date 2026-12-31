@@ -21,7 +21,7 @@ are summarized.
 
 ### Changed
 
-- Game: the reply to an unknown name is now "I don't know what you're talking about.", and an unknown verb is quoted.
+- Game: the reply to an unknown name is "I don't know what you're talking about.", and unknown verbs are quoted.
 - Game: the picture disappears at the next command, until you `look`, enter a location or its description changes.
 - Game: entering a location describes it also if its description is the same as the previous one.
 - Builder: the badge "Inherited", "Overrides initial" or "Negated" of an exit is next to the name of its direction.
@@ -53,7 +53,7 @@ are summarized.
 
 ### Added
 
-- The game can show a status line above the picture, with texts and variables chosen in the panel of the story.
+- The game can show a status line above the picture, with texts and variables chosen in the story panel.
 - Things can contain other things, or have them on top: choose "Container" in the form of a thing.
 - Each status of a container says if its contents are hidden, visible or reachable.
 - Game: `put lamp in chest` and `take lamp from chest` are built-in, also in Japanese.
@@ -81,24 +81,22 @@ are summarized.
 
 ### Fixed
 
-- Game: the images can have nested groups, colors set on a group, rectangles, symbols used several times (`<use>`), and any
-  transform. Some of them were not drawn, or stopped the drawing. The paths made of several parts are closed correctly.
+- Game: images with nested groups, group colors, rectangles, reused symbols (`<use>`), any transform or multi-part paths
+  are drawn correctly.
 
 ## [2.3.0] - 2026-12-30
 
 ### Added
 
-- Variables: numbers of the story, such as the money or a score. The texts show them with `{money}`, and the saved games keep
-  them. Version 2.2.2 and the previous ones open a story which has them, but ignore them.
-- Builder: a consequence can have a variable as its target, to change its value. All the consequences can have conditions on the
-  variables, and an answer for when they are false.
-- Builder: the consequences of an action with the same conditions are shown together, and "Add with same conditions" adds another
-  one. "Edit conditions" changes those of all of them at once.
+- Variables: story numbers, such as money or a score, shown in texts with `{money}` and kept in saved games.
+- Builder: consequences can change a variable, and have conditions on variables with an answer for when they are false.
+- Builder: consequences of an action with the same conditions are shown together; you can add others or edit their
+  conditions.
 - Builder: while you debug a story, the values of the variables are next to the script.
 
 ### Changed
 
-- Builder: "Add Consequence" next to an action shows the action as a text, instead of the fields which are already filled in.
+- Builder: "Add Consequence" next to an action shows the action as text, instead of the fields already filled in.
 - Game: a plain gray border replaces the picture of a monitor around the page.
 - Builder: the logo has new colors.
 
@@ -144,7 +142,7 @@ are summarized.
 ### Changed
 
 - **Breaking:** the stories and the saved games of the previous versions cannot be opened any more.
-- The name of a location, a thing or a character is exactly what the player types, and one word can name one of each.
+- Names of locations, things and characters are exactly what the player types; one word can name one of each.
 - Game: names are understood only after the player has seen them or read about them.
 
 ## 1.10.0 - 2026-12-28
@@ -162,8 +160,7 @@ are summarized.
 ### Added
 
 - `npm run package-game` and `npm run package-all` create a folder to upload to any static host.
-- The game asks which thing you mean, and understands `it`, `again`, `take all` and `drop all`. The arrows show the previous
-  commands.
+- The game asks which thing you mean, understands `it`, `again`, `take all` and `drop all`, and arrows recall commands.
 
 ### Changed
 
