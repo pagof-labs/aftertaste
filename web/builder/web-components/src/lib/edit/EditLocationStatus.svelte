@@ -15,6 +15,8 @@ import EditStatusConsequencesForm from './EditStatusConsequencesForm.svelte';
 import InheritanceBadge from './InheritanceBadge.svelte';
 import EditStatusPossibilitiesForm from './EditStatusPossibilitiesForm.svelte';
 import { getStatusImageName } from "../../../../../../aftertaste/brew/engine/utils/image-names.js";
+import FormSection from "./FormSection.svelte";
+import FormSections from "./FormSections.svelte";
 import StatusCard from './StatusCard.svelte';
 import { isUnsavedStatusId } from './form-utils.js';
 import { PENDING_CHANGES } from './pending-changes.svelte.js';
@@ -227,43 +229,7 @@ const handleRemoveImage = () => {
     pendingChanges.setImage(statusId, null, savedImageUrl);
   }
 };
-
-// The compass covers the button of its section: where it has no exit to open, a click is for that button
-let directionsButton = $state(null);
-const handleCompassClick = (event) => {
-  if (!event.target.closest("button")) directionsButton.click();
-};
 </script>
-
-<style>
-/* The compass is over the button of the section, in its center: a button cannot contain others */
-.directions-header {
-  display: grid;
-}
-.directions-header > * {
-  grid-area: 1 / 1;
-}
-.directions-compass {
-  place-self: center;
-  z-index: 4; /* Bootstrap gives 3 to the button with the focus */
-  cursor: pointer;
-  height: 4.1rem;
-  overflow: hidden;
-  transition: 0.35s ease; /* as the section, which Bootstrap opens */
-  transition-property: height, opacity, visibility;
-}
-/* The open section has its own buttons, and its title is as high as the others. Bootstrap changes the class */
-.accordion-header:has(> :global(.accordion-button:not(.collapsed))) + .directions-compass {
-  height: 2rem; /* less than the button, which decides the height */
-  opacity: 0;
-  visibility: hidden;
-}
-@media (prefers-reduced-motion: reduce) {
-  .directions-compass {
-    transition: none;
-  }
-}
-</style>
 
 <svelte:window onkeydowncapture={handleWindowKeydown} />
 
@@ -274,214 +240,150 @@ const handleCompassClick = (event) => {
     {isCurrent}
     onClose={() => (openBasicInfo = false)}
     {onDelete}>
-            <div class="flex-grow-1">
-                <div class="accordion accordion-flush" id="location-status-{statusId}-accordion">
-                    <div class="accordion-item">
-                        <h2 class="accordion-header">
-                            <button class="accordion-button {openBasicInfo ? '' : 'collapsed'} p-2" type="button" data-bs-toggle="collapse"
-                                    data-bs-target="#flush-collapse-location-status-{statusId}-basic" aria-expanded={openBasicInfo}
-                                    aria-controls="flush-collapse-location-status-{statusId}-basic">
-                                Basic status information
+    <FormSections>
+        <FormSection title="Basic status information" isOpen={openBasicInfo} error={labelError}>
+            <ReadOnlyWhileLive>
+                <EditLocationStatusBasicForm
+                    focusLabel={openBasicInfo}
+                    {labelError}
+                    bind:statusLabel
+                    bind:statusDescription
+                    bind:transitionId
+                    bind:finaleId
+                    {statusId}
+                    {textGroups}
+                    onStatusChange={() => handleStatusChange()}
+                />
+            </ReadOnlyWhileLive>
+        </FormSection>
+        <FormSection title="Image">
+            {#if imagePath || isUnsavedStatusId(statusId)}
+                <input
+                    type="file"
+                    accept=".svg"
+                    bind:this={imageFileInput}
+                    onchange={handleFileInputChange}
+                    style="display: none;"
+                />
+                <ReadOnlyWhileLive>
+                    <div class="d-flex gap-2 mb-2">
+                        <button
+                            type="button"
+                            class="btn btn-sm btn-primary"
+                            onclick={handleSetImageClick}
+                            disabled={imageLoading}
+                        >
+                            Set Image
+                        </button>
+                        {#if imageUrlValue && !imageLoading}
+                            <a
+                                class="btn btn-sm btn-outline-secondary"
+                                href={imageUrlValue}
+                                download={imageFileName}
+                            >
+                                Download Image
+                            </a>
+                        {/if}
+                        {#if ownImageUrl}
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-outline-danger"
+                                onclick={handleRemoveImage}
+                                disabled={imageLoading}
+                            >
+                                Remove Image
                             </button>
-                        </h2>
-                        <div id="flush-collapse-location-status-{statusId}-basic" class="accordion-collapse collapse {openBasicInfo ? 'show' : ''}"
-                             data-bs-parent="#location-status-{statusId}-accordion">
-                            <div class="accordion-body p-2">
-                                <ReadOnlyWhileLive>
-                                <EditLocationStatusBasicForm
-                                    focusLabel={openBasicInfo}
-                                    {labelError}
-                                    bind:statusLabel
-                                    bind:statusDescription
-                                    bind:transitionId
-                                    bind:finaleId
-                                    {statusId}
-                                    {textGroups}
-                                    onStatusChange={() => handleStatusChange()}
-                                />
-                                </ReadOnlyWhileLive>
-                            </div>
+                        {:else if isNegated}
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-outline-secondary"
+                                onclick={() => handleStatusChange({ noImage: false })}
+                                disabled={imageLoading}
+                            >
+                                Restore inherited
+                            </button>
+                        {:else if inheritedImageUrl}
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-outline-danger"
+                                onclick={() => handleStatusChange({ noImage: true })}
+                                disabled={imageLoading}
+                            >
+                                Negate
+                            </button>
+                        {/if}
+                        {#if !imageLoading}
+                            <span class="align-self-center"><InheritanceBadge state={imageState} /></span>
+                        {/if}
+                    </div>
+                </ReadOnlyWhileLive>
+                {#if imageLoading}
+                    <div class="text-center">
+                        <div class="spinner-border spinner-border-sm" role="status">
+                            <span class="visually-hidden">Loading...</span>
                         </div>
                     </div>
-                    <div class="accordion-item">
-                        <h2 class="accordion-header">
-                            <button class="accordion-button collapsed p-2" type="button" data-bs-toggle="collapse"
-                                    data-bs-target="#flush-collapse-location-status-{statusId}-image" aria-expanded="false"
-                                    aria-controls="flush-collapse-location-status-{statusId}-image">
-                                Image
-                            </button>
-                        </h2>
-                        <div id="flush-collapse-location-status-{statusId}-image" class="accordion-collapse collapse"
-                             data-bs-parent="#location-status-{statusId}-accordion">
-                            <div class="accordion-body p-2">
-                                {#if imagePath || isUnsavedStatusId(statusId)}
-                                    <input
-                                        type="file"
-                                        accept=".svg"
-                                        bind:this={imageFileInput}
-                                        onchange={handleFileInputChange}
-                                        style="display: none;"
-                                    />
-                                    <ReadOnlyWhileLive>
-                                    <div class="d-flex gap-2 mb-2">
-                                        <button
-                                            type="button"
-                                            class="btn btn-sm btn-primary"
-                                            onclick={handleSetImageClick}
-                                            disabled={imageLoading}
-                                        >
-                                            Set Image
-                                        </button>
-                                        {#if imageUrlValue && !imageLoading}
-                                            <a
-                                                class="btn btn-sm btn-outline-secondary"
-                                                href={imageUrlValue}
-                                                download={imageFileName}
-                                            >
-                                                Download Image
-                                            </a>
-                                        {/if}
-                                        {#if ownImageUrl}
-                                            <button
-                                                type="button"
-                                                class="btn btn-sm btn-outline-danger"
-                                                onclick={handleRemoveImage}
-                                                disabled={imageLoading}
-                                            >
-                                                Remove Image
-                                            </button>
-                                        {:else if isNegated}
-                                            <button
-                                                type="button"
-                                                class="btn btn-sm btn-outline-secondary"
-                                                onclick={() => handleStatusChange({ noImage: false })}
-                                                disabled={imageLoading}
-                                            >
-                                                Restore inherited
-                                            </button>
-                                        {:else if inheritedImageUrl}
-                                            <button
-                                                type="button"
-                                                class="btn btn-sm btn-outline-danger"
-                                                onclick={() => handleStatusChange({ noImage: true })}
-                                                disabled={imageLoading}
-                                            >
-                                                Negate
-                                            </button>
-                                        {/if}
-                                        {#if !imageLoading}
-                                            <span class="align-self-center"><InheritanceBadge state={imageState} /></span>
-                                        {/if}
-                                    </div>
-                                    </ReadOnlyWhileLive>
-                                    {#if imageLoading}
-                                        <div class="text-center">
-                                            <div class="spinner-border spinner-border-sm" role="status">
-                                                <span class="visually-hidden">Loading...</span>
-                                            </div>
-                                        </div>
-                                    {:else if imageUrlValue}
-                                        <div class="text-center">
-                                            <button
-                                                bind:this={thumbnailButton}
-                                                type="button"
-                                                class="btn p-0 border-0 rounded-0 status-image"
-                                                onclick={openImageModal}
-                                                onkeydown={(e) => e.key === 'Enter' && openImageModal()}
-                                                aria-label="Open image in full size"
-                                            >
-                                                <img 
-                                                    src={imageUrlValue}
-                                                    alt=""
-                                                    style="max-height: 100px; width: auto;"
-                                                    onerror={handleImageError}
-                                                    onload={handleImageLoad}
-                                                    class={['img-thumbnail rounded-0', imageState === 'inherited' && 'opacity-50']}
-                                                />
-                                            </button>
-                                            {#if imageError}
-                                                <p class="text-muted small mt-2">No image</p>
-                                            {/if}
-                                        </div>
-                                    {:else}
-                                        <p class="text-muted small">No image</p>
-                                    {/if}
-                                {:else}
-                                    <p class="text-muted small">No image available (location or status label missing)</p>
-                                {/if}
-                            </div>
-                        </div>
+                {:else if imageUrlValue}
+                    <div class="text-center">
+                        <button
+                            bind:this={thumbnailButton}
+                            type="button"
+                            class="btn p-0 border-0 rounded-0 status-image"
+                            onclick={openImageModal}
+                            onkeydown={(e) => e.key === 'Enter' && openImageModal()}
+                            aria-label="Open image in full size"
+                        >
+                            <img 
+                                src={imageUrlValue}
+                                alt=""
+                                style="max-height: 100px; width: auto;"
+                                onerror={handleImageError}
+                                onload={handleImageLoad}
+                                class={['img-thumbnail rounded-0', imageState === 'inherited' && 'opacity-50']}
+                            />
+                        </button>
+                        {#if imageError}
+                            <p class="text-muted small mt-2">No image</p>
+                        {/if}
                     </div>
-                    <div class="accordion-item">
-                        <div class="directions-header">
-                        <h2 class="accordion-header d-flex">
-                            <button bind:this={directionsButton} class="accordion-button collapsed p-2" type="button" data-bs-toggle="collapse"
-                                    data-bs-target="#flush-collapse-location-status-{statusId}-directions" aria-expanded="false"
-                                    aria-controls="flush-collapse-location-status-{statusId}-directions">
-                                Directions
-                            </button>
-                        </h2>
-                        <div class="directions-compass py-1" role="presentation" onclick={handleCompassClick}>
-                            <DirectionCompass {statusId} locationId={status?.LocationId} {locations} {words} {openEntity} />
-                        </div>
-                        </div>
-                        <div id="flush-collapse-location-status-{statusId}-directions" class="accordion-collapse collapse"
-                             data-bs-parent="#location-status-{statusId}-accordion">
-                            <div class="accordion-body p-2">
-                                <!-- its fields are read-only while live, but not its buttons, which navigate -->
-                                <EditLocationStatusDirectionsForm
-                                    {statusId}
-                                    locationId={status?.LocationId}
-                                    {locations}
-                                    {words}
-                                    {openEntity}
-                                />
-                            </div>
-                        </div>
-                    </div>
-                    <div class="accordion-item">
-                        <h2 class="accordion-header">
-                            <button class="accordion-button collapsed p-2" type="button" data-bs-toggle="collapse"
-                                    data-bs-target="#flush-collapse-location-status-{statusId}-actions" aria-expanded="false"
-                                    aria-controls="flush-collapse-location-status-{statusId}-actions">
-                                Actions
-                            </button>
-                        </h2>
-                        <div id="flush-collapse-location-status-{statusId}-actions" class="accordion-collapse collapse"
-                             data-bs-parent="#location-status-{statusId}-accordion">
-                            <div class="accordion-body p-2">
-                                <EditStatusConsequencesForm
-                                    entityType="location"
-                                    {status}
-                                    {statusId}
-                                    {words}
-                                    {openEntity}
-                                />
-                            </div>
-                        </div>
-                    </div>
-                    <div class="accordion-item">
-                        <h2 class="accordion-header">
-                            <button class="accordion-button collapsed p-2" type="button" data-bs-toggle="collapse"
-                                    data-bs-target="#flush-collapse-location-status-{statusId}-possibilities" aria-expanded="false"
-                                    aria-controls="flush-collapse-location-status-{statusId}-possibilities">
-                                Possibilities
-                            </button>
-                        </h2>
-                        <div id="flush-collapse-location-status-{statusId}-possibilities" class="accordion-collapse collapse"
-                             data-bs-parent="#location-status-{statusId}-accordion">
-                            <div class="accordion-body p-2">
-                                <ReadOnlyWhileLive>
-                                <EditStatusPossibilitiesForm
-                                    {statusId}
-                                    {words}
-                                />
-                                </ReadOnlyWhileLive>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+                {:else}
+                    <p class="text-muted small">No image</p>
+                {/if}
+            {:else}
+                <p class="text-muted small">No image available (location or status label missing)</p>
+            {/if}
+        </FormSection>
+        <FormSection title="Directions">
+            {#snippet overlay()}
+                <DirectionCompass {statusId} locationId={status?.LocationId} {locations} {words} {openEntity} />
+            {/snippet}
+            <!-- its fields are read-only while live, but not its buttons, which navigate -->
+            <EditLocationStatusDirectionsForm
+                {statusId}
+                locationId={status?.LocationId}
+                {locations}
+                {words}
+                {openEntity}
+            />
+        </FormSection>
+        <FormSection title="Actions">
+            <EditStatusConsequencesForm
+                entityType="location"
+                {status}
+                {statusId}
+                {words}
+                {openEntity}
+            />
+        </FormSection>
+        <FormSection title="Possibilities">
+            <ReadOnlyWhileLive>
+                <EditStatusPossibilitiesForm
+                    {statusId}
+                    {words}
+                />
+            </ReadOnlyWhileLive>
+        </FormSection>
+    </FormSections>
 </StatusCard>
 
 <!-- Image Modal -->

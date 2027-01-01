@@ -282,17 +282,23 @@ class BuilderPage {
       .filter({ has: this.page.getByRole("heading", { name: label, exact: true, level: 6 }) });
   }
 
+  /** Expands a section of a form, e.g. "Inventory" in the one of a variable. The others close */
+  async openSection(name, scope = this.modal) {
+    // its name has also the badge of an error, if there is one
+    const button = scope.locator(".accordion-button").filter({ hasText: new RegExp(`^\\s*${name}`) });
+    // on the title: the compass is in the center of "Directions"
+    if ((await button.getAttribute("aria-expanded")) === "false") await button.click({ position: { x: 20, y: 15 } });
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+    // the end of the transition: Bootstrap ignores the clicks before it
+    await expect(scope.locator(".collapsing")).toHaveCount(0);
+  }
+
   /** Expands a status, and one of its sections: "Basic status information", "Actions", "Possibilities"... */
   async openStatus(label, section = "Basic status information") {
     const status = this.status(label);
     const expand = status.getByRole("button", { name: "Expand status" });
     if (await expand.isVisible()) await expand.click();
-    const button = status.getByRole("button", { name: section, exact: true });
-    // on the title: the compass is in the center of "Directions"
-    if ((await button.getAttribute("aria-expanded")) === "false") await button.click({ position: { x: 20, y: 15 } });
-    await expect(button).toHaveAttribute("aria-expanded", "true");
-    // the end of the transition: Bootstrap ignores the clicks before it
-    await expect(status.locator(".collapsing")).toHaveCount(0);
+    await this.openSection(section, status);
     return status;
   }
 

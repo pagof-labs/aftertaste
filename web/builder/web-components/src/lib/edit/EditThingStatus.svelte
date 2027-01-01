@@ -9,6 +9,8 @@ import { untrack } from "svelte";
 import EditThingStatusBasicForm from './EditThingStatusBasicForm.svelte';
 import EditStatusConsequencesForm from './EditStatusConsequencesForm.svelte';
 import EditStatusPossibilitiesForm from './EditStatusPossibilitiesForm.svelte';
+import FormSection from "./FormSection.svelte";
+import FormSections from "./FormSections.svelte";
 import StatusCard from './StatusCard.svelte';
 import { isUnsavedStatusId } from './form-utils.js';
 
@@ -65,77 +67,39 @@ const handleStatusChange = () => {
     {isCurrent}
     onClose={() => (openBasicInfo = false)}
     {onDelete}>
-            <div class="flex-grow-1">
-                <div class="accordion accordion-flush" id="thing-status-{statusId}-accordion">
-                    <div class="accordion-item">
-                        <h2 class="accordion-header">
-                            <button class="accordion-button {openBasicInfo ? '' : 'collapsed'} p-2" type="button" data-bs-toggle="collapse"
-                                    data-bs-target="#flush-collapse-thing-status-{statusId}-basic" aria-expanded={openBasicInfo}
-                                    aria-controls="flush-collapse-thing-status-{statusId}-basic">
-                                Basic status information
-                            </button>
-                        </h2>
-                        <div id="flush-collapse-thing-status-{statusId}-basic" class="accordion-collapse collapse {openBasicInfo ? 'show' : ''}"
-                             data-bs-parent="#thing-status-{statusId}-accordion">
-                            <div class="accordion-body p-2">
-                                <ReadOnlyWhileLive>
-                                <EditThingStatusBasicForm
-                                    focusLabel={openBasicInfo}
-                                    {labelError}
-                                    bind:statusLabel
-                                    bind:statusDescription
-                                    bind:statusContents
-                                    hasContents={container === "in"}
-                                    inheritedContents={initialStatus && initialStatus.id !== statusId ? (initialStatus.contents || "reachable") : null}
-                                    {statusId}
-                                    onStatusChange={handleStatusChange}
-                                />
-                                </ReadOnlyWhileLive>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="accordion-item">
-                        <h2 class="accordion-header">
-                            <button class="accordion-button collapsed p-2" type="button" data-bs-toggle="collapse"
-                                    data-bs-target="#flush-collapse-thing-status-{statusId}-actions" aria-expanded="false"
-                                    aria-controls="flush-collapse-thing-status-{statusId}-actions">
-                                Actions
-                            </button>
-                        </h2>
-                        <div id="flush-collapse-thing-status-{statusId}-actions" class="accordion-collapse collapse"
-                             data-bs-parent="#thing-status-{statusId}-accordion">
-                            <div class="accordion-body p-2">
-                                <EditStatusConsequencesForm
-                                    entityType="thing"
-                                    {status}
-                                    {statusId}
-                                    {words}
-                                    {openEntity}
-                                />
-                            </div>
-                        </div>
-                    </div>
-                    <div class="accordion-item">
-                        <h2 class="accordion-header">
-                            <button class="accordion-button collapsed p-2" type="button" data-bs-toggle="collapse"
-                                    data-bs-target="#flush-collapse-thing-status-{statusId}-possibilities" aria-expanded="false"
-                                    aria-controls="flush-collapse-thing-status-{statusId}-possibilities">
-                                Possibilities
-                            </button>
-                        </h2>
-                        <div id="flush-collapse-thing-status-{statusId}-possibilities" class="accordion-collapse collapse"
-                             data-bs-parent="#thing-status-{statusId}-accordion">
-                            <div class="accordion-body p-2">
-                                <ReadOnlyWhileLive>
-                                <EditStatusPossibilitiesForm
-                                    {statusId}
-                                    {words}
-                                />
-                                </ReadOnlyWhileLive>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+    <FormSections>
+        <FormSection title="Basic status information" isOpen={openBasicInfo} error={labelError}>
+            <ReadOnlyWhileLive>
+                <EditThingStatusBasicForm
+                    focusLabel={openBasicInfo}
+                    {labelError}
+                    bind:statusLabel
+                    bind:statusDescription
+                    bind:statusContents
+                    hasContents={container === "in"}
+                    inheritedContents={initialStatus && initialStatus.id !== statusId ? (initialStatus.contents || "reachable") : null}
+                    {statusId}
+                    onStatusChange={handleStatusChange}
+                />
+            </ReadOnlyWhileLive>
+        </FormSection>
+        <FormSection title="Actions">
+            <EditStatusConsequencesForm
+                entityType="thing"
+                {status}
+                {statusId}
+                {words}
+                {openEntity}
+            />
+        </FormSection>
+        <FormSection title="Possibilities">
+            <ReadOnlyWhileLive>
+                <EditStatusPossibilitiesForm
+                    {statusId}
+                    {words}
+                />
+            </ReadOnlyWhileLive>
+        </FormSection>
+    </FormSections>
 </StatusCard>
 

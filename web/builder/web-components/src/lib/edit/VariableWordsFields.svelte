@@ -8,6 +8,7 @@ import {
 // The words which the texts can show instead of the number of a variable, for ranges of values
 let {
   words = [], // { from, to, text }. An end which is not a number yet is the text which the author is writing
+  hasTitle = true, // false if it is in a section with the same title
   onChange = (words) => {}
 } = $props();
 
@@ -46,8 +47,8 @@ const parseEnd = (text) => {
   </div>
 {/snippet}
 
-<div class="mt-3 mb-2" role="group" aria-label="Words for the values">
-  <h6 class="mb-1">Words for the values</h6>
+<div class={["mb-2", { "mt-3": hasTitle }]} role="group" aria-label="Words for the values">
+  {#if hasTitle}<h6 class="mb-1">Words for the values</h6>{/if}
   {#each words as range, index (index)}
     <div class="row gx-2 mb-2 align-items-center" role="group" aria-label="Words {index + 1}">
       {@render endField(index, "from", "From")}

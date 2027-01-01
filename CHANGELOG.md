@@ -22,6 +22,8 @@ are summarized.
 ### Changed
 
 - Every story has the variables `score` and `max_score`, which cannot be renamed or deleted. A maximum of 0 is not shown.
+- Builder: the form of a variable has sections which open and close, as those of the statuses.
+- Builder: the title of a closed section, in the forms of the statuses and of the variables, shows what is wrong in it.
 - Builder: the borders of the buttons are brighter.
 - Builder: "You have unsaved changes" is yellow, as the other warnings.
 - Builder: a new possibility shows a hint above its buttons, instead of an error on the action.

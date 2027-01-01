@@ -9,6 +9,8 @@ import { untrack } from "svelte";
 import EditCharacterStatusBasicForm from './EditCharacterStatusBasicForm.svelte';
 import EditStatusConsequencesForm from './EditStatusConsequencesForm.svelte';
 import EditStatusPossibilitiesForm from './EditStatusPossibilitiesForm.svelte';
+import FormSection from "./FormSection.svelte";
+import FormSections from "./FormSections.svelte";
 import StatusCard from './StatusCard.svelte';
 import { isUnsavedStatusId } from './form-utils.js';
 
@@ -76,80 +78,42 @@ const handleStatusChange = () => {
     {isCurrent}
     onClose={() => (openBasicInfo = false)}
     {onDelete}>
-            <div class="flex-grow-1">
-                <div class="accordion accordion-flush" id="character-status-{statusId}-accordion">
-                    <div class="accordion-item">
-                        <h4 class="accordion-header">
-                            <button class="accordion-button {openBasicInfo ? '' : 'collapsed'} p-2" type="button" data-bs-toggle="collapse"
-                                    data-bs-target="#flush-collapse-character-status-{statusId}-basic" aria-expanded={openBasicInfo}
-                                    aria-controls="flush-collapse-character-status-{statusId}-basic">
-                                Basic status information
-                            </button>
-                        </h4>
-                        <div id="flush-collapse-character-status-{statusId}-basic" class="accordion-collapse collapse {openBasicInfo ? 'show' : ''}"
-                             data-bs-parent="#character-status-{statusId}-accordion">
-                            <div class="accordion-body p-2">
-                                <ReadOnlyWhileLive>
-                                <EditCharacterStatusBasicForm
-                                    focusLabel={openBasicInfo}
-                                    {labelError}
-                                    bind:statusLabel
-                                    bind:statusBrief
-                                    bind:statusPresence
-                                    bind:statusReference
-                                    bind:statusDescription
-                                    bind:transitionId
-                                    bind:finaleId
-                                    {statusId}
-                                    {textGroups}
-                                    onStatusChange={handleStatusChange}
-                                />
-                                </ReadOnlyWhileLive>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="accordion-item">
-                        <h4 class="accordion-header">
-                            <button class="accordion-button collapsed p-2" type="button" data-bs-toggle="collapse"
-                                    data-bs-target="#flush-collapse-character-status-{statusId}-actions" aria-expanded="false"
-                                    aria-controls="flush-collapse-character-status-{statusId}-actions">
-                                Actions
-                            </button>
-                        </h4>
-                        <div id="flush-collapse-character-status-{statusId}-actions" class="accordion-collapse collapse"
-                             data-bs-parent="#character-status-{statusId}-accordion">
-                            <div class="accordion-body p-2">
-                                <EditStatusConsequencesForm
-                                    entityType="character"
-                                    {status}
-                                    {statusId}
-                                    {words}
-                                    {openEntity}
-                                />
-                            </div>
-                        </div>
-                    </div>
-                    <div class="accordion-item">
-                        <h4 class="accordion-header">
-                            <button class="accordion-button collapsed p-2" type="button" data-bs-toggle="collapse"
-                                    data-bs-target="#flush-collapse-character-status-{statusId}-possibilities" aria-expanded="false"
-                                    aria-controls="flush-collapse-character-status-{statusId}-possibilities">
-                                Possibilities
-                            </button>
-                        </h4>
-                        <div id="flush-collapse-character-status-{statusId}-possibilities" class="accordion-collapse collapse"
-                             data-bs-parent="#character-status-{statusId}-accordion">
-                            <div class="accordion-body p-2">
-                                <ReadOnlyWhileLive>
-                                <EditStatusPossibilitiesForm
-                                    {statusId}
-                                    {words}
-                                />
-                                </ReadOnlyWhileLive>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+    <FormSections>
+        <FormSection title="Basic status information" isOpen={openBasicInfo} error={labelError}>
+            <ReadOnlyWhileLive>
+                <EditCharacterStatusBasicForm
+                    focusLabel={openBasicInfo}
+                    {labelError}
+                    bind:statusLabel
+                    bind:statusBrief
+                    bind:statusPresence
+                    bind:statusReference
+                    bind:statusDescription
+                    bind:transitionId
+                    bind:finaleId
+                    {statusId}
+                    {textGroups}
+                    onStatusChange={handleStatusChange}
+                />
+            </ReadOnlyWhileLive>
+        </FormSection>
+        <FormSection title="Actions">
+            <EditStatusConsequencesForm
+                entityType="character"
+                {status}
+                {statusId}
+                {words}
+                {openEntity}
+            />
+        </FormSection>
+        <FormSection title="Possibilities">
+            <ReadOnlyWhileLive>
+                <EditStatusPossibilitiesForm
+                    {statusId}
+                    {words}
+                />
+            </ReadOnlyWhileLive>
+        </FormSection>
+    </FormSections>
 </StatusCard>
 

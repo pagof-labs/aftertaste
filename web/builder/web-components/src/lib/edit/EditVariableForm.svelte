@@ -21,6 +21,8 @@ import ReadOnlyWhileLive from "../ReadOnlyWhileLive.svelte";
 import { hideEditModal } from "../utils.js";
 import BuilderNotesField from "./BuilderNotesField.svelte";
 import EditFormHeader from "./EditFormHeader.svelte";
+import FormSection from "./FormSection.svelte";
+import FormSections from "./FormSections.svelte";
 import { setupModalReset } from "./form-utils.js";
 import VariableItemFields from "./VariableItemFields.svelte";
 import VariableUsers from "./VariableUsers.svelte";
@@ -95,7 +97,7 @@ const nameError = $derived.by(() => {
   return isTaken ? "A variable with this name already exists" : "";
 });
 const isValueValid = $derived(Number.isSafeInteger(value));
-const areWordsValid = $derived(!getWordsError(words));
+const wordsError = $derived(getWordsError(words));
 const itemNameError = $derived.by(() => {
   if (!item.isItem) return "";
   if (!item.itemName.trim()) return "The name is required";
@@ -103,11 +105,12 @@ const itemNameError = $derived.by(() => {
   return isTaken ? "Another variable has this name" : "";
 });
 const isInventoryTextMissing = $derived(item.isItem && !inventoryText.trim());
-const isItemValid = $derived(
-  !itemNameError &&
-    !isInventoryTextMissing &&
-    (!item.isItem || item.amounts.every(({ locationId, amount }) => locationId !== null && Number.isSafeInteger(amount)))
-);
+const itemError = $derived.by(() => {
+  if (itemNameError) return itemNameError;
+  if (isInventoryTextMissing) return "The text is required";
+  const isComplete = ({ locationId, amount }) => locationId !== null && Number.isSafeInteger(amount);
+  return item.isItem && !item.amounts.every(isComplete) ? "An amount is not complete" : "";
+});
 const shownName = $derived(nameError ? "name" : name.trim());
 
 // Saving changes the old name in the text, so both are right
@@ -158,7 +161,7 @@ const handleSave = async (close) => {
 
 <div class="container-fluid bwc-edit-form">
   <div class="row pt-2">
-    <EditFormHeader {entity} type="variable" {isDirty} isDeletable={!isPredefined} isValid={!nameError && isValueValid && areWordsValid && isItemValid} onSave={handleSave} />
+    <EditFormHeader {entity} type="variable" {isDirty} isDeletable={!isPredefined} isValid={!nameError && isValueValid && !wordsError && !itemError} onSave={handleSave} />
     <ReadOnlyWhileLive>
       <div class="col-12">
         <div class="form-floating mb-2">
@@ -196,57 +199,6 @@ const handleSave = async (close) => {
           Write <code>{`{${shownName}}`}</code> in a text of the story to show the value there{#if words.length > 0}, and
           <code>{`{${shownName}:word}`}</code> to show its words{/if}.
         </div>
-        <VariableWordsFields {words} onChange={(changed) => (words = changed)} />
-        <div class="form-floating mt-3 mb-2">
-          <input
-            type="text"
-            class={["form-control", { "is-invalid": isInventoryTextMissing }]}
-            id="variableInventoryText"
-            bind:value={inventoryText}
-            autocomplete="off"
-            placeholder="Text in the inventory">
-          <label for="variableInventoryText">Text in the inventory</label>
-          {#if isInventoryTextMissing}
-            <div class="invalid-feedback">The text is required, because the player can take it</div>
-          {/if}
-        </div>
-        {@render unknownNamesWarning(findUnknownNames(inventoryText, item.isItem ? item.oneText : ""))}
-        {#if inventoryText.trim()}
-          <div class="form-check mb-2">
-            <input class="form-check-input" type="checkbox" id="variableHiddenIfZero" bind:checked={hiddenIfZero}>
-            <label class="form-check-label" for="variableHiddenIfZero">Hide when the value is 0</label>
-          </div>
-        {/if}
-        <div class="small text-muted">
-          The command <code>inventory</code> lists it after the things, for example <code>{`{${shownName}} gold coins`}</code>.
-          {#if !item.isItem}It is only a text: the player cannot drop it, give it or examine it.{/if}
-        </div>
-        <VariableItemFields {...item} {isPredefined} nameError={isDirty ? itemNameError : ""} onChange={(data) => (item = { ...item, ...data })} />
-        <div class="form-floating mt-3 mb-2">
-          <input
-            type="text"
-            class="form-control"
-            id="variableIncreaseText"
-            bind:value={increaseText}
-            autocomplete="off"
-            placeholder="Text when it increases">
-          <label for="variableIncreaseText">Text when it increases</label>
-        </div>
-        <div class="form-floating mb-2">
-          <input
-            type="text"
-            class="form-control"
-            id="variableDecreaseText"
-            bind:value={decreaseText}
-            autocomplete="off"
-            placeholder="Text when it decreases">
-          <label for="variableDecreaseText">Text when it decreases</label>
-        </div>
-        {@render unknownNamesWarning(findUnknownNames(increaseText, decreaseText))}
-        <div class="small text-muted">
-          The game prints it after a command whose consequences change the value, for example
-          <code>{`You gain {${shownName}:change} gold coins.`}</code>
-        </div>
         {#if isPredefined}
           <div class="small text-muted mt-2">Every story has this variable: it cannot be renamed or deleted.</div>
           {#if isScoreTaken}
@@ -262,6 +214,78 @@ const handleSave = async (close) => {
           {/if}
         {/if}
       </div>
+    </ReadOnlyWhileLive>
+    <div class="col-12 mt-3 px-0">
+      <!-- closed again when the modal closes, as the same variable can be opened again -->
+      {#key resetCount}
+      <FormSections>
+        <FormSection title="Words for the values" error={wordsError}>
+          <ReadOnlyWhileLive>
+            <VariableWordsFields {words} hasTitle={false} onChange={(changed) => (words = changed)} />
+          </ReadOnlyWhileLive>
+        </FormSection>
+        <FormSection title="Inventory" error={itemError}>
+          <ReadOnlyWhileLive>
+            <div class="form-floating mb-2">
+              <input
+                type="text"
+                class={["form-control", { "is-invalid": isInventoryTextMissing }]}
+                id="variableInventoryText"
+                bind:value={inventoryText}
+                autocomplete="off"
+                placeholder="Text in the inventory">
+              <label for="variableInventoryText">Text in the inventory</label>
+              {#if isInventoryTextMissing}
+                <div class="invalid-feedback">The text is required, because the player can take it</div>
+              {/if}
+            </div>
+            {@render unknownNamesWarning(findUnknownNames(inventoryText, item.isItem ? item.oneText : ""))}
+            {#if inventoryText.trim()}
+              <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" id="variableHiddenIfZero" bind:checked={hiddenIfZero}>
+                <label class="form-check-label" for="variableHiddenIfZero">Hide when the value is 0</label>
+              </div>
+            {/if}
+            <div class="small text-muted">
+              The command <code>inventory</code> lists it after the things, for example <code>{`{${shownName}} gold coins`}</code>.
+              {#if !item.isItem}It is only a text: the player cannot drop it, give it or examine it.{/if}
+            </div>
+            <VariableItemFields {...item} {isPredefined} nameError={isDirty ? itemNameError : ""} onChange={(data) => (item = { ...item, ...data })} />
+          </ReadOnlyWhileLive>
+        </FormSection>
+        <FormSection title="Texts when it changes">
+          <ReadOnlyWhileLive>
+            <div class="form-floating mb-2">
+              <input
+                type="text"
+                class="form-control"
+                id="variableIncreaseText"
+                bind:value={increaseText}
+                autocomplete="off"
+                placeholder="Text when it increases">
+              <label for="variableIncreaseText">Text when it increases</label>
+            </div>
+            <div class="form-floating mb-2">
+              <input
+                type="text"
+                class="form-control"
+                id="variableDecreaseText"
+                bind:value={decreaseText}
+                autocomplete="off"
+                placeholder="Text when it decreases">
+              <label for="variableDecreaseText">Text when it decreases</label>
+            </div>
+            {@render unknownNamesWarning(findUnknownNames(increaseText, decreaseText))}
+            <div class="small text-muted">
+              The game prints it after a command whose consequences change the value, for example
+              <code>{`You gain {${shownName}:change} gold coins.`}</code>
+            </div>
+          </ReadOnlyWhileLive>
+        </FormSection>
+      </FormSections>
+      {/key}
+    </div>
+    <ReadOnlyWhileLive>
       <BuilderNotesField id="variableNotes" bind:value={notes} />
     </ReadOnlyWhileLive>
     {#if entity?.id}

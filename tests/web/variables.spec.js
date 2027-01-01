@@ -547,6 +547,7 @@ test("words: the author writes them for the values, and the game shows them", as
     await field(row(index), "Words").fill(text);
   };
   await builder.edit("tokens", "variable");
+  await builder.openSection("Words for the values");
   await button(modal, "Add words").click();
   await expect(builder.saveButton()).toBeDisabled();
   await fill(1, "0", "5", "a few");
@@ -564,6 +565,7 @@ test("words: the author writes them for the values, and the game shows them", as
   await builder.save();
 
   await builder.edit("tokens", "variable");
+  await builder.openSection("Words for the values");
   await expect(field(row(1), "Words")).toHaveValue("a few");
   await expect(field(row(2), "From")).toHaveValue("8");
   await expect(field(row(2), "To")).toHaveValue("");
@@ -664,6 +666,7 @@ test("inventory text: the author writes it, and the inventory lists it", async (
   const text = field(modal, "Text in the inventory");
   const hide = field(modal, "Hide when the value is 0");
   await builder.edit("tokens", "variable");
+  await builder.openSection("Inventory");
   await expect(hide).toHaveCount(0);
   await text.fill("{tokns} brass tokens");
   await expect(modal.getByText("No variable has this name: {tokns}")).toBeVisible();
@@ -682,6 +685,7 @@ test("inventory text: the author writes it, and the inventory lists it", async (
   await search.fill("");
 
   await builder.edit("coins", "variable");
+  await builder.openSection("Inventory");
   await expect(text).toHaveValue("{coins} brass tokens, {coins}");
   await expect(hide).toBeChecked();
   await expect(builder.saveButton()).toBeDisabled();
@@ -701,6 +705,7 @@ test("inventory text: the author writes it, and the inventory lists it", async (
 test("variables: one can be taken, and a character has a consequence when it receives it", async ({ builder, page }, testInfo) => {
   const { modal } = builder;
   await builder.edit("tokens", "variable");
+  await builder.openSection("Inventory");
   await field(modal, "The player can take and drop it").check();
   await expect(builder.saveButton()).toBeDisabled();
   await field(modal, "What the player types, e.g. coins").fill("tokens");
@@ -757,6 +762,7 @@ test("variables: one can be taken, and a character has a consequence when it rec
 test("variables: while debugging, the form shows the amounts of the game", async ({ builder, context }) => {
   const { page, modal } = builder;
   await builder.edit("tokens", "variable");
+  await builder.openSection("Inventory");
   await field(modal, "The player can take and drop it").check();
   await field(modal, "What the player types, e.g. coins").fill("tokens");
   await field(modal, "Text in the inventory").fill("{tokens} brass tokens");
@@ -769,6 +775,7 @@ test("variables: while debugging, the form shows the amounts of the game", async
   expect(await game.command("drop 2 tokens")).toContain("You drop 2 brass tokens.");
   await builder.openFolders();
   await builder.edit("tokens", "variable");
+  await builder.openSection("Inventory");
   await expect(field(modal, "Value in the game")).toHaveValue("3");
   await expect(field(modal, "Location").locator("option:checked")).toHaveText("start");
   await expect(field(modal, "Amount")).toHaveValue("2");
@@ -780,6 +787,7 @@ test("change texts: the author writes them, and the game prints them", async ({ 
   const increase = field(modal, "Text when it increases");
   const decrease = field(modal, "Text when it decreases");
   await builder.edit("tokens", "variable");
+  await builder.openSection("Texts when it changes");
   await decrease.fill("You lose {tokns:change} tokens.");
   await expect(modal.getByText("No variable has this name: {tokns}")).toBeVisible();
   await decrease.fill("You lose {tokens:change} tokens.");
@@ -794,6 +802,7 @@ test("change texts: the author writes them, and the game prints them", async ({ 
   await expect(builder.entity("tokens", "variable")).toBeVisible();
   await search.fill("");
   await builder.edit("tokens", "variable");
+  await builder.openSection("Texts when it changes");
   await expect(increase).toHaveValue("You win {tokens:change} tokens.");
   await expect(decrease).toHaveValue("You lose {tokens:change} tokens.");
   await expect(builder.saveButton()).toBeDisabled();
@@ -815,4 +824,39 @@ test("change texts: the author writes them, and the game prints them", async ({ 
   await game.chooseStory(file);
   await game.skipIntro();
   expect(await game.command("push chest")).toContain("You win 3 tokens.");
+});
+
+test("variables: the sections of the form are closed, and show if something must be corrected", async ({ builder, page }, testInfo) => {
+  const { modal } = builder;
+  const text = field(modal, "Text in the inventory");
+  const badge = modal.locator(".accordion-button").filter({ hasText: /^\s*Inventory/ }).locator(".badge");
+  await builder.edit("tokens", "variable");
+  await expect(text).toBeHidden();
+  await expect(button(modal, "Add words")).toBeHidden();
+  await builder.openSection("Inventory");
+  await expect(badge).toHaveCount(0);
+  await field(modal, "The player can take and drop it").check();
+  await expect(badge).toBeHidden(); // the fields show what is wrong
+  await builder.openSection("Words for the values");
+  await expect(text).toBeHidden();
+  await expect(badge).toHaveText("The name is required");
+  await page.screenshot({ path: testInfo.outputPath("form.png") });
+  await builder.openSection("Inventory");
+  await field(modal, "What the player types, e.g. coins").fill("tokens");
+  await text.fill("{tokens} brass tokens");
+  await expect(badge).toHaveCount(0);
+  await builder.save();
+  await builder.edit("tokens", "variable");
+  await expect(text).toBeHidden();
+  await builder.close();
+});
+
+test("statuses: the closed section of the label shows what is wrong with it", async ({ builder }) => {
+  await builder.edit("bell");
+  await builder.addStatus();
+  const section = builder.status().locator(".accordion-button").filter({ hasText: "Basic status information" });
+  await expect(section).toHaveAttribute("aria-expanded", "true");
+  await expect(section.locator(".badge")).toBeHidden();
+  await builder.openSection("Actions", builder.status());
+  await expect(section.locator(".badge")).toHaveText("Label is required");
 });
