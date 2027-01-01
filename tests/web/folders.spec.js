@@ -389,7 +389,10 @@ test.describe("drag and drop", () => {
 
   test("a folder does not leave its parent if there is another one with its name", async ({ builder, dialogs }) => {
     dialogs.expect(/folder name/, "story");
-    await builder.addSubfolder("characters", "story");
+    // not with addSubfolder, which wants only one folder with this name on the page
+    await builder.folder("characters").getByRole("button", { name: "Folder menu" }).click();
+    await builder.folder("characters").getByRole("button", { name: "Add subfolder" }).click();
+    await expect(subfolders(builder.folder("characters"))).toHaveText([/story/]);
     await builder.closeFolder(others(builder));
     dialogs.expect(/"story" already exists/);
     await subfolders(builder.folder("characters")).dragTo(others(builder), { sourcePosition: { x: 600, y: 10 } });
