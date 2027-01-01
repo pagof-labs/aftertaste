@@ -32,7 +32,8 @@ function loadWord(wItem, type, reserved = false) {
           });
           synWord.setCanonical(word);
           words.push(synWord);
-        } else {
+        } else if (existingSynonym.reserved) {
+          // it has more than one meaning. A word of the author stays as it is
           existingSynonym.setCanonical(null);
         }
       }

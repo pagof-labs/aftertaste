@@ -46,12 +46,14 @@ A story to try is [test.zip](resources/brew/stories/test.zip).
 | A verb, a name, a preposition and another name | `unlock door with key`, `give hammer to imp` |
 | `take` or `drop`, with `all` or `everything`   | `take all`, `drop everything`                |
 | `put` or `take`, with what contains the thing  | `put lamp in chest`, `take lamp from chest`  |
+| A verb alone                                   | `wait`                                       |
 | A number before what can be counted            | `take 5 coins`, `give 5 coins to merchant`   |
 
 - The directions are `north`, `northeast`, `east`, `southeast`, `south`, `southwest`, `west`, `northwest`, `up` and
   `down`, or `n`, `ne`, `e`, `se`, `s`, `sw`, `w`, `nw`, `u` and `d`.
 - Every story understands `examine` (`x`, `ex`), `take` (`get`, `pick`, `pick up`), `drop`, `open`, `close` (`shut`),
   `go` (`walk`, `run`, `move`) and `fly`. Each story adds its own verbs.
+- `wait`, or `z`, lets a turn pass without doing anything. The older stories may not have it.
 - `take lamp` also takes the lamp from an open chest, and `drop` and `put` also work with what is in a bag that you carry. To
   put a thing somewhere you must have it.
 - `take coins` takes all those which are here, and `take coin` only one. With `drop coins`, `put` and `give` the game asks how many:
@@ -399,8 +401,8 @@ The game computes these variables. They are in the lists of the conditions and o
 change them:
 
 - `location` is the place where the hero is. A condition chooses it from a list, and `{location}` writes its name.
-- `turns` is the number of actions which succeeded, as in `stats`. Commands such as `look` and `inventory` do not count. A
-  condition does not count the action which is being done, but the texts printed after it do.
+- `turns` is the number of actions which succeeded, as in `stats`. Commands such as `look` and `inventory` do not count, and
+  `wait` does. A condition does not count the action which is being done, but the texts printed after it do.
 - `chance` is a random number from 1 to 60, new for each command: see [Random numbers](#random-numbers).
 
 In the builder they are in "other entities", after the other variables. `turns` and `chance` can have words for ranges of values,

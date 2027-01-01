@@ -22,6 +22,7 @@ const ENGINE_WORDS = Object.freeze({
     "down",
   ],
   directionActions: ["go", "fly"],
+  zeroActions: ["wait"],
   oneActions: ["examine", "open", "close", "take", "drop"],
   twoActions: ["put", "give"],
   prepositions: ["in", "on", "from", "to"],

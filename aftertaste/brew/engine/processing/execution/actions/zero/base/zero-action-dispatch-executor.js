@@ -11,6 +11,7 @@ const {
   ZeroActionUp,
   ZeroActionWest,
 } = require("../zero-action-directions");
+const { ZeroActionWait } = require("../zero-action-wait");
 const { ZeroActionDo } = require("./zero-action-do");
 
 class ZeroActionResolver extends ExecutorResolver {
@@ -26,6 +27,7 @@ class ZeroActionResolver extends ExecutorResolver {
       ZeroActionSoutheast,
       ZeroActionSouthwest,
       ZeroActionUp,
+      ZeroActionWait,
       ZeroActionWest,
     ];
   }

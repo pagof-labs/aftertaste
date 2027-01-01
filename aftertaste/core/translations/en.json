@@ -115,5 +115,6 @@
     "not_that_many": "There are not that many.",
     "not_that_many_owned": "You do not have that many.",
     "how_many": "How many?",
-    "cannot_count": "The {0} can't be counted."
+    "cannot_count": "The {0} can't be counted.",
+    "time_passes": "Time passes."
 }

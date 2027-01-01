@@ -6,6 +6,14 @@ are summarized.
 
 ## [Unreleased]
 
+### Added
+
+- `wait`, or `z`, lets a turn pass, in the new stories. It can have consequences, as the other verbs.
+
+### Fixed
+
+- Builder: changing the language of a story no longer breaks a word of the author which is also a predefined synonym.
+
 ## [2.8.1] - 2027-01-01
 
 ## [2.8.0] - 2027-01-01

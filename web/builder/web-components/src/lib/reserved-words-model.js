@@ -7,6 +7,7 @@ const SECTIONS = [
   { language: "english", name: "commands", title: "Commands", japanese: true },
   { language: "english", name: "directions", title: "Directions", japanese: true },
   { language: "english", name: "directionActions", title: "Verbs with a direction", japanese: true },
+  { language: "english", name: "zeroActions", title: "Verbs without an object", japanese: true },
   { language: "english", name: "oneActions", title: "Verbs with one object", japanese: true, complement: true },
   {
     language: "english",

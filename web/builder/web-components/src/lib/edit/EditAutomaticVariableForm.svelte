@@ -19,7 +19,7 @@ let {
 
 const DESCRIPTIONS = {
   location: "The name of the place where the main character is.",
-  turns: "The number of actions which succeeded. Commands such as look and inventory do not count.",
+  turns: "The number of actions which succeeded. Commands such as look and inventory do not count, and wait does.",
   chance: "A random number from 1 to 60, new for each command."
 };
 

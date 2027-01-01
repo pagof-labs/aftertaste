@@ -115,5 +115,6 @@
   "not_that_many": "そんなにたくさんありません。",
   "not_that_many_owned": "そんなにたくさん持っていません。",
   "how_many": "いくつ？",
-  "cannot_count": "{0}は数えられません。"
+  "cannot_count": "{0}は数えられません。",
+  "time_passes": "時間が過ぎていきます。"
 }
