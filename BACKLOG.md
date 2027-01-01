@@ -13,7 +13,9 @@ Known problems and improvements which are not scheduled yet. Longer entries have
 - **Game: more things or commands in one line.** `take key and lamp`, and `take lamp. look` or `take lamp then look`, as in Zork.
   To decide: what happens to the rest of the line after a failure, a question or a transition.
 - **Game: `all` with the containers.** `put all in chest` and `take all from chest`, which now are not understood.
-- **Game: `undo` command.** The player goes back to before the last turn. To decide: how many turns, and if it is possible after a
-  finale, where it is needed most but the story closes.
 - **Darkness.** (Zork) Locations where the player sees nothing without a light. To decide: whether the
   conditions on the status are enough, or the locations and the things need attributes of their own.
+
+# Out of scope
+- **Game: `undo` command.** The player goes back to before the last turn. To decide: how many turns, and if it is possible after a
+  finale, where it is needed most but the story closes. [OUT OF SCOPE : the user can save and restore the game] 
