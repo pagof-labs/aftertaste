@@ -163,7 +163,7 @@ const saveAndExit = async () => {
         {/if}
         {@render control("Next command", "chevron-right", "primary", () => liveMode.step(), runner.canStart)}
         {@render control("Restart", "arrow-counterclockwise", "success", () => liveMode.restart())}
-        {@render control("Exit", "square-fill", "danger", exit)}
+        {@render control("Exit", "stop-fill", "danger", exit)}
       </div>
       <button type="button" class="btn btn-sm btn-outline-primary text-nowrap" onclick={() => showTab(GAME_TAB)}
         >Open game</button
