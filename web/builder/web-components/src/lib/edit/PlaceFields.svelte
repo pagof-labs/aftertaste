@@ -2,22 +2,36 @@
 import { getHiddenLocationIds, isInside } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 
-// Where a thing or a character is: the fields of a condition
+// Where a thing or a character is, or the status of one of them or of a location: the fields of a condition
 let {
   id,
   operators, // { [operator]: name }
-  type = "thing", // or "character"
+  type = "thing", // or "character" or "location"
   entityId = null,
   operator,
+  isOnStatus = false, // whether the operator is about the status, instead of the place
   LocationId = null, // for a thing also an inventory, or the contents of another one
+  StatusId = null,
+  getStatusesOf = (type, ownerId) => [], // also those which are not saved yet
   onChange = (data) => {} // receives only the fields which change
 } = $props();
 
 const sortByName = (entities) => (entities ?? []).toSorted((a, b) => a.name.localeCompare(b.name));
 const things = $derived(sortByName(dataMap.get("thing")));
-const entities = $derived(type === "thing" ? things : sortByName(dataMap.get(type)));
-const idField = $derived(type === "thing" ? "ThingId" : "CharacterId");
 const hiddenIds = $derived(getHiddenLocationIds(dataMap.get("character") ?? [], things));
+// an inventory and the contents of a thing are not places, and have no statuses to choose
+const entities = $derived(
+  type === "thing" ? things : sortByName(dataMap.get(type)).filter(({ id }) => type !== "location" || !hiddenIds.has(id))
+);
+const ENTITY_FIELDS = {
+  thing: { idField: "ThingId", label: "Thing" },
+  character: { idField: "CharacterId", label: "Character" },
+  location: { idField: "LocationId", label: "Location" }
+};
+const { idField, label: entityLabel } = $derived(ENTITY_FIELDS[type]);
+const statuses = $derived(
+  isOnStatus ? getStatusesOf(type, entityId).map(({ id, label }) => ({ id, name: label || "(No label)" })) : []
+);
 
 /** A thing is never inside itself, and a character never in an inventory or in a thing */
 const canContain = (locationId, id) => {
@@ -31,8 +45,10 @@ const locations = $derived(
 );
 
 const toId = (value) => (value ? Number(value) : null);
-const handleEntityChange = (newId) =>
-  onChange({ [idField]: newId, ...(canContain(LocationId, newId) ? {} : { LocationId: null }) });
+const handleEntityChange = (newId) => {
+  if (isOnStatus) onChange({ [idField]: newId, StatusId: null });
+  else onChange({ [idField]: newId, ...(canContain(LocationId, newId) ? {} : { LocationId: null }) });
+};
 </script>
 
 {#snippet select(field, label, value, entities, onSelect)}
@@ -52,7 +68,7 @@ const handleEntityChange = (newId) =>
 {/snippet}
 
 <div class="col-4">
-  {@render select(idField, type === "thing" ? "Thing" : "Character", entityId, entities, handleEntityChange)}
+  {@render select(idField, entityLabel, entityId, entities, handleEntityChange)}
 </div>
 <div class="col-3">
   <div class="form-floating mb-2">
@@ -69,5 +85,9 @@ const handleEntityChange = (newId) =>
   </div>
 </div>
 <div class="col-4">
-  {@render select("LocationId", "Location", LocationId, locations, (locationId) => onChange({ LocationId: locationId }))}
+  {#if isOnStatus}
+    {@render select("StatusId", "Status", StatusId, statuses, (statusId) => onChange({ StatusId: statusId }))}
+  {:else}
+    {@render select("LocationId", "Location", LocationId, locations, (locationId) => onChange({ LocationId: locationId }))}
+  {/if}
 </div>

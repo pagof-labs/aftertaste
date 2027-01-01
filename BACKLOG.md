@@ -15,7 +15,5 @@ Known problems and improvements which are not scheduled yet. Longer entries have
 - **Game: `all` with the containers.** `put all in chest` and `take all from chest`, which now are not understood.
 - **Game: `undo` command.** The player goes back to before the last turn. To decide: how many turns, and if it is possible after a
   finale, where it is needed most but the story closes.
-- **Conditions on the status of an entity.** A consequence can depend on the status of something which is not its target, for
-  example only if the lamp is `lit`. Now it needs a variable, which the author must keep up to date by hand.
-- **Darkness.** (Zork) Locations where the player sees nothing without a light. It needs the conditions on the status, above. To
-  decide: whether those are enough, or the locations and the things need attributes of their own.
+- **Darkness.** (Zork) Locations where the player sees nothing without a light. To decide: whether the
+  conditions on the status are enough, or the locations and the things need attributes of their own.

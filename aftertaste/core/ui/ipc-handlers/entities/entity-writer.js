@@ -331,7 +331,8 @@ async function runOperations(operations) {
     return ACTIONS[operation.action](operation, context);
   });
 
-  for (const type of ["thing", "character", "location"]) {
+  // the statuses are the last ones: the message is about their owner, if it is deleted too
+  for (const type of ["thing", "character", "location", "thing-status", "character-status", "location-status"]) {
     for (const row of context.changes.getDeleted(type)) checkNoConditionOn(type, row);
   }
 

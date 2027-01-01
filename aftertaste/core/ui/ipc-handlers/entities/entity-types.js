@@ -408,6 +408,12 @@ const checkConsequence = (target) => (data, row) => {
       const id = condition[`${name}Id`];
       if (!getEntityRepo(type).findById(id)) throw new Error(`${type} ${id} not found`);
     }
+    const { statusOf } = conditionTypes[condition.type];
+    if (!statusOf) continue;
+    const ownerColumn = OWNER_COLUMNS[statusOf];
+    if (getEntityRepo(`${statusOf}-status`).findById(condition.StatusId)[ownerColumn] !== condition[ownerColumn]) {
+      throw new Error(`${statusOf} ${condition[ownerColumn]} does not have the status ${condition.StatusId}`);
+    }
   }
   return data.conditions?.length === 0 ? { ...data, conditions: null } : data;
 };
@@ -509,12 +515,18 @@ function checkUnused(name, isUser) {
   }
 }
 
+/** How the messages call a status: `lamp (lit)` */
+function getStatusName(type, label, row) {
+  const kind = type.replace(/-status$/, "");
+  return `${getEntityRepo(kind).findById(row[OWNER_COLUMNS[kind]])?.name} (${label})`;
+}
+
 /**
  * Throws if a condition refers to a deleted row, or if a consequence changes the amounts in a deleted location, or lets a character go there. To be called when all the operations are done, because the consequence can be
  * deleted with it, and because a location can be deleted with a thing or a character
  */
-const checkNoConditionOn = (type, { id, name }) => 
-  checkUnused(name, (row) => hasConditionOn(row, type, id) || (type === "location" && (changesAmountIn(row, id) || movesWithin(row, id))));
+const checkNoConditionOn = (type, { id, name, label, ...row }) =>
+  checkUnused(name ?? getStatusName(type, label, row), (row) => hasConditionOn(row, type, id) || (type === "location" && (changesAmountIn(row, id) || movesWithin(row, id))));
 
 // variables //////////////////////////////////////////////////////////////////////////////////////
 

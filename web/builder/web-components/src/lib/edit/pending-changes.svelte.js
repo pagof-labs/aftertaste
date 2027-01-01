@@ -5,7 +5,7 @@
 
 import { consequenceTypes } from "../../../../../../aftertaste/brew/engine/adb/consequence-types.js";
 import { canHaveFeedback } from "../../../../../../aftertaste/brew/engine/adb/exits.js";
-import { usesVariable } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
+import { hasConditionOn, mapReferences, usesVariable } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
 import { isAutomaticVariable, isSameVariable, isVariableName } from "../../../../../../aftertaste/brew/engine/utils/variable-names.js";
 import { INITIAL_STATUS, isInitial, resolveInherited, retargetThis } from "../../../../../../aftertaste/brew/engine/adb/inheritance.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
@@ -397,12 +397,16 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
 
   const refersToStatus = (c, statusId) =>
     (c.supplement === entityType && c.SupplementStatusId === statusId) ||
-    (c.target === entityType && (c.BeforeStatusId === statusId || c.AfterStatusId === statusId));
+    (c.target === entityType && (c.BeforeStatusId === statusId || c.AfterStatusId === statusId)) ||
+    hasConditionOn(c, `${entityType}-status`, statusId);
 
   const cloneConsequence = (c, fromId, toId) => {
     const toClone = (type, id) => (type === entityType && Number(id) === fromId ? toId : id);
+    const cloneConditions = (conditions) =>
+      conditions && mapReferences(conditions, (type, id) => (type === `${entityType}-status` && id === fromId ? toId : id));
     const clone = {
       ...c,
+      conditions: cloneConditions(c.conditions),
       key: createKey(),
       id: null,
       savedType: null,
@@ -415,6 +419,7 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
     if (c.form) {
       clone.form = {
         ...c.form,
+        conditions: cloneConditions(c.form.conditions),
         SupplementStatusId: String(toClone(c.form.supplementType, c.form.SupplementStatusId)),
         BeforeStatusId: String(toClone(c.form.targetType, c.form.BeforeStatusId))
       };

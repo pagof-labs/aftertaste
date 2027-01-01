@@ -456,7 +456,12 @@ const getLocationParts = (id) => {
   return [{ type: 'location', id }];
 };
 
-const expandLocations = (parts) => parts.flatMap(part => (part.type === 'location' ? getLocationParts(part.id) : [part]));
+/** As they are shown: a status is only its label, because it has no form of its own */
+const expandParts = (parts) =>
+  parts.flatMap(part => {
+    if (part.type === 'location') return getLocationParts(part.id);
+    return part.type?.endsWith('-status') ? [getStatusLabel(part.type.replace(/-status$/, ''), part.id)] : [part];
+  });
 
 // The new entities are not in dataMap until they are saved
 const getPartName = ({ type, id, name }) => {
@@ -539,7 +544,7 @@ const plain = (list) => list.map(value => ({ value, label: value }));
 
 <!-- `isLink` is for the list: a click on an entity would close an open form. An entity which is not saved yet has no form -->
 {#snippet summary(parts, isLink = false)}
-  {#each expandLocations(parts) as part, index (index)}
+  {#each expandParts(parts) as part, index (index)}
     {#if part.type}
       {const isAutomatic = $derived(part.type === 'automatic')}
       {const type = $derived(isAutomatic ? 'automatic-variable' : part.type)}
@@ -680,6 +685,7 @@ const plain = (list) => list.map(value => ({ value, label: value }));
           <ConditionList
             id="consequence-conditions-{statusId}"
             conditions={form.conditions}
+            {getStatusesOf}
             hasGiven={form.isReceive}
             isTimed={Boolean(form.moment)}
             isOnConditions={isOnConditions(form.moment)}
@@ -834,6 +840,7 @@ const plain = (list) => list.map(value => ({ value, label: value }));
         <ConditionList
           id="consequence-shared-conditions-{statusId}"
           conditions={sharedEdit.conditions}
+          {getStatusesOf}
           hasGiven={sharedEdit.originals[0].isReceive}
           isTimed={sharedEdit.originals[0].isTimed}
           isOnConditions={isOnConditions(sharedEdit.originals[0].moment)}

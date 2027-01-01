@@ -451,6 +451,23 @@ test("as soon as: the lamp goes out in the same turn in which its battery ends",
   assert.equal(lampStatus(), "initial");
 });
 
+test("as soon as: another thing gets a status, each time that it does", async () => {
+  await startTimed(() =>
+    onChange("time-thing-on-thing", ids.boxClosed, {
+      BeforeStatusId: ids.boxClosed,
+      afterText: "The box glows.",
+      conditions: [{ type: "thing-status", ThingId: ids.lamp, operator: "is", StatusId: ids.lit }],
+    }),
+  );
+  Thing.findByName("box").update({ StatusId: ids.boxClosed });
+  assert.deepEqual(await play("wait"), ["Time passes."]);
+  const glows = ["You switch the lamp.", "Click.", "The box glows."];
+  assert.deepEqual(await play("switch lamp"), glows);
+  assert.deepEqual(await play("wait"), ["Time passes."]);
+  assert.deepEqual(await play("switch lamp"), ["You switch the lamp.", "Click."]);
+  assert.deepEqual(await play("switch lamp"), glows);
+});
+
 test("as soon as: it happens once, and again only after the conditions were false", async () => {
   const hero = () => story.getMainCharacter().StatusId;
   await startTimed(async () => {

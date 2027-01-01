@@ -447,7 +447,17 @@ not, in a location. For a thing, the location can also be an inventory, such as 
 `chest contents`.
 
 What is in a container is also where the container is: a coin in a bag which the hero carries is both in `bag contents` and in
-`hero inventory`. A thing, a character or a location cannot be deleted while a condition needs it.
+`hero inventory`.
+
+The same conditions can check the **status** instead of the place: in "Check" choose "status is", or "status is not". For
+example, `read map` can work only if the lamp is `lit`. "Add condition on a location" is only for the status of a location; for
+where the hero is, use the variable `location`. What counts is the current status, wherever the thing, the character or the
+location is.
+
+A status which inherits a consequence does not change its conditions: in the status `initial` of the lamp, the condition "lamp is
+initial" is false when the lamp is `lit`.
+
+A thing, a character, a location or a status cannot be deleted while a condition needs it.
 
 If the conditions of a consequence are false, the game prints its "Otherwise, answer", also when other consequences of the same
 action happen: those texts come first. It prints nothing if the target of the consequence is in another status, for example when

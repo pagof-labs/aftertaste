@@ -137,6 +137,8 @@ const TARGETS = [
 /** Whether there is any consequence, also if it cannot happen because its target has another status */
 exports.hasConsequences = (consequences) => TARGETS.some(({ target }) => consequences[target].length > 0);
 
+const WITH_STATUS = { thing: Thing, character: Character, location: Location };
+
 /** What the conditions can read: see rule-types.js */
 const game = {
   getValue: (id) => Variable.findById(id)?.value,
@@ -151,6 +153,7 @@ const game = {
     const character = Character.findById(id);
     return character ? character.LocationId === locationId : undefined;
   },
+  getStatusId: (type, id) => WITH_STATUS[type].findById(id)?.StatusId,
 };
 
 /**

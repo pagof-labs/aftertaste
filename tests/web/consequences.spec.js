@@ -399,3 +399,56 @@ test("a hint says what the consequences are, until there is one", async ({ build
   await expect(actions.getByText("a turn passes", { exact: true })).toBeVisible();
   await expect(hint).toHaveCount(0);
 });
+
+test("status condition: a consequence depends on the status of a thing and of a location", async ({ builder }, testInfo) => {
+  let actions = await openActions(builder, "lever");
+  await button(actions, "Add Consequence").click();
+  await choose(actions, { Action: "push", Target: "this" });
+  await field(actions, "Feedback").fill("Pushed.");
+  const done = button(actions, "Done");
+
+  await button(actions, "Add condition on a thing").click();
+  const first = actions.getByRole("group", { name: "only if 1" });
+  await choose(first, { Thing: "chest", Check: "status is", Status: "open" });
+  await expect(done).toBeEnabled();
+  // what depends on the check, or on the thing, is emptied with it
+  await choose(first, { Check: "is not in", Location: "start" });
+  await expect(field(first, "Status")).toHaveCount(0);
+  await choose(first, { Check: "status is not" });
+  await expect(field(first, "Status")).toHaveValue("");
+  await expect(done).toBeDisabled();
+  await choose(first, { Status: "open", Thing: "key" });
+  await expect(field(first, "Status")).toHaveValue("");
+  await choose(first, { Thing: "chest", Status: "open" });
+
+  await button(actions, "Add condition on a location").click();
+  const second = actions.getByRole("group", { name: "only if 2" });
+  await expect(field(second, "Check").locator("option")).toHaveText(["status is", "status is not"]);
+  await expect(field(second, "Location").locator("option", { hasText: "inventory" })).toHaveCount(0);
+  await choose(second, { Location: "start", Status: "loc2" });
+  await actions.page().screenshot({ path: testInfo.outputPath("status-conditions.png") });
+  await done.click();
+  await builder.save();
+
+  actions = await openActions(builder, "lever");
+  const pushed = group(actions, "push this");
+  await expect(pushed.getByText("if chest is not open and start is loc2")).toBeVisible();
+  await expect(button(pushed, "open")).toHaveCount(0);
+  await button(pushed, "Edit").click();
+  await expect(chosen(first, "Status")).toHaveText("open");
+});
+
+test("status condition: the clone of a status has its own condition on itself", async ({ builder }) => {
+  let actions = await openActions(builder, "chest", "open");
+  await button(actions, "Add Consequence").click();
+  await choose(actions, { Action: "push", Target: "this" });
+  await button(actions, "Add condition on a thing").click();
+  await choose(actions.getByRole("group", { name: "only if 1" }), { Thing: "chest", Check: "status is", Status: "open" });
+  await button(actions, "Done").click();
+  await builder.addStatus("open");
+  await builder.status().getByLabel("Label").fill("broken");
+  await builder.save();
+
+  actions = await openActions(builder, "chest", "broken");
+  await expect(group(actions, "push this").getByText("if chest is broken")).toBeVisible();
+});

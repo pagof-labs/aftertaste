@@ -165,7 +165,9 @@ The statuses inherit from the one labelled `initial` of the same entity: directi
   and its fields in `ConditionList.svelte`. A story with an unknown type is refused. The steps of undo share the lists: replace
   them, never change them.
 - A condition on a thing is true also if the thing is in a container which is there (`isThingIn` of `containers.js`). What a
-  condition refers to cannot be deleted: `runOperations` checks it at the end, for things, characters and locations (`checkNoConditionOn`).
+  condition refers to cannot be deleted: `runOperations` checks it at the end, for things, characters, locations and their statuses (`checkNoConditionOn`).
+- A condition on a status (`thing-status` and the others with `statusOf`) has the id of the entity and `StatusId`. It is never retargeted
+  for the status which inherits the consequence, but the clone of a status has its conditions on itself.
 - `planConsequences` checks the conditions before anything changes. A verb which does something by itself, such as `take`, does it
   in `executeVerb`, which is not called if the conditions stop the action.
 - `showStatusLine` (`brew/ui/terminal/terminal-base.js`) sends the status line to the page. `openInput` calls it: do it also
