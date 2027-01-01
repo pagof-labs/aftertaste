@@ -61,9 +61,13 @@ for (const name of ["garden", "pencil", "nix"]) {
   test(`the statuses of ${name} are closed, and open while the mouse is over them`, async ({ builder }) => {
     const { mouse } = builder.page;
     await builder.edit(name);
-    const status = builder.status("initial");
+    await builder.addStatus("initial");
+    await builder.status().getByLabel("Label").fill("other");
+    await builder.save();
+    await builder.edit(name);
+    const status = builder.status("other");
     const sections = status.locator(".accordion-button");
-    const title = status.getByRole("heading", { name: "initial", exact: true, level: 6 });
+    const title = status.getByRole("heading", { name: "other", exact: true, level: 6 });
     const leave = async () => {
       await mouse.move(0, 0);
       await builder.page.waitForTimeout(600); // more than the delay before closing
@@ -98,6 +102,35 @@ for (const name of ["garden", "pencil", "nix"]) {
     await builder.close();
   });
 }
+
+test("the current status is open by default, also after changing it", async ({ builder }) => {
+  const sections = (label) => builder.status(label).locator(".accordion-button");
+  const open = async () => {
+    await builder.edit("pencil");
+    await builder.page.mouse.move(0, 0); // it opens the status which it is over
+  };
+  await open();
+  await expect(sections("initial").first()).toBeVisible();
+  await builder.addStatus("initial");
+  await builder.status().getByLabel("Label").fill("other");
+  await builder.save();
+
+  await open();
+  await expect(sections("initial").first()).toBeVisible();
+  await expect(sections("other")).toHaveCount(0);
+  await builder.modal.locator("#thingStatusId").selectOption({ label: "other" });
+  await expect(sections("other").first()).toBeVisible();
+  await expect(sections("initial")).toHaveCount(0);
+  // the user can close it
+  await builder.status("other").getByRole("button", { name: "Collapse status" }).click();
+  await builder.page.mouse.move(0, 0);
+  await expect(sections("other")).toHaveCount(0);
+  await builder.save();
+
+  await open();
+  await expect(sections("other").first()).toBeVisible();
+  await expect(sections("initial")).toHaveCount(0);
+});
 
 test("the words of an entity are listed in its form, and open", async ({ builder }) => {
   const words = (type) => builder.modal.getByRole("group", { name: `Words of this ${type}`, exact: true });

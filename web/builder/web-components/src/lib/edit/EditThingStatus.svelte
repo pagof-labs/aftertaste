@@ -28,7 +28,7 @@ let statusDescription = $state("");
 let statusContents = $state(null);
 let statusId = $state(null);
 // An unsaved status was just added by the user: start with its basic information open and the label focused.
-// The others start closed, and so do their sections
+// The sections of the others start closed
 let openBasicInfo = $state(untrack(() => isUnsavedStatusId(status?.id)));
 
 // Always reset from prop (same pattern as EditTextForm)

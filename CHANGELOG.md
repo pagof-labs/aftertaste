@@ -17,7 +17,8 @@ are summarized.
 - Builder: each preference has a note which explains it.
 - Builder: the folders of a new story are no longer inside a folder called "story".
 - Builder: while debugging, the builder notes are shown as read-only text in a box, and only if there are some.
-- Builder: the statuses in the forms are closed, and slide open while the mouse is over them or a section is open.
+- Builder: in the forms only the current status is open. The others slide open under the mouse, or with an open section.
+- Builder: the compass of the exits is smaller, made of arrows, and in the title of the closed "Directions" section.
 - Builder: the outlined buttons have a light background of their own color, and a brighter text.
 
 ### Fixed

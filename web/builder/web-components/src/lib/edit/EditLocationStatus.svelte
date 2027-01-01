@@ -40,7 +40,7 @@ let statusId = $state(null);
 let transitionId = $state("");
 let finaleId = $state("");
 // An unsaved status was just added by the user: start with its basic information open and the label focused.
-// The others start closed, and so do their sections
+// The sections of the others start closed
 let openBasicInfo = $state(untrack(() => isUnsavedStatusId(status?.id)));
 
 // Track the last statusId we processed to prevent unnecessary reloads
@@ -227,12 +227,41 @@ const handleRemoveImage = () => {
     pendingChanges.setImage(statusId, null, savedImageUrl);
   }
 };
+
+// The compass covers the button of its section: where it has no exit to open, a click is for that button
+let directionsButton = $state(null);
+const handleCompassClick = (event) => {
+  if (!event.target.closest("button")) directionsButton.click();
+};
 </script>
 
 <style>
-/* The compass replaces the section of the directions while it is closed. Bootstrap changes the class of its button */
-.accordion-header:has(> :global(.accordion-button:not(.collapsed))) + .closed-directions {
-  display: none;
+/* The compass is over the button of the section, in its center: a button cannot contain others */
+.directions-header {
+  display: grid;
+}
+.directions-header > * {
+  grid-area: 1 / 1;
+}
+.directions-compass {
+  place-self: center;
+  z-index: 4; /* Bootstrap gives 3 to the button with the focus */
+  cursor: pointer;
+  height: 4.1rem;
+  overflow: hidden;
+  transition: 0.35s ease; /* as the section, which Bootstrap opens */
+  transition-property: height, opacity, visibility;
+}
+/* The open section has its own buttons, and its title is as high as the others. Bootstrap changes the class */
+.accordion-header:has(> :global(.accordion-button:not(.collapsed))) + .directions-compass {
+  height: 2rem; /* less than the button, which decides the height */
+  opacity: 0;
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .directions-compass {
+    transition: none;
+  }
 }
 </style>
 
@@ -384,15 +413,17 @@ const handleRemoveImage = () => {
                         </div>
                     </div>
                     <div class="accordion-item">
-                        <h2 class="accordion-header">
-                            <button class="accordion-button collapsed p-2" type="button" data-bs-toggle="collapse"
+                        <div class="directions-header">
+                        <h2 class="accordion-header d-flex">
+                            <button bind:this={directionsButton} class="accordion-button collapsed p-2" type="button" data-bs-toggle="collapse"
                                     data-bs-target="#flush-collapse-location-status-{statusId}-directions" aria-expanded="false"
                                     aria-controls="flush-collapse-location-status-{statusId}-directions">
                                 Directions
                             </button>
                         </h2>
-                        <div class="closed-directions">
+                        <div class="directions-compass py-1" role="presentation" onclick={handleCompassClick}>
                             <DirectionCompass {statusId} locationId={status?.LocationId} {locations} {words} {openEntity} />
+                        </div>
                         </div>
                         <div id="flush-collapse-location-status-{statusId}-directions" class="accordion-collapse collapse"
                              data-bs-parent="#location-status-{statusId}-accordion">

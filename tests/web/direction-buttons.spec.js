@@ -69,7 +69,7 @@ test("the button of an inherited exit works, and not that of a negated or new on
   await builder.close();
 });
 
-test("a compass replaces the directions while their section is closed", async ({ builder, dialogs }) => {
+test("a compass of arrows is in the title of the directions", async ({ builder, dialogs }) => {
   await builder.start("test.zip");
   await builder.openFolders();
   await builder.edit("garden");
@@ -78,23 +78,43 @@ test("a compass replaces the directions while their section is closed", async ({
   const compass = (label) => builder.status(label).getByRole("group", { name: "Connected locations" });
   const button = (label, scope = compass("initial")) => scope.getByRole("button", { name: label, exact: true });
 
-  await builder.status("initial").getByRole("button", { name: "Expand status" }).click();
-  await expect(compass("initial").getByRole("button")).toHaveText(["NW", "N", "NE", "W", "UP", "DOWN", "E", "SW", "S", "SE"]);
-  await expect(button("N")).toBeEnabled();
-  await expect(button("NW")).toBeDisabled();
+  await expect(compass("initial").getByRole("button")).toHaveCount(10);
+  await expect(button("North: tower")).toBeEnabled();
+  await expect(button("Northwest")).toBeDisabled();
+  // the tooltips are also where there is no exit, and a click there opens the section. "force": a disabled button does not
+  // receive the mouse, but what is around it does
+  const tooltip = builder.page.getByRole("tooltip");
+  await expect(async () => {
+    // again if the status was still sliding open, and moved away from the mouse
+    await builder.page.mouse.move(0, 0);
+    await button("North: tower").hover();
+    await expect(tooltip).toHaveText("North: tower", { timeout: 500 });
+  }).toPass();
+  await expect(button("North: tower").locator("i:visible")).toHaveClass(/bi-arrow-up-square-fill/);
+  await button("Northwest").hover({ force: true });
+  await expect(tooltip).toHaveText("Northwest");
+  await button("Northwest").click({ force: true });
+  await expect(tooltip).toHaveCount(0);
+  const section = builder.status("initial").locator(".accordion-collapse.show");
+  await section.getByRole("button", { name: "N", exact: true }).hover();
+  await expect(tooltip).toHaveText("North: tower");
 
   // it is hidden while the section is open, and then it has the unsaved changes
   const status = await builder.openStatus("initial", "Directions");
   await expect(compass("initial")).toBeHidden();
+  // and the title is as high as the others
+  const getHeight = async (title) => (await status.getByRole("button", { name: title, exact: true }).boundingBox()).height;
+  await expect.poll(() => getHeight("Directions")).toBeCloseTo(await getHeight("Actions"), 0);
   await status.locator("#directionLocation_NW").selectOption({ label: "toolshed" });
   await status.locator("#directionLocation_N").selectOption({ index: 0 });
   await builder.openStatus("initial", "Actions"); // closes the other section
-  await expect(button("NW")).toBeEnabled();
-  await expect(button("N")).toBeDisabled();
+  await expect(button("Northwest: toolshed")).toBeEnabled();
+  await expect(button("North")).toBeDisabled();
   dialogs.expect(UNSAVED, false);
-  await button("NW").click();
+  await button("Northwest: toolshed").click();
   await expect(name).toHaveText("garden");
   dialogs.expect(UNSAVED, true);
-  await button("NW").click();
+  await button("Northwest: toolshed").click();
   await expect(name).toHaveText("toolshed");
+  await expect(tooltip).toHaveCount(0);
 });

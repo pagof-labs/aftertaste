@@ -199,7 +199,7 @@ You can do the same from [the map](#the-map-of-the-locations), without opening t
 If you close the form without saving, nothing is created. Two locations cannot have the same name.
 
 The button with the name of a direction, such as `N`, opens the location where the exit leads, in place of the current one.
-While the "Directions" section is closed, a small compass shows the same buttons.
+While the "Directions" section is closed, a small compass in its title has the same buttons, as arrows.
 
 ## The map of the locations
 

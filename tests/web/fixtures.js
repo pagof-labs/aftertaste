@@ -281,7 +281,8 @@ class BuilderPage {
     const expand = status.getByRole("button", { name: "Expand status" });
     if (await expand.isVisible()) await expand.click();
     const button = status.getByRole("button", { name: section, exact: true });
-    if ((await button.getAttribute("aria-expanded")) === "false") await button.click();
+    // on the title: the compass is in the center of "Directions"
+    if ((await button.getAttribute("aria-expanded")) === "false") await button.click({ position: { x: 20, y: 15 } });
     await expect(button).toHaveAttribute("aria-expanded", "true");
     // the end of the transition: Bootstrap ignores the clicks before it
     await expect(status.locator(".collapsing")).toHaveCount(0);

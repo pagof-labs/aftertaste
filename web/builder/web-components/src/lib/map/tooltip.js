@@ -1,4 +1,4 @@
-// The tooltips of the map, instead of the native ones of "title", whose delay cannot be changed
+// The tooltips of the map and of the directions in the forms, instead of the native ones of "title", whose delay cannot be changed
 
 const DELAY = 500; // ms
 
@@ -8,8 +8,9 @@ const DELAY = 500; // ms
  * @param {string|((element: Element) => string)} text - Plain, never HTML. Without a text there is no tooltip
  * @param {Object} [options]
  * @param {boolean} [options.isAtPointer] - Next to the mouse, for what is long or has a hole, such as a line
+ * @param {number} [options.delay] - In ms
  */
-export function tooltip(text, { isAtPointer = false } = {}) {
+export function tooltip(text, { isAtPointer = false, delay = DELAY } = {}) {
   return (element) => {
     let timer;
     let shown = null; // the Bootstrap tooltip
@@ -47,7 +48,7 @@ export function tooltip(text, { isAtPointer = false } = {}) {
     const start = (event) => {
       hide();
       track(event);
-      timer = setTimeout(show, DELAY);
+      timer = setTimeout(show, delay);
     };
 
     const listeners = {

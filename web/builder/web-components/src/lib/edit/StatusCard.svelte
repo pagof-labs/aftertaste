@@ -6,7 +6,7 @@ import { slide } from "svelte/transition";
 import { liveMode } from "../../../../core/live-mode.svelte.js";
 import { isUnsavedStatusId } from "./form-utils.js";
 
-// The card of a status, closed by default. The mouse opens it only while it is over it, unless the user opens one of its
+// The card of a status, closed by default unless it is the current one. The mouse opens it only while it is over it, unless the user opens one of its
 // sections. A click on its title keeps it open too, and the next one closes it
 
 let {
@@ -25,7 +25,8 @@ const CLOSE_DELAY = 400;
 const SLIDE_DURATION = 200;
 
 // An unsaved status was just added by the user, who must write its label
-let isKeptOpen = $state(untrack(() => isUnsavedStatusId(statusId)));
+const isOpenByDefault = () => isCurrent || isUnsavedStatusId(statusId);
+let isKeptOpen = $state(untrack(isOpenByDefault));
 let isHovered = $state(false);
 let hasOpenSection = $state(false);
 let staysOpen = $derived(isKeptOpen || hasOpenSection);
@@ -51,7 +52,18 @@ $effect.pre(() => {
     if (wasSaved) return;
     close();
     onClose();
-    isKeptOpen = isUnsavedStatusId(newStatusId);
+    isKeptOpen = isOpenByDefault();
+  });
+});
+
+// The current status can change while the form is open: the user chooses another one, or the game which is debugged does
+let wasCurrent = untrack(() => isCurrent);
+$effect.pre(() => {
+  const isNowCurrent = isCurrent;
+  untrack(() => {
+    if (isNowCurrent === wasCurrent) return;
+    wasCurrent = isNowCurrent;
+    isKeptOpen = isOpenByDefault();
   });
 });
 
