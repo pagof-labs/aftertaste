@@ -1,6 +1,6 @@
 {
     "name": "aftertaste",
-    "version": "2.8.0",
+    "version": "2.8.1",
     "description": "The Aftertaste text adventure engine, game and story builder",
     "type": "module",
     "scripts": {
