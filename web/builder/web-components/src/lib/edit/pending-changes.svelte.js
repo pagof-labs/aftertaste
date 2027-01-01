@@ -66,6 +66,9 @@ export const toConsequenceRow = (c) => ({
     c.target !== "location" && !c.anyStatus && c.AfterStatusId === c.BeforeStatusId ? null : (c.AfterStatusId ?? null),
   afterVisibility: c.afterVisibility ?? null,
   ToLocationId: c.ToLocationId ?? null,
+  // instead of ToLocationId, for a character who moves by itself: see movement.js in the engine
+  movement: c.movement ?? null,
+  within: c.within?.length > 0 ? c.within.toSorted((a, b) => a - b) : null,
   // only if the target is a variable
   VariableId: c.VariableId ?? null,
   LocationId: c.LocationId ?? null, // where its amount changes, or null for the value

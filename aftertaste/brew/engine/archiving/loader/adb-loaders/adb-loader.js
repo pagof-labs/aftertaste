@@ -7,6 +7,7 @@ const { StoryDescriptor, StoryRefId } = require("../../../game/story-descriptor"
 const { i18n, DEFAULT_LOCALE } = require("../../../../../core/i18n");
 const { deltas } = require("../../../../../core/deltas");
 const { checkMoment, consequenceTypes } = require("../../../adb/consequence-types");
+const { checkMovement } = require("../../../adb/movement");
 const { checkRules } = require("../../../adb/rule-types");
 const { normalizeStatusLine } = require("../../../utils/status-line");
 const { SCORE_VARIABLES, isSameVariable } = require("../../../utils/variable-names");
@@ -240,7 +241,10 @@ class AdbLoader {
     for (const { entityName, target, isTimed } of consequenceTypes) {
       for (const row of getEntityRepo(entityName).findAll()) {
         checkRules(target, row);
-        if (isTimed) checkMoment(row);
+        if (isTimed) {
+          checkMoment(row);
+          checkMovement(row);
+        }
       }
     }
     for (const { name, words } of getEntityRepo("Variable").findAll()) {

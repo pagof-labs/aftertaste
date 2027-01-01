@@ -6,12 +6,14 @@ import EntityButton from '../EntityButton.svelte';
 import ReadOnlyWhileLive from '../ReadOnlyWhileLive.svelte';
 import ActionSelect from './ActionSelect.svelte';
 import ConditionList from './ConditionList.svelte';
+import LocationListField from './LocationListField.svelte';
 import InheritanceBadge from './InheritanceBadge.svelte';
 import { isMainCharacter } from '../utils.js';
 import { isUnsavedStatusId } from './form-utils.js';
 import { MOMENTS, RECEIVE_VERBS, isOnConditions } from "../../../../../../aftertaste/brew/engine/adb/consequence-types.js";
 import { getHiddenLocationIds, isInside } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
 import { isInitial } from "../../../../../../aftertaste/brew/engine/adb/inheritance.js";
+import { MOVEMENTS } from "../../../../../../aftertaste/brew/engine/adb/movement.js";
 import TextGroupSelect from './TextGroupSelect.svelte';
 import VariableFields from './VariableFields.svelte';
 import VariableName from '../VariableName.svelte';
@@ -56,6 +58,9 @@ const getMomentNote = (moment) =>
 /** What comes before the action. "As soon as" needs nothing */
 const getActionPrefix = (moment) => (isOnConditions(moment) ? '' : moment ? 'When' : 'When the player does');
 
+// Instead of a location where the character moves
+const MOVEMENT_LABELS = { wander: 'Wanders through the exits', follow: 'Follows the main character' };
+
 // Foreign key from a status to its thing / location / character
 const OWNER_ID = { thing: 'ThingId', location: 'LocationId', character: 'CharacterId' };
 
@@ -73,7 +78,8 @@ const emptyForm = () => ({
   BeforeStatusId: '',
   AfterStatusId: '',
   visibility: '',
-  ToLocationId: '',
+  ToLocationId: '', // or one of MOVEMENTS
+  within: [],
   afterText: '',
   arrivalText: '',
   TransitionId: '',
@@ -160,11 +166,17 @@ let destinations = $derived.by(() => {
   const thing = target === 'thing' ? findEntity('thing', isThis ? thisOwnerId : form.targetId) : null;
   return thing ? locations.filter(({ id }) => !isInside(id, thing, things)) : locations;
 });
-// The player reads when another character leaves or arrives
-let isAnnouncedMove = $derived.by(() => {
-  if (!form.moment || target !== 'character' || !form.ToLocationId) return false;
+// Another character, without a command: it can choose where to go, and the player reads when it leaves or arrives
+let canMoveByItself = $derived.by(() => {
+  if (!form.moment || target !== 'character') return false;
   const character = findEntity('character', isThis ? thisOwnerId : form.targetId);
   return Boolean(character) && !isMainCharacter('character', character, dataMap.get('story'));
+});
+let isAnnouncedMove = $derived(canMoveByItself && Boolean(form.ToLocationId));
+let hasMovement = $derived(MOVEMENTS.includes(form.ToLocationId));
+let places = $derived.by(() => {
+  const hiddenIds = getHiddenLocationIds(getEntities('character'), getEntities('thing'));
+  return getEntities('location').filter(({ id }) => !hiddenIds.has(id)).toSorted((a, b) => a.name.localeCompare(b.name));
 });
 let isAnyStatus = $derived(!isThis && form.BeforeStatusId === ANY_STATUS);
 // If the target can be in any status, the initial one says what the target is
@@ -227,7 +239,7 @@ const resetFields = (...fields) => {
 const handleSupplementTypeChange = () => resetFields('supplementId', 'SupplementStatusId');
 const handleSupplementChange = () => resetFields('SupplementStatusId');
 const handleTargetTypeChange = () =>
-  resetFields('targetId', 'BeforeStatusId', 'AfterStatusId', 'visibility', 'ToLocationId', 'VariableId', 'LocationId', 'operator', 'value');
+  resetFields('targetId', 'BeforeStatusId', 'AfterStatusId', 'visibility', 'ToLocationId', 'within', 'VariableId', 'LocationId', 'operator', 'value');
 const handleTargetChange = () => {
   resetFields('AfterStatusId');
   form.BeforeStatusId = ANY_STATUS;
@@ -262,7 +274,8 @@ const toForm = (c) => {
     BeforeStatusId: onThis ? '' : c.anyStatus ? ANY_STATUS : toValue(c.BeforeStatusId),
     AfterStatusId: toValue(c.AfterStatusId),
     visibility: c.afterVisibility === true ? 'visible' : c.afterVisibility === false ? 'invisible' : '',
-    ToLocationId: toValue(c.ToLocationId),
+    ToLocationId: c.movement ?? toValue(c.ToLocationId),
+    within: c.within ?? [],
     afterText: c.afterText || '',
     arrivalText: c.arrivalText || '',
     TransitionId: toValue(c.TransitionId),
@@ -300,6 +313,8 @@ const handleActionSelect = (id) => {
 
 // Every change to the form is applied to the consequence, which is saved together with the entity
 const handleFormChange = () => {
+  // after changing the action or the target
+  if (hasMovement && !canMoveByItself) resetFields('ToLocationId', 'within');
   const toId = (value) => (value ? Number(value) : null);
   const supplement = isTwoAction ? form.supplementType || null : null;
   const isLocation = target === 'location';
@@ -322,7 +337,9 @@ const handleFormChange = () => {
     anyStatus: isAnyStatus,
     AfterStatusId: toId(form.AfterStatusId),
     afterVisibility: !isLocation && form.visibility ? form.visibility === 'visible' : null,
-    ToLocationId: isLocation ? null : toId(form.ToLocationId),
+    ToLocationId: isLocation || hasMovement ? null : toId(form.ToLocationId),
+    movement: hasMovement ? form.ToLocationId : null,
+    within: hasMovement ? $state.snapshot(form.within) : null,
     afterText: form.afterText,
     arrivalText: isAnnouncedMove ? form.arrivalText : '',
     TransitionId: toId(form.TransitionId),
@@ -476,6 +493,10 @@ const getEffectParts = (c) => {
   if (c.afterVisibility === true) effects.push(['becomes visible']);
   if (c.afterVisibility === false) effects.push(['becomes invisible']);
   if (c.ToLocationId) effects.push(['moves to ', { type: 'location', id: c.ToLocationId }]);
+  if (c.movement) {
+    const within = (c.within ?? []).flatMap((id, index) => [index > 0 ? ', ' : ' only in ', { type: 'location', id }]);
+    effects.push([c.movement === 'wander' ? 'wanders' : 'follows the main character', ...within]);
+  }
   if (effects.length === 0) {
     effects.push([c.afterText ? 'feedback only' : 'no change']);
   }
@@ -732,10 +753,28 @@ const plain = (list) => list.map(value => ({ value, label: value }));
                   ], undefined, 'No change')}
                 </div>
                 <div class="col-4">
-                  {@render select('ToLocationId', 'Moves to', byName(destinations), undefined, 'No change')}
+                  {@render select('ToLocationId', 'Moves to', [
+                    ...(canMoveByItself ? MOVEMENTS.map(value => ({ value, label: MOVEMENT_LABELS[value] })) : []),
+                    ...byName(destinations)
+                  ], undefined, 'No change')}
                 </div>
               {/if}
             </div>
+            {#if hasMovement}
+              <LocationListField
+                id="consequence-within-{statusId}"
+                label="Only in these locations"
+                emptyLabel="Anywhere"
+                locations={places}
+                value={form.within}
+                onChange={(ids) => {
+                  form.within = ids;
+                  handleFormChange();
+                }} />
+              <div class="small text-muted mb-2">
+                One step at each time, through the exits which are open and do not require a verb. If there is no way, it stays where it is
+              </div>
+            {/if}
           {/if}
           <div class="row gx-2">
             <div class="col-12">

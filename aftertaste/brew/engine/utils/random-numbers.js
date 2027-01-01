@@ -30,6 +30,10 @@ const readNumber = (value) => (typeof value === "string" ? roll(parseRandom(valu
 /** The automatic variable `chance`. 60 can be divided exactly in 2, 3, 4, 5 and 6 parts */
 const rollChance = () => roll({ min: 1, max: 60 });
 
+/** A whole number from 0 to count - 1 */
+const chooseIndex = (count) => roll({ min: 0, max: count - 1 });
+
+exports.chooseIndex = chooseIndex;
 exports.parseRandom = parseRandom;
 exports.normalizeRandom = normalizeRandom;
 exports.isNumberValid = isNumberValid;

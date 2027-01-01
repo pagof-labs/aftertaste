@@ -98,6 +98,8 @@ function applyActive(active) {
           return { isSeen: true, texts: [arrivalText] };
         }
       }
+      // the texts of who wanders or follows are only for when it moves
+      if (row.movement) return { isSeen: isNowSeen, texts: [] };
       return { isSeen: isNowSeen, texts: isNowSeen && row.afterText != null ? [row.afterText] : [] };
     };
   };

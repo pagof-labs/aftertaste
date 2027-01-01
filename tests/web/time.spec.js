@@ -241,3 +241,53 @@ test("a route: the author writes it, and the map follows the character in the ga
   expect(await game.command("wait")).toContain("The guard is back.");
   await expect(characters).toHaveCount(0);
 });
+
+test("a character wanders or follows: the author writes it, and a verb cannot have it", async ({
+  builder,
+  page,
+}, testInfo) => {
+  await builder.edit("guard");
+  const actions = await builder.openStatus("initial", "Consequences");
+  await addTimed(actions);
+  const movements = field(actions, "Moves to").locator("option", { hasText: /^(Wanders|Follows)/ });
+  // not the main character
+  await field(actions, "Target").selectOption({ label: "character" });
+  await field(actions, "character").selectOption({ label: "hero" });
+  await expect(field(actions, "Moves to")).toBeVisible();
+  await expect(movements).toHaveCount(0);
+  await field(actions, "Target").selectOption({ label: "this" });
+  await expect(movements).toHaveCount(2);
+  await field(actions, "Moves to").selectOption({ label: "Wanders through the exits" });
+  const within = actions.locator("select").and(field(actions, "Only in these locations"));
+  await expect(within.locator("option")).toHaveText(["Anywhere", "cellar", "start"]);
+  await within.selectOption({ label: "cellar" });
+  await within.selectOption({ label: "start" });
+  await button(actions, "Remove start").click();
+  await field(actions, "Text when it leaves").fill("The guard slips away.");
+  await page.screenshot({ path: testInfo.outputPath("form.png") });
+  await button(actions, "Done").click();
+  await expect(group(actions)).toContainText("this: wanders only in cellar");
+  await page.screenshot({ path: testInfo.outputPath("list.png") });
+  await builder.save();
+
+  await builder.edit("guard");
+  const again = await builder.openStatus("initial", "Consequences");
+  await expect(group(again)).toContainText("this: wanders only in cellar");
+  await expect(builder.saveButton()).toBeDisabled();
+
+  // a verb cannot have it
+  await button(group(again), "Edit").click();
+  await expect(field(again, "Moves to")).toHaveValue("wander");
+  await field(again, "Action").selectOption({ label: "push" });
+  await expect(field(again, "Moves to")).toHaveValue("");
+  await expect(field(again, "Only in these locations")).toHaveCount(0);
+  await button(again, "Cancel").click();
+
+  await button(group(again), "Edit").click();
+  await field(again, "Moves to").selectOption({ label: "Follows the main character" });
+  await button(again, "Remove cellar").click();
+  await button(again, "Done").click();
+  await expect(group(again)).toContainText("this: follows the main character");
+  await expect(group(again)).not.toContainText("only in");
+  await builder.save();
+});

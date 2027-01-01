@@ -184,6 +184,8 @@ The statuses inherit from the one labelled `initial` of the same entity: directi
   In a game change a status only with `applyConsequences`, which sets it.
 - A character who moves in this way is announced when it leaves (`afterText`) and when it arrives (`arrivalText`), or with a message of the
   engine: see `observe` in `time.js`, which also decides what the player can know. By default `applyConsequences` prints every text.
+- A character who wanders or follows has `movement` instead of `ToLocationId`, and `within`, the only locations where it can go, or null: replace
+  it, never change it. The rules are in `brew/engine/adb/movement.js`, shared with the page.
 - The results of a command have these texts in `events`, never in `texts` or `steps`, and `consumeResults` prints them after the
   answer and the location.
 

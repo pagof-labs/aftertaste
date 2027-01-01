@@ -24,6 +24,7 @@ const reservedWords = require("../../../../brew/engine/archiving/loader/reserved
 const { CONTAINERS, isAccess, isInside } = require("../../../../brew/engine/adb/containers");
 const { INITIAL_STATUS, isInitial } = require("../../../../brew/engine/adb/inheritance");
 const { checkMoment, consequenceTypes } = require("../../../../brew/engine/adb/consequence-types");
+const { checkMovement, movesWithin, normalizeWithin } = require("../../../../brew/engine/adb/movement");
 const { changesAmountIn, checkRules, conditionTypes, hasConditionOn, usesVariable } = require("../../../../brew/engine/adb/rule-types");
 const { Character } = require("../../../../brew/engine/adb/entities/character");
 const { EntityFolder, normalizePath } = require("../../../../brew/engine/adb/entities/entity-folder");
@@ -441,6 +442,19 @@ function getEffects(target) {
   };
 }
 
+/** A beforeSave for what a character does by itself: see movement.js */
+function checkMovingCharacter(data, row) {
+  const values = { ...row, ...data };
+  checkMovement(values);
+  if (!values.movement) return { ...data, within: null };
+  const character = getEntityRepo("character-status").findById(values.BeforeStatusId)?.getCharacter();
+  if (character && character === story.getMainCharacter()) {
+    throw new Error("the main character cannot wander, or follow itself");
+  }
+  for (const id of data.within ?? []) if (!Location.findById(id)) throw new Error(`location ${id} not found`);
+  return { ...data, within: normalizeWithin(values) };
+}
+
 function createConsequenceType({ owner, ownerColumn, supplement, target, isReceive, isTimed }) {
   const effects = getEffects(target);
   return {
@@ -453,11 +467,12 @@ function createConsequenceType({ owner, ownerColumn, supplement, target, isRecei
       // nobody asked for what happens without a command, so there is no answer
       ...(isTimed ? { moment: null } : { otherwiseText: null }),
       // what the player reads when the character arrives: afterText is for when it leaves
-      ...(isTimed && target === "character" ? { arrivalText: null } : {}),
+      ...(isTimed && target === "character" ? { arrivalText: null, movement: null, within: null } : {}),
       ...effects.fields,
     },
     beforeSave(data, row) {
       if (isTimed) checkMoment({ ...row, ...data });
+      if (isTimed && target === "character") data = checkMovingCharacter(data, row);
       return checkConsequence(target)(checkNegated(`${owner}-status`, ownerColumn)(data, row), row);
     },
     relations: [
@@ -495,11 +510,11 @@ function checkUnused(name, isUser) {
 }
 
 /**
- * Throws if a condition refers to a deleted row, or if a consequence changes the amounts in a deleted location. To be called when all the operations are done, because the consequence can be
+ * Throws if a condition refers to a deleted row, or if a consequence changes the amounts in a deleted location, or lets a character go there. To be called when all the operations are done, because the consequence can be
  * deleted with it, and because a location can be deleted with a thing or a character
  */
 const checkNoConditionOn = (type, { id, name }) => 
-  checkUnused(name, (row) => hasConditionOn(row, type, id) || (type === "location" && changesAmountIn(row, id)));
+  checkUnused(name, (row) => hasConditionOn(row, type, id) || (type === "location" && (changesAmountIn(row, id) || movesWithin(row, id))));
 
 // variables //////////////////////////////////////////////////////////////////////////////////////
 

@@ -1,6 +1,6 @@
 # Time: what happens without a command
 
-Status: steps 1 to 4 done on 2027-01-01. Step 5 waits for a decision.
+Status: all the steps done on 2027-01-01.
 
 ## Context
 

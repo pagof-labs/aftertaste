@@ -41,7 +41,12 @@ class ZeroActionConsequenceDefinition extends ADBEntityDefinition {
     columns.anyStatus = DataTypes.BOOLEAN;
     if (this.type.isTimed) columns.moment = DataTypes.STRING;
     // for a character which moves to where the main character is, while afterText is for when it leaves
-    if (this.type.isTimed && this.type.target === "character") columns.arrivalText = DataTypes.TEXT;
+    if (this.type.isTimed && this.type.target === "character") {
+      columns.arrivalText = DataTypes.TEXT;
+      // instead of ToLocation, for who chooses by itself where to go: see movement.js
+      columns.movement = DataTypes.STRING;
+      columns.within = DataTypes.ANY;
+    }
     addConditionColumns(columns);
 
     return columns;

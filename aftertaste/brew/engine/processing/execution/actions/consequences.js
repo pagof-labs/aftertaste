@@ -1,13 +1,17 @@
 const { changeAmount } = require("../../../adb/amounts");
 const { isInside, isThingIn } = require("../../../adb/containers");
 const { Character } = require("../../../adb/entities/character");
+const { LocationXLocation } = require("../../../adb/entities/location-x-location");
+const { Location } = require("../../../adb/entities/location");
 const { Thing } = require("../../../adb/entities/thing");
 const { Variable } = require("../../../adb/entities/variable");
+const { DEFAULT_VERB } = require("../../../adb/exits");
 const { retargetThis } = require("../../../adb/inheritance");
+const { findNextLocation } = require("../../../adb/movement");
 const { conditionTypes, variableOperations } = require("../../../adb/rule-types");
 const story = require("../../../game/story");
 const { mainLog, LogLevel } = require("../../../utils/log");
-const { readNumber } = require("../../../utils/random-numbers");
+const { chooseIndex, readNumber } = require("../../../utils/random-numbers");
 const { fillPlaceholders } = require("../../../utils/variable-names");
 
 /**
@@ -67,9 +71,25 @@ const applyConsequenceOnLocation = (action, before, turn) => {
   changeStatus(action, before, turn);
 };
 
+/** Where the exits of a location lead now. A character cannot use those which require a verb */
+const findExits = (locationId) =>
+  LocationXLocation.findAllByFromStatus(Location.findById(locationId).getStatus())
+    .filter((exit) => exit.ToLocationId && [undefined, DEFAULT_VERB].includes(exit.getVerb()?.getCanonical().text))
+    .map(({ ToLocationId }) => ToLocationId);
+
+/** Where a consequence moves a character, or null if it stays where it is */
+const findDestination = (action, character) => {
+  if (!action.movement) return action.getToLocation();
+  const hero = story.getMainCharacter();
+  if (character === hero || !character.LocationId) return null;
+  return Location.findById(
+    findNextLocation(action, character.LocationId, hero.LocationId, findExits, chooseIndex),
+  );
+};
+
 const applyConsequenceOnCharacter = (action, before, turn) => {
   changeStatus(action, before, turn);
-  const toLocation = action.getToLocation();
+  const toLocation = findDestination(action, before);
   if (toLocation != null) {
     before.setLocation(toLocation);
   }

@@ -774,3 +774,117 @@ test("a route: renaming a variable changes the text of the arrival", async () =>
   await save("variable", { id: ids.battery, name: "charge" });
   assert.equal(getEntityRepo("time-character-on-character").findById(id).arrivalText, "He has {charge}.");
 });
+
+// characters who wander or follow ////////////////////////////////////////////////////////////////
+
+/**
+ * Adds an attic, which is over the start, and moves the guard at each turn. The cellar is under the start
+ * @param {Object} exitUp - Other data of the exit from the start to the attic
+ */
+async function addMovement(movement, data = {}, exitUp = {}) {
+  ids.attic = await save("location", { name: "attic" });
+  for (const [from, direction, to, others] of [
+    ["start", "up", ids.attic, exitUp],
+    ["attic", "down", ids.start, {}],
+  ]) {
+    const FromStatusId = statusIdOf(Location, from);
+    const DirectionId = Word.findByText(direction).id;
+    await save("location-x-location", { FromStatusId, DirectionId, ToLocationId: to, ...others });
+  }
+  const StatusId = guard().StatusId;
+  return await onTurn("time-character-on-character", StatusId, { BeforeStatusId: StatusId, movement, ...data });
+}
+
+const guardPlace = () => guard().getLocation().name;
+
+/** Where the guard is after each of some turns */
+async function walk(turns) {
+  const places = [];
+  for (let i = 0; i < turns; i++) {
+    await play("wait");
+    places.push(guardPlace());
+  }
+  return places;
+}
+
+test("a character wanders through the exits, one step at each turn", async () => {
+  await startTimed(() => addMovement("wander"));
+  assert.deepEqual(await play("wait"), ["Time passes.", "Guard arrives."]);
+  const places = await walk(60);
+  places.forEach((place, i) => assert.equal(place === "start", i % 2 === 1, `${i} ${place}`));
+  assert.deepEqual([...new Set(places)].sort(), ["attic", "cellar", "start"]);
+});
+
+test("a character wanders only in its locations, and can enter them from another one", async () => {
+  await startTimed(() => addMovement("wander", { within: [ids.start, ids.attic] }));
+  assert.deepEqual(await walk(5), ["start", "attic", "start", "attic", "start"]);
+
+  await startTimed(() => addMovement("wander", { within: [ids.cellar], afterText: "Gone.", arrivalText: "Here." }));
+  assert.deepEqual(await play("wait"), ["Time passes."]);
+  assert.equal(guardPlace(), "cellar");
+});
+
+test("a character does not use the exits which are closed or require a verb, but those which require go", async () => {
+  for (const [exit, hasWay] of [
+    [{ VerbId: () => Word.findByText("fly").id }, false],
+    [{ VerbId: () => Word.findByText("go").id }, true],
+  ]) {
+    await startTimed(() => addMovement("wander", {}, { VerbId: exit.VerbId() }));
+    assert.equal((await walk(40)).includes("attic"), hasWay);
+  }
+
+  // the exits are those of the current status
+  await startTimed(async () => {
+    await addMovement("wander");
+    const FromStatusId = await save("location-status", { label: "closed", LocationId: ids.cellar });
+    await save("location-x-location", { FromStatusId, DirectionId: Word.findByText("up").id, negated: true });
+    await save("location", { id: ids.cellar, StatusId: FromStatusId });
+  });
+  assert.deepEqual(await walk(3), ["cellar", "cellar", "cellar"]);
+});
+
+test("a character follows the main one: it takes the shortest way, and arrives after it", async () => {
+  await startTimed(() => addMovement("follow"));
+  let printed = await play("up");
+  assert.equal(guardPlace(), "start");
+  assert.ok(!printed.includes("Guard arrives."));
+  printed = await play("wait");
+  assert.deepEqual(printed, ["Time passes.", "Guard arrives."]);
+  // it is already here
+  assert.deepEqual(await play("wait"), ["Time passes."]);
+  printed = await play("down");
+  assert.equal(guardPlace(), "start");
+  assert.equal(printed.at(-1), "Guard arrives.");
+});
+
+test("a character follows the main one only through its locations, and the rest happens also if it cannot move", async () => {
+  await startTimed(async () => {
+    await addMovement("follow", { within: [ids.attic], afterText: "Gone.", arrivalText: "Here." });
+    await onTurn("time-character-on-variable", guard().StatusId, { VariableId: ids.battery, operator: "-", value: 1 });
+  });
+  assert.deepEqual(await play("wait"), ["Time passes."]);
+  assert.equal(guardPlace(), "cellar");
+  assert.equal(value("battery"), 9);
+});
+
+test("a movement: what is wrong is refused, and its locations cannot be deleted", async () => {
+  await loadInBuilder(timedZip);
+  const type = "time-character-on-character";
+  const id = await addMovement("wander", { within: [] });
+  const row = () => getEntityRepo(type).findById(id);
+  assert.equal(row().within, null);
+  await save(type, { id, within: [ids.attic, ids.start, ids.attic] });
+  assert.deepEqual(row().within, [ids.start, ids.attic]);
+  await assert.rejects(deleteEntity("location", ids.attic), /"attic" is used by a consequence of "guard"/);
+  await assert.rejects(save(type, { id, movement: "teleport" }), /is not a movement/);
+  await assert.rejects(save(type, { id, within: [9999] }), /location 9999 not found/);
+  await assert.rejects(save(type, { id, within: "start" }), /wrong locations/);
+  await assert.rejects(save(type, { id, ToLocationId: ids.start }), /cannot also move/);
+  const hero = story.getMainCharacter().StatusId;
+  const wrong = onTurn(type, hero, { BeforeStatusId: hero, movement: "follow" });
+  await assert.rejects(wrong, /main character cannot/);
+
+  await save(type, { id, movement: null, ToLocationId: ids.start });
+  assert.equal(row().within, null);
+  await deleteEntity("location", ids.attic);
+});

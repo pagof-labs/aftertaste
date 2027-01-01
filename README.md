@@ -504,6 +504,16 @@ If the guard is visible and the hero is there, the player reads "A guard arrives
 [name in location descriptions](#characters-without-a-name), and "The guard leaves.", with the name in replies. "Text when it leaves" and "Text when it arrives" replace them. Nobody reads what
 happens elsewhere. This is only for what happens without a command: if a verb moves a character, write its feedback.
 
+Instead of a location, "Moves to" can also be one of these:
+
+- "Wanders through the exits": the character goes through an exit chosen by chance.
+- "Follows the main character": the character makes one step on the shortest way to the hero. If they are together, it arrives just after
+  the hero.
+
+With "Only in these locations" it never enters the others, so it follows the hero only if there is a way through these. It uses the exits of the
+current status of each location, but not those which require a verb other than `go`. If there is no way it stays where it is, without any
+text, and the rest of the consequence happens anyway. The hero cannot wander or follow.
+
 ## Possibilities
 
 A **possibility** of a status forbids or allows a verb, whatever its names are, and can explain why: "Do you think you have
