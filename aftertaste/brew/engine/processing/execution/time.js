@@ -1,3 +1,5 @@
+const { i18n } = require("../../../../core/i18n");
+const { Character } = require("../../adb/entities/character");
 const { Location } = require("../../adb/entities/location");
 const { Variable } = require("../../adb/entities/variable");
 const { variableConsequences } = require("../../adb/entities/variable-consequences");
@@ -78,8 +80,30 @@ function applyActive(active) {
     return findNameable(hero).some(({ entity }) => seen.includes(entity));
   };
 
+  /** What the player reads. A character who leaves or arrives is announced also if the author wrote no text */
+  const observe = (row, target) => {
+    const wasSeen = isSeen(row, target);
+    const isOther = target instanceof Character && target !== hero;
+    const origin = target.LocationId;
+    const wasHere = isOther && target.visible && origin === hero.LocationId;
+    const leavingText = wasHere ? (row.afterText ?? ucFirst(i18n.__("character_leaves", target.getReference()))) : null;
+
+    return () => {
+      const isNowSeen = wasSeen || isSeen(row, target);
+      if (isOther && target.LocationId !== origin) {
+        if (wasHere) return { isSeen: true, texts: [leavingText] };
+        if (target.visible && target.LocationId === hero.LocationId) {
+          // introduced as in the description of a location: the player may have never met it
+          const arrivalText = row.arrivalText ?? i18n.__("character_arrives", target.getPresence());
+          return { isSeen: true, texts: [arrivalText] };
+        }
+      }
+      return { isSeen: isNowSeen, texts: isNowSeen && row.afterText != null ? [row.afterText] : [] };
+    };
+  };
+
   const consequences = Object.fromEntries(byTarget);
-  return applyConsequences({ texts: [], consequences }, { isSeen, turn: story.turns });
+  return applyConsequences({ texts: [], consequences }, { observe, turn: story.turns });
 }
 
 /**

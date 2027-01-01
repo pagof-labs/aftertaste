@@ -51,7 +51,7 @@ export function getStatusTexts(getRows) {
       collect(`${kind}-status-possibility`, kind, "StatusId", "feedback"),
     ),
     ...consequenceTypes.flatMap(({ type, owner, ownerColumn }) =>
-      collect(type, owner, ownerColumn, "afterText", "otherwiseText"),
+      collect(type, owner, ownerColumn, "afterText", "arrivalText", "otherwiseText"),
     ),
   ];
 }

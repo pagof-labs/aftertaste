@@ -323,7 +323,7 @@ async function runOperations(operations) {
     return ACTIONS[operation.action](operation, context);
   });
 
-  for (const type of ["thing", "location"]) {
+  for (const type of ["thing", "character", "location"]) {
     for (const row of context.changes.getDeleted(type)) checkNoConditionOn(type, row);
   }
 

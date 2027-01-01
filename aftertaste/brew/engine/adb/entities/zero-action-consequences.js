@@ -40,6 +40,8 @@ class ZeroActionConsequenceDefinition extends ADBEntityDefinition {
     columns.negated = DataTypes.BOOLEAN;
     columns.anyStatus = DataTypes.BOOLEAN;
     if (this.type.isTimed) columns.moment = DataTypes.STRING;
+    // for a character which moves to where the main character is, while afterText is for when it leaves
+    if (this.type.isTimed && this.type.target === "character") columns.arrivalText = DataTypes.TEXT;
     addConditionColumns(columns);
 
     return columns;

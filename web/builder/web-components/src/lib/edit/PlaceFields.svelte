@@ -1,33 +1,38 @@
 <script>
-import { isInside } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
+import { getHiddenLocationIds, isInside } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 
-// Where a thing is: the fields of a condition
+// Where a thing or a character is: the fields of a condition
 let {
   id,
   operators, // { [operator]: name }
-  ThingId = null,
+  type = "thing", // or "character"
+  entityId = null,
   operator,
-  LocationId = null, // also an inventory, or the contents of a thing
+  LocationId = null, // for a thing also an inventory, or the contents of another one
   onChange = (data) => {} // receives only the fields which change
 } = $props();
 
 const sortByName = (entities) => (entities ?? []).toSorted((a, b) => a.name.localeCompare(b.name));
 const things = $derived(sortByName(dataMap.get("thing")));
+const entities = $derived(type === "thing" ? things : sortByName(dataMap.get(type)));
+const idField = $derived(type === "thing" ? "ThingId" : "CharacterId");
+const hiddenIds = $derived(getHiddenLocationIds(dataMap.get("character") ?? [], things));
 
-/** A thing is never inside itself */
-const canContain = (locationId, thingId) => {
-  const thing = things.find((other) => other.id === thingId);
+/** A thing is never inside itself, and a character never in an inventory or in a thing */
+const canContain = (locationId, id) => {
+  if (type === "character") return !hiddenIds.has(locationId);
+  const thing = things.find((other) => other.id === id);
   return !thing || !isInside(locationId, thing, things);
 };
 // the chosen one is always there, also if something was moved after choosing it
 const locations = $derived(
-  sortByName(dataMap.get("location")).filter((location) => location.id === LocationId || canContain(location.id, ThingId))
+  sortByName(dataMap.get("location")).filter((location) => location.id === LocationId || canContain(location.id, entityId))
 );
 
 const toId = (value) => (value ? Number(value) : null);
-const handleThingChange = (thingId) =>
-  onChange({ ThingId: thingId, ...(canContain(LocationId, thingId) ? {} : { LocationId: null }) });
+const handleEntityChange = (newId) =>
+  onChange({ [idField]: newId, ...(canContain(LocationId, newId) ? {} : { LocationId: null }) });
 </script>
 
 {#snippet select(field, label, value, entities, onSelect)}
@@ -47,7 +52,7 @@ const handleThingChange = (thingId) =>
 {/snippet}
 
 <div class="col-4">
-  {@render select("ThingId", "Thing", ThingId, things, handleThingChange)}
+  {@render select(idField, type === "thing" ? "Thing" : "Character", entityId, entities, handleEntityChange)}
 </div>
 <div class="col-3">
   <div class="form-floating mb-2">

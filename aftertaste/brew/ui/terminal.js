@@ -254,8 +254,8 @@ class Terminal extends TerminalBase {
         conversation.question = { ...results.question, executor };
       } else if (executor.prefix != "Command" && results.success) {
         story.incActions();
-        // not after the end of the story
-        if (!this.findFinale(results)) results.events = passTurn(snapshot);
+        // what happens by itself waits until the player has read the results: see consumeResults
+        results.snapshot = snapshot;
       }
     } else {
       await this.error(i18n.__("cant_understand_sentence"));
@@ -305,31 +305,34 @@ class Terminal extends TerminalBase {
     }
   }
 
+  /** Describes the location again if it is another one, or if it has changed. Returns whether it did */
+  async showChangedLocation() {
+    const location = story.getMainCharacter().getLocation();
+    // two locations can have the same description
+    const isChanged =
+      location.id !== this.lastLocationId ||
+      fillStableValues(location.getDescription()) != this.lastLocationDescription;
+    if (isChanged) await this.showLocation();
+    return isChanged;
+  }
+
   async consumeResults(results) {
     if (results != null) {
       // with a closed prompt these are not the last ones: e.g. a restart waits for the confirmation
       if (results.openInput) commandDone(results.success);
       for (const step of results.steps ?? [results]) await this.printResults(step);
 
-      const { events } = results;
-      // what changes the location comes before its description, and the rest happens in it
-      if (events?.refresh) await this.printEvents(events);
+      let lastLineSkipped = Boolean(results.refresh) && (await this.showChangedLocation());
 
-      let lastLineSkipped = false;
-      const location = story.getMainCharacter().getLocation();
-      // two locations can have the same description
-      const isChanged =
-        location.id !== this.lastLocationId ||
-        fillStableValues(location.getDescription()) != this.lastLocationDescription;
-      if ((results.refresh || events?.refresh) && isChanged) {
-        // await this.skip();
-        await this.showLocation();
-        lastLineSkipped = true;
-      }
-      if (events && !events.refresh && events.texts.length > 0) {
+      // the time passes now, so that who leaves or arrives does it after the description. Not after the end of the story
+      if (results.snapshot && !this.findFinale(results)) results.events = passTurn(results.snapshot);
+      const { events } = results;
+      if (events?.texts.length > 0) {
         await this.printEvents(events);
         lastLineSkipped = false;
       }
+      if (events?.refresh && (await this.showChangedLocation())) lastLineSkipped = true;
+
       // also before the pages of a transition or of a finale
       await this.removeOldImage();
 

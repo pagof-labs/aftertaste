@@ -254,7 +254,7 @@ test("a turn passes: what happens elsewhere does not describe the location again
       afterText: "A pipe breaks.",
     });
     // the guard appears in the description, but there is a text for it
-    await say("character", StatusId, "A guard walks in.", { ToLocationId: ids.start });
+    await say("character", StatusId, null, { ToLocationId: ids.start, arrivalText: "A guard walks in." });
   });
   assert.deepEqual(await play("wait"), ["Time passes.", "A guard walks in."]);
   assert.equal(Location.findByName("cellar").getStatus().label, "flooded");
@@ -660,4 +660,117 @@ test("as soon as: a status can negate what it inherits", async () => {
   assert.deepEqual(await play("wait"), ["Time passes."]);
   // now the conditions are true in a status which has it
   assert.deepEqual(await play("switch lamp"), ["You switch the lamp.", "Click.", "Empty."]);
+});
+
+// characters who move ////////////////////////////////////////////////////////////////////////////
+
+const guard = () => Character.findByName("guard");
+const isIn = (LocationId) => ({ type: "character", CharacterId: guard().id, operator: "in", LocationId });
+
+/** The guard goes up and down, a step at each turn. It starts from the cellar */
+async function patrol(data = {}) {
+  const step = (from, to) =>
+    onTurn("time-character-on-character", guard().StatusId, {
+      BeforeStatusId: guard().StatusId,
+      ToLocationId: to,
+      conditions: [isIn(from)],
+      ...data,
+    });
+  return [await step(ids.cellar, ids.start), await step(ids.start, ids.cellar)];
+}
+
+test("a route: a character moves one step at each turn, and the player reads when it arrives and leaves", async () => {
+  await startTimed(() => patrol());
+  assert.deepEqual(await play("wait"), ["Time passes.", "Guard arrives."]);
+  assert.equal(guard().LocationId, ids.start);
+  assert.deepEqual(await play("wait"), ["Time passes.", "Guard leaves."]);
+  // it is still in the description of the location
+  const printed = await play("down");
+  assert.match(printed.at(-2), /^A damp cellar\.[^]*Guard/);
+  assert.equal(printed.at(-1), "Guard leaves.");
+  assert.equal(guard().LocationId, ids.start);
+  const saved = SaveGame.saveFileContents();
+  assert.deepEqual(await play("wait"), ["Time passes.", "Guard arrives."]);
+  SaveGame.loadFromFile(saved);
+  assert.equal(guard().LocationId, ids.start);
+});
+
+test("a route: with the texts of the author, and the names of the character", async () => {
+  await startTimed(() => patrol({ afterText: "He goes, {battery}.", arrivalText: "He comes, {battery}." }));
+  assert.deepEqual(await play("wait"), ["Time passes.", "He comes, 10."]);
+  assert.deepEqual(await play("wait"), ["Time passes.", "He goes, 10."]);
+
+  await startTimed(async () => {
+    await patrol();
+    await save("character-status", { id: guard().StatusId, presence: "an old man", reference: "the old man" });
+  });
+  assert.deepEqual(await play("wait"), ["Time passes.", "An old man arrives."]);
+  assert.deepEqual(await play("wait"), ["Time passes.", "The old man leaves."]);
+});
+
+test("a route: nobody reads about an invisible character, or one who moves elsewhere", async () => {
+  await startTimed(async () => {
+    await patrol({ afterText: "He goes.", arrivalText: "He comes." });
+    await save("character", { id: guard().id, visible: false });
+  });
+  for (const LocationId of [ids.start, ids.cellar]) {
+    assert.deepEqual(await play("wait"), ["Time passes."]);
+    assert.equal(guard().LocationId, LocationId);
+  }
+
+  await startTimed(async () => {
+    const attic = await save("location", { name: "attic" });
+    await onTurn("time-character-on-character", guard().StatusId, {
+      BeforeStatusId: guard().StatusId,
+      ToLocationId: attic,
+      afterText: "He goes.",
+      arrivalText: "He comes.",
+    });
+  });
+  assert.deepEqual(await play("wait"), ["Time passes."]);
+  assert.equal(guard().getLocation().name, "attic");
+  // it is already there
+  assert.deepEqual(await play("wait"), ["Time passes."]);
+});
+
+test("a route: in Japanese", async () => {
+  await startTimed(async () => {
+    await patrol();
+    await page.invoke("update-story-descriptor", { locale: "japanese" });
+  });
+  assert.deepEqual(await play("待つ"), ["時間が過ぎていきます。", "Guardがやって来ます。"]);
+  assert.deepEqual(await play("待つ"), ["時間が過ぎていきます。", "Guardが去っていきます。"]);
+});
+
+test("a condition on a character is also for a verb, and the character cannot be deleted while it is needed", async () => {
+  const isNotHere = () => ({ ...isIn(ids.start), operator: "not-in" });
+  const addToSwitch = async (conditions) => {
+    const { id } = getEntityRepo("thing-on-thing").findByWhere({ ComplementStatusId: ids.off });
+    await save("thing-on-thing", { id, conditions, otherwiseText: "The guard stops you." });
+  };
+  await startTimed(async () => {
+    await patrol();
+    await addToSwitch([isNotHere()]);
+  });
+  await play("wait");
+  assert.deepEqual(await play("switch lamp"), ["The guard stops you."]);
+  await play("wait");
+  assert.ok((await play("switch lamp")).includes("Click."));
+
+  await loadInBuilder(timedZip);
+  await patrol();
+  await assert.rejects(addToSwitch([{ ...isNotHere(), CharacterId: 9999 }]), /character 9999 not found/);
+  await addToSwitch([isNotHere()]);
+  await assert.rejects(deleteEntity("character", guard().id), /"guard" is used by a consequence of "lamp"/);
+  await addToSwitch([]);
+  // its own route does not keep it
+  await deleteEntity("character", guard().id);
+  assert.equal(guard(), null);
+});
+
+test("a route: renaming a variable changes the text of the arrival", async () => {
+  await loadInBuilder(timedZip);
+  const [id] = await patrol({ arrivalText: "He has {battery}." });
+  await save("variable", { id: ids.battery, name: "charge" });
+  assert.equal(getEntityRepo("time-character-on-character").findById(id).arrivalText, "He has {charge}.");
 });

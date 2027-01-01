@@ -161,7 +161,7 @@ The statuses inherit from the one labelled `initial` of the same entity: directi
   and its fields in `ConditionList.svelte`. A story with an unknown type is refused. The steps of undo share the lists: replace
   them, never change them.
 - A condition on a thing is true also if the thing is in a container which is there (`isThingIn` of `containers.js`). What a
-  condition refers to cannot be deleted: `runOperations` checks it at the end, for things and locations (`checkNoConditionOn`).
+  condition refers to cannot be deleted: `runOperations` checks it at the end, for things, characters and locations (`checkNoConditionOn`).
 - `planConsequences` checks the conditions before anything changes. A verb which does something by itself, such as `take`, does it
   in `executeVerb`, which is not called if the conditions stop the action.
 - `showStatusLine` (`brew/ui/terminal/terminal-base.js`) sends the status line to the page. `openInput` calls it: do it also
@@ -174,15 +174,18 @@ The statuses inherit from the one labelled `initial` of the same entity: directi
 
 - The types `time-{owner}-on-{target}` are what happens without a command. They have a `moment`, one of `MOMENTS`
   (`consequence-types.js`), instead of `ActionId`: it is their key for the inheritance. They have no `otherwiseText`.
-- `processing/execution/time.js` applies them: `executeInput` calls `takeSnapshot` before a command and `passTurn` after it, if it took a turn. With `"turn"`
+- `processing/execution/time.js` applies them: `executeInput` calls `takeSnapshot` before a command, and `consumeResults` calls `passTurn` if it took a turn, after printing its
+  results and the new location, which must not show yet what happens later. With `"turn"`
   only what was already active before the command applies; then, with `"change"`, only what was not, or whose conditions were false. A turn
   is an action which succeeded: see `story.incActions`.
 - `"change"` needs conditions which are not random (`areConditionsValid` of `rule-types.js`). A new type of condition which can become true by
   itself must have `isByChance`.
 - `statusTurn` of a thing, a location or a character is the turn in which its current status began, for the condition `status-turns`.
   In a game change a status only with `applyConsequences`, which sets it.
-- `applyConsequences` prints only the texts for which `isSeen` is true. The results of a command have them in `events`, never in
-  `texts` or `steps`, and `consumeResults` prints them after the answer.
+- A character who moves in this way is announced when it leaves (`afterText`) and when it arrives (`arrivalText`), or with a message of the
+  engine: see `observe` in `time.js`, which also decides what the player can know. By default `applyConsequences` prints every text.
+- The results of a command have these texts in `events`, never in `texts` or `steps`, and `consumeResults` prints them after the
+  answer and the location.
 
 ### Command processing
 

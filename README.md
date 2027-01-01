@@ -437,8 +437,8 @@ An older story gets the command when you save one of them, or a consequence whic
 ## Conditions
 
 A consequence can have conditions on the [variables](#variables), also the [automatic ones](#automatic-variables), and
-on where the things are: "Add condition on a thing" makes it happen only if a thing is, or is not, in a location. The
-location can also be an inventory, such as `hero inventory`, or what is in a [container](#containers), such as
+on where the things and the characters are: "Add condition on a thing", or "on a character", makes it happen only if it is, or is
+not, in a location. For a thing, the location can also be an inventory, such as `hero inventory`, or what is in a [container](#containers), such as
 `chest contents`.
 
 What is in a container is also where the container is: a coin in a bag which the hero carries is both in `bag contents` and in
@@ -487,7 +487,22 @@ which the current status begins, or at the start of the story: a bomb can explod
 - The statuses [inherit](#what-a-status-inherits) it, as the other actions. A status with something of its own when a turn passes has only
   that, and the same for "as soon as": if the hero dies as soon as `health` is 0, another status with its own "as soon as" needs this too.
   "Override" copies what it would inherit, and "Negate" removes it.
-- The texts come after the answer to the command. There is no "Otherwise, answer", because there is no question.
+- The texts come after the answer to the command and the description of a new location. If they change the location, it is described again. There is no "Otherwise, answer", because there is no question.
+
+### Characters who move
+
+A character follows a route with a consequence for each step. For a guard who goes back and forth between the hall and the kitchen,
+write these in its status:
+
+- when a turn passes, only if `guard` is in `hall`, this moves to `kitchen`
+- when a turn passes, only if `guard` is in `kitchen`, this moves to `hall`
+
+The guard makes one step at each turn, because the conditions are checked before anything changes. To stop longer in a place, add a condition,
+for example on [`chance`](#automatic-variables) or on a variable.
+
+If the guard is visible and the hero is there, the player reads "A guard arrives.", with the
+[name in location descriptions](#characters-without-a-name), and "The guard leaves.", with the name in replies. "Text when it leaves" and "Text when it arrives" replace them. Nobody reads what
+happens elsewhere. This is only for what happens without a command: if a verb moves a character, write its feedback.
 
 ## Possibilities
 

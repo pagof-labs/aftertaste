@@ -1,6 +1,6 @@
 # Time: what happens without a command
 
-Status: steps 1, 2 and 3 done on 2027-01-01. Each of the other steps waits for a decision.
+Status: steps 1 to 4 done on 2027-01-01. Step 5 waits for a decision.
 
 ## Context
 
@@ -58,8 +58,8 @@ forbid it; Japanese.
 - What entered its status in this same command is skipped: the lamp does not burn on the turn in which it is lit.
 - A text is printed if its owner or its target can be seen before or after the change (`findNameable` of `names.js`), or if the owner
   is the hero or the location. The same for `increaseText` and `decreaseText`. Transitions and finales are always shown.
-- Order: answer, location if the action changed it, texts of the events. If the events change the location or move the hero, their
-  texts come before the new description. Two transitions are shown one after the other.
+- Order: answer, location if the action changed it, texts of the events. The events happen after the description, which
+  does not show them. If they change the location or move the hero, it is described again after their texts. Two transitions are shown one after the other.
 
 **Engine**
 
@@ -103,10 +103,10 @@ a status just entered; `status-turns` after loading; what is refused. Web: the f
 - Condition `character`, `{ CharacterId, operator: "in"|"not-in", LocationId }`, for all the consequences. A route is a consequence for each step: "if the
   guard is in the hall, moves to the kitchen". As the conditions are checked first, there is one step per turn.
 - A character in a condition cannot be deleted: `runOperations` of `entity-writer.js` must also check the deleted characters.
-- When a visible character moves: from the place of the hero `afterText` or "The guard leaves."; to it the new `arrivalText` or "The
+- When a visible character moves: from the place of the hero `afterText` or "The guard leaves."; to it the new `arrivalText` or "A
   guard arrives."; elsewhere nothing. Messages `character_leaves` and `character_arrives` in both translations.
 - `arrivalText` in the timed types on a character, in `TEXT_FIELDS` and in `entity-search.js`.
-- Builder: `ThingPlaceFields.svelte` becomes for a thing or a character, "Add condition on a character", "Text when it leaves" and "Text when it arrives".
+- Builder: `ThingPlaceFields.svelte` becomes `PlaceFields.svelte`, for a thing or a character, "Add condition on a character", "Text when it leaves" and "Text when it arrives".
 
 **Tests**: a route, the four texts, an invisible character, the deletion, the rename of a variable in `arrivalText`. Web: the author writes the
 guard, and follows it on the map while debugging.

@@ -157,7 +157,9 @@ test("as soon as: the author writes it, and it happens in the game", async ({ bu
 
   const zip = await builder.saveZip(testInfo);
   await builder.edit("lamp");
-  await expect(asSoonAs(await builder.openStatus("initial", "Consequences"))).toContainText("turns in this status >= 2");
+  await expect(asSoonAs(await builder.openStatus("initial", "Consequences"))).toContainText(
+    "turns in this status >= 2",
+  );
   await expect(builder.saveButton()).toBeDisabled();
   await builder.close();
 
@@ -183,4 +185,59 @@ test("turns in this status: a verb loses this condition", async ({ builder }) =>
   await expect(condition).toHaveCount(0);
   await button(actions, "Done").click();
   await builder.save();
+});
+
+test("a route: the author writes it, and the map follows the character in the game", async ({
+  builder,
+  context,
+}, testInfo) => {
+  const { page } = builder;
+  await builder.edit("guard");
+  const actions = await builder.openStatus("initial", "Consequences");
+  const addStep = async (from, to) => {
+    await addTimed(actions);
+    await button(actions, "Add condition on a character").click();
+    const condition = actions.getByRole("group", { name: "only if 1" });
+    await expect(field(condition, "Location").locator("option")).toHaveText(["", "cellar", "start"]);
+    await field(condition, "Character").selectOption({ label: "guard" });
+    await field(condition, "Location").selectOption({ label: from });
+    await field(actions, "Target").selectOption({ label: "this" });
+    await expect(field(actions, "Text when it arrives")).toHaveCount(0);
+    await field(actions, "Moves to").selectOption({ label: to });
+  };
+  await addStep("start", "cellar");
+  await expect(field(actions, "Feedback")).toHaveCount(0);
+  await field(actions, "Text when it leaves").fill("The guard goes down.");
+  await button(actions, "Done").click();
+  await addStep("cellar", "start");
+  await field(actions, "Text when it arrives").fill("The guard is back.");
+  await page.screenshot({ path: testInfo.outputPath("form.png") });
+  await button(actions, "Done").click();
+  await expect(group(actions)).toContainText("if guard is in start");
+  await expect(group(actions)).toContainText("this: moves to cellar");
+  await expect(group(actions)).toContainText("The guard is back.");
+  await page.screenshot({ path: testInfo.outputPath("list.png") });
+  await builder.save();
+
+  await builder.edit("guard");
+  await expect(group(await builder.openStatus("initial", "Consequences"))).toContainText("The guard is back.");
+  await expect(builder.saveButton()).toBeDisabled();
+  await builder.close();
+
+  await builder.menu("Story", "Debug");
+  const opening = context.waitForEvent("page");
+  await button(page, "Start debugging").click();
+  const game = new GamePage(await opening);
+  await game.waitForPrompt();
+  // the map has a button with the characters of a location, besides the main one
+  const cellar = page
+    .locator(".svelte-flow__node")
+    .filter({ has: page.getByRole("button", { name: "cellar", exact: true }) });
+  const characters = cellar.getByRole("button", { name: /characters/i });
+  await expect(cellar).toBeVisible();
+  await expect(characters).toHaveCount(0);
+  expect(await game.command("wait")).toContain("The guard goes down.");
+  await expect(characters).toHaveCount(1);
+  expect(await game.command("wait")).toContain("The guard is back.");
+  await expect(characters).toHaveCount(0);
 });

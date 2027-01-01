@@ -72,6 +72,7 @@ export const toConsequenceRow = (c) => ({
   operator: c.operator ?? null,
   value: c.value ?? null,
   afterText: c.afterText || "",
+  arrivalText: c.arrivalText || "", // only if it moves a character without a command
   TransitionId: c.TransitionId ?? null,
   FinaleId: c.FinaleId ?? null,
   conditions: c.conditions?.length > 0 ? c.conditions : null,
@@ -248,7 +249,7 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
             )
         ),
     isRowValid: (row) => !row.form,
-    toSaveOperation: ({ key, savedType, type, isZeroAction, isReceive, isTimed, supplement, target, form, afterText, otherwiseText, ...data }, statusId) => ({
+    toSaveOperation: ({ key, savedType, type, isZeroAction, isReceive, isTimed, supplement, target, form, afterText, arrivalText, otherwiseText, ...data }, statusId) => ({
       action: "save",
       type,
       data: {
@@ -256,6 +257,7 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
         id: type === savedType ? data.id : null,
         [getOwnerColumn(type)]: statusId,
         afterText: afterText || null,
+        arrivalText: arrivalText || null,
         otherwiseText: otherwiseText || null
       }
     }),

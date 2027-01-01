@@ -2,7 +2,7 @@
 import { conditionTypes, isByChance, isConditionValid } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
 import { parseRandom } from "../../../../../../aftertaste/brew/engine/utils/random-numbers.js";
 import { getAutomaticNames } from "../../../../core/automatic-variables.js";
-import ThingPlaceFields from "./ThingPlaceFields.svelte";
+import PlaceFields from "./PlaceFields.svelte";
 import VariableFields from "./VariableFields.svelte";
 
 // The conditions of a consequence: see rule-types.js in the engine
@@ -60,6 +60,8 @@ const changeVariable = (index, { automatic, ...data }) => {
 };
 const addOnGiven = () => onChange([...conditions, { type: "given", operator: ">=", value: null }]);
 const addOnThing = () => onChange([...conditions, { type: "thing", ThingId: null, operator: "in", LocationId: null }]);
+const addOnCharacter = () =>
+  onChange([...conditions, { type: "character", CharacterId: null, operator: "in", LocationId: null }]);
 </script>
 
 <div role="group" aria-label="only if">
@@ -68,11 +70,12 @@ const addOnThing = () => onChange([...conditions, { type: "thing", ThingId: null
   {/if}
   {#each conditions as condition, index (index)}
     <div class="row gx-2" role="group" aria-label="only if {index + 1}">
-      {#if condition.type === "thing"}
-        <ThingPlaceFields
+      {#if condition.type === "thing" || condition.type === "character"}
+        <PlaceFields
           id="{id}-{index}"
-          operators={conditionTypes.thing.operators}
-          ThingId={condition.ThingId}
+          operators={conditionTypes[condition.type].operators}
+          type={condition.type}
+          entityId={condition.type === "thing" ? condition.ThingId : condition.CharacterId}
           operator={condition.operator}
           LocationId={condition.LocationId}
           onChange={(data) => update(index, data)} />
@@ -103,7 +106,8 @@ const addOnThing = () => onChange([...conditions, { type: "thing", ThingId: null
     <button type="button" class="btn btn-sm btn-outline-primary mb-2 me-1" onclick={addOnGiven}>Add condition on the amount</button>
   {/if}
   <button type="button" class="btn btn-sm btn-outline-primary mb-2 me-1" onclick={addOnVariable}>Add condition on a variable</button>
-  <button type="button" class="btn btn-sm btn-outline-primary mb-2" onclick={addOnThing}>Add condition on a thing</button>
+  <button type="button" class="btn btn-sm btn-outline-primary mb-2 me-1" onclick={addOnThing}>Add condition on a thing</button>
+  <button type="button" class="btn btn-sm btn-outline-primary mb-2" onclick={addOnCharacter}>Add condition on a character</button>
   {#if conditions.length === 1 && isOnNumber(conditions[0])}
     <span class="small text-muted ms-2">For a range, add a second one: at least 5, and at most 10</span>
   {/if}

@@ -14,6 +14,8 @@ class ExecutionResults {
   texts;
   // the results of each part of a command such as "take all", to be printed instead of these ones
   steps = null;
+  // if the command took a turn, what was active before it: see takeSnapshot in time.js
+  snapshot = null;
   // what happened by itself after the command: see passTurn in time.js. It is printed after the answer
   events = null;
   // what the player must choose before the command is done: see askWhichOne in names.js

@@ -75,6 +75,7 @@ const emptyForm = () => ({
   visibility: '',
   ToLocationId: '',
   afterText: '',
+  arrivalText: '',
   TransitionId: '',
   FinaleId: '',
   VariableId: null,
@@ -158,6 +159,12 @@ let destinations = $derived.by(() => {
   }
   const thing = target === 'thing' ? findEntity('thing', isThis ? thisOwnerId : form.targetId) : null;
   return thing ? locations.filter(({ id }) => !isInside(id, thing, things)) : locations;
+});
+// The player reads when another character leaves or arrives
+let isAnnouncedMove = $derived.by(() => {
+  if (!form.moment || target !== 'character' || !form.ToLocationId) return false;
+  const character = findEntity('character', isThis ? thisOwnerId : form.targetId);
+  return Boolean(character) && !isMainCharacter('character', character, dataMap.get('story'));
 });
 let isAnyStatus = $derived(!isThis && form.BeforeStatusId === ANY_STATUS);
 // If the target can be in any status, the initial one says what the target is
@@ -257,6 +264,7 @@ const toForm = (c) => {
     visibility: c.afterVisibility === true ? 'visible' : c.afterVisibility === false ? 'invisible' : '',
     ToLocationId: toValue(c.ToLocationId),
     afterText: c.afterText || '',
+    arrivalText: c.arrivalText || '',
     TransitionId: toValue(c.TransitionId),
     FinaleId: toValue(c.FinaleId),
     VariableId: c.VariableId,
@@ -316,6 +324,7 @@ const handleFormChange = () => {
     afterVisibility: !isLocation && form.visibility ? form.visibility === 'visible' : null,
     ToLocationId: isLocation ? null : toId(form.ToLocationId),
     afterText: form.afterText,
+    arrivalText: isAnnouncedMove ? form.arrivalText : '',
     TransitionId: toId(form.TransitionId),
     FinaleId: toId(form.FinaleId),
     ...(target === 'variable' ? {
@@ -737,9 +746,23 @@ const plain = (list) => list.map(value => ({ value, label: value }));
                   style="min-height: 80px;"
                   bind:value={form.afterText}
                   placeholder="Optional feedback text"></textarea>
-                <label for="consequence-afterText-{statusId}">Feedback</label>
+                <label for="consequence-afterText-{statusId}">{isAnnouncedMove ? 'Text when it leaves' : 'Feedback'}</label>
               </div>
-              {#if form.moment && entityType !== 'location'}
+              {#if isAnnouncedMove}
+                <div class="form-floating mb-2">
+                  <textarea
+                    id="consequence-arrivalText-{statusId}"
+                    class="form-control"
+                    style="min-height: 80px;"
+                    bind:value={form.arrivalText}
+                    placeholder="Optional text"></textarea>
+                  <label for="consequence-arrivalText-{statusId}">Text when it arrives</label>
+                </div>
+                <div class="small text-muted mb-2">
+                  The player reads them only if the main character is there. If they are empty, the game says that the character
+                  leaves or arrives
+                </div>
+              {:else if form.moment && entityType !== 'location'}
                 <div class="small text-muted mb-2">The player reads it only if they can see this {entityType}, or what changes</div>
               {/if}
             </div>
@@ -895,6 +918,12 @@ const plain = (list) => list.map(value => ({ value, label: value }));
                   </div>
                   {#if consequence.afterText}
                     <div class="small text-muted ms-4">{consequence.afterText}</div>
+                  {/if}
+                  {#if consequence.arrivalText}
+                    <div>
+                      when it arrives
+                      <div class="small text-muted ms-4">{consequence.arrivalText}</div>
+                    </div>
                   {/if}
                   {#if consequence.otherwiseText}
                     <div>

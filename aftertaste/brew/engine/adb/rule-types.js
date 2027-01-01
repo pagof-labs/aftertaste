@@ -7,7 +7,7 @@ const { isNumberValid, parseRandom, readNumber } = require("../utils/random-numb
  *
  * Every consequence has the list `conditions`, or null if there are none: it happens only if they are all true. A condition is
  * a plain object: `{ type: "variable", VariableId, operator, value }`, or `{ type: "thing", ThingId, operator, LocationId }` for
- * where a thing is. `{ type: "turns", operator, value }`, the same with "chance", and `{ type: "location", operator, LocationId }`, where the main character
+ * where a thing is, and the same with "character" and CharacterId. `{ type: "turns", operator, value }`, the same with "chance", and `{ type: "location", operator, LocationId }`, where the main character
  * is, are on the automatic variables: see variable-names.js. `{ type: "random", random, operator, value }` is on a new random
  * number, such as "random(1, 6)". Each `value`, also of a change, can be a random number too: see random-numbers.js. The lists are shared by the steps of undo: replace them, never change them.
  *
@@ -20,7 +20,7 @@ const { isNumberValid, parseRandom, readNumber } = require("../utils/random-numb
  * - `isOnlyTimed`: whether only the consequences with a `moment` can have it
  * - `isByChance`: whether it can become true by itself at any time, so that nothing can happen as soon as it is true
  * - `test(condition, game)`: whether it is true. `game.getValue(variableId)` returns undefined if there is no such variable, and
- *   so does `game.isThingIn(thingId, locationId)` if there is no such thing. The others are `game.getTurns()`,
+ *   so do `game.isThingIn(thingId, locationId)` and `game.isCharacterIn(characterId, locationId)` if there is no such entity. The others are `game.getTurns()`,
  *   `game.getChance()`, `game.getLocationId()`, `game.getGiven()` and `game.getStatusTurns()`
  * - `describe(condition)`: for the builder, a list of texts and of entities: `{ type, id }`, shown with their names,
  *   or `{ type: "automatic", name }`
@@ -121,6 +121,21 @@ const conditionTypes = Object.freeze({
     describe: ({ ThingId, operator, LocationId }) => [
       { type: "thing", id: ThingId },
       ` ${conditionTypes.thing.operators[operator]} `,
+      { type: "location", id: LocationId },
+    ],
+  },
+  character: {
+    relations: [
+      { name: "Character", type: "character" },
+      { name: "Location", type: "location" },
+    ],
+    operators: { in: "is in", "not-in": "is not in" },
+    hasValue: false,
+    test: ({ CharacterId, operator, LocationId }, { isCharacterIn }) =>
+      isCharacterIn(CharacterId, LocationId) === (operator === "in"),
+    describe: ({ CharacterId, operator, LocationId }) => [
+      { type: "character", id: CharacterId },
+      ` ${conditionTypes.character.operators[operator]} `,
       { type: "location", id: LocationId },
     ],
   },

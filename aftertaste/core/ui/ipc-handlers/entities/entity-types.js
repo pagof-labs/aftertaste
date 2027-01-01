@@ -452,6 +452,8 @@ function createConsequenceType({ owner, ownerColumn, supplement, target, isRecei
       conditions: null,
       // nobody asked for what happens without a command, so there is no answer
       ...(isTimed ? { moment: null } : { otherwiseText: null }),
+      // what the player reads when the character arrives: afterText is for when it leaves
+      ...(isTimed && target === "character" ? { arrivalText: null } : {}),
       ...effects.fields,
     },
     beforeSave(data, row) {
@@ -508,7 +510,7 @@ const TEXT_FIELDS = Object.freeze({
   "location-x-location": ["feedback"],
   "character-status": ["description", "brief", "presence"],
   ...Object.fromEntries(Object.keys(OWNER_COLUMNS).map((kind) => [`${kind}-status-possibility`, ["feedback"]])),
-  ...Object.fromEntries(consequenceTypes.map(({ type }) => [type, ["afterText", "otherwiseText"]])),
+  ...Object.fromEntries(consequenceTypes.map(({ type }) => [type, ["afterText", "arrivalText", "otherwiseText"]])),
   text: ["text"],
   variable: ["inventoryText", "oneText", "increaseText", "decreaseText"],
 });

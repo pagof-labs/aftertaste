@@ -116,5 +116,7 @@
     "not_that_many_owned": "You do not have that many.",
     "how_many": "How many?",
     "cannot_count": "The {0} can't be counted.",
-    "time_passes": "Time passes."
+    "time_passes": "Time passes.",
+    "character_leaves": "{0} leaves.",
+    "character_arrives": "{0} arrives."
 }
