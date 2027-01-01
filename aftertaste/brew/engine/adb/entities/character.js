@@ -58,6 +58,7 @@ Character.applyDelta = (name, delta) => {
   if (delta.visible !== undefined) {
     entity.update({ visible: delta.visible });
   }
+  entity.update({ statusTurn: delta.statusTurn });
 
   const location = Location.findByName(delta.locationName);
   const status = CharacterStatus.findByCharacterAndLabel(entity, delta.statusLabel);

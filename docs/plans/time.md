@@ -1,6 +1,6 @@
 # Time: what happens without a command
 
-Status: steps 1 and 2 done on 2027-01-01. Each of the other steps waits for a decision.
+Status: steps 1, 2 and 3 done on 2027-01-01. Each of the other steps waits for a decision.
 
 ## Context
 
@@ -96,7 +96,7 @@ texts; two transitions; inheritance and negation; save, load, restart, undo; an 
 - Builder: the second choice in the group, incomplete without conditions; `ConditionList.svelte` shows only what is allowed.
 
 **Tests**: happens once, and again after it was false; chains; stops at a finale; the lamp goes out on the same turn in which the battery ends;
-a status just entered; `status-turns` after loading; what is refused. Web: the lamp and the health of the hero.
+a status just entered; `status-turns` after loading; what is refused. Web: the form, and the lamp in the game.
 
 ## Step 4: characters on fixed routes
 

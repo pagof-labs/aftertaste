@@ -1,5 +1,5 @@
 <script>
-import { conditionTypes } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
+import { conditionTypes, isByChance, isConditionValid } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
 import { parseRandom } from "../../../../../../aftertaste/brew/engine/utils/random-numbers.js";
 import { getAutomaticNames } from "../../../../core/automatic-variables.js";
 import ThingPlaceFields from "./ThingPlaceFields.svelte";
@@ -10,12 +10,14 @@ let {
   id,
   conditions = [], // the incomplete ones have null for what is missing
   hasGiven = false, // whether the consequence is about an amount which is received
+  isTimed = false, // whether the consequence happens without a command
+  isOnConditions = false, // whether it happens as soon as they are true
   onChange = (conditions) => {}
 } = $props();
 
 const update = (index, data) =>
   onChange(conditions.map((condition, i) => (i === index ? { ...condition, ...data } : condition)));
-const isOnNumber = ({ type }) => ["variable", "turns", "chance", "given"].includes(type);
+const isOnNumber = ({ type }) => ["variable", "turns", "chance", "given", "status-turns"].includes(type);
 const isRandom = ({ type, value }) => type === "random" || parseRandom(value) !== null;
 const addOnVariable = () => {
   // another condition is often the other end of a range
@@ -27,12 +29,19 @@ const addOnVariable = () => {
 // The type of a condition on an automatic variable is its name, and a random number is chosen in the same list
 const isAutomatic = ({ type }) => type !== "variable";
 const getSelectableNames = (condition) => {
-  const names = [...getAutomaticNames(), ...(hasGiven ? ["given"] : []), "random"];
+  const names = [
+    ...getAutomaticNames(),
+    ...(hasGiven ? ["given"] : []),
+    ...(isTimed ? ["status-turns"] : []),
+    "random",
+  ].filter((name) => !isOnConditions || !conditionTypes[name].isByChance);
   return isAutomatic(condition) && !names.includes(condition.type) ? [...names, condition.type] : names;
 };
 
 /** The condition is another one if its type changes: it must not keep the fields which only the old type has */
 const changeVariable = (index, { automatic, ...data }) => {
+  // a field which has the focus sends its change also when it is removed, together with its condition
+  if (!conditions[index]) return;
   const { type, operator, value = null } = conditions[index];
   const newType = automatic ?? ("VariableId" in data ? "variable" : type);
   if (newType === type) {
@@ -54,7 +63,7 @@ const addOnThing = () => onChange([...conditions, { type: "thing", ThingId: null
 </script>
 
 <div role="group" aria-label="only if">
-  {#if conditions.length > 0}
+  {#if conditions.length > 0 && !isOnConditions}
     <div class="small text-muted mb-1">only if {conditions.length > 1 ? "all of these are true" : ""}</div>
   {/if}
   {#each conditions as condition, index (index)}
@@ -98,7 +107,13 @@ const addOnThing = () => onChange([...conditions, { type: "thing", ThingId: null
   {#if conditions.length === 1 && isOnNumber(conditions[0])}
     <span class="small text-muted ms-2">For a range, add a second one: at least 5, and at most 10</span>
   {/if}
-  {#if conditions.some(isRandom)}
+  {#if isOnConditions && conditions.length === 0}
+    <div class="small text-danger mb-2">Add at least one condition</div>
+  {:else if isOnConditions && conditions.some((condition) => isConditionValid(condition) && isByChance(condition))}
+    <div class="small text-danger mb-2">
+      These conditions cannot be random, because they would become true by chance. What happens can be random.
+    </div>
+  {:else if conditions.some(isRandom)}
     <div class="small text-muted mb-2">
       Each consequence has its own random number, also with the same conditions. To use the same one, choose
       <code>chance</code>: from 1 to 60, new for each command.

@@ -117,3 +117,70 @@ test("a turn passes: the debugger shows what happened", async ({ builder, contex
   await game.command("wait");
   await expect(tokens).toHaveText(/^tokens\s*4$/);
 });
+
+test("as soon as: the author writes it, and it happens in the game", async ({ builder, page }, testInfo) => {
+  const asSoonAs = (scope) =>
+    scope.locator(".list-group").filter({ has: page.getByText("as soon as", { exact: true }) });
+  await builder.edit("lamp");
+  const actions = await builder.openStatus("initial", "Actions");
+  await button(actions, "Add Consequence").last().click();
+  await field(actions, "Action").selectOption({ label: "as soon as" });
+  await field(actions, "Target").selectOption({ label: "this" });
+  await field(actions, "Feedback").fill("The lamp flickers.");
+  await expect(actions.getByText("Add at least one condition")).toBeVisible();
+  await expect(button(actions, "Done")).toBeDisabled();
+
+  await button(actions, "Add condition on a variable").click();
+  const condition = actions.getByRole("group", { name: "only if 1" });
+  const automatic = field(condition, "Variable").locator('optgroup[label="Automatic"] option');
+  await expect(automatic).toHaveText(["location", "turns", "turns in this status"]);
+  await field(condition, "Variable").selectOption({ label: "turns in this status" });
+  await field(condition, "Value").fill("random(1, 6)");
+  await expect(actions.getByText("These conditions cannot be random")).toBeVisible();
+  await expect(button(actions, "Done")).toBeDisabled();
+  await field(condition, "Value").fill("2");
+  await page.screenshot({ path: testInfo.outputPath("form.png") });
+  await button(actions, "Done").click();
+  await expect(asSoonAs(actions)).toContainText("turns in this status >= 2");
+  await expect(asSoonAs(actions)).not.toContainText("only if");
+  await page.screenshot({ path: testInfo.outputPath("list.png") });
+
+  // the conditions which are changed together have the same rules
+  await button(asSoonAs(actions), "Edit conditions").click();
+  await button(actions, "Remove").click();
+  await expect(button(actions, "Done")).toBeDisabled();
+  await button(actions, "Cancel").click();
+  await button(asSoonAs(actions), "Add with same conditions").click();
+  await expect(actions.getByText(/as soon as\s+these conditions become true, wherever this thing is/)).toBeVisible();
+  await button(actions, "Cancel").click();
+  await builder.save();
+
+  const zip = await builder.saveZip(testInfo);
+  await builder.edit("lamp");
+  await expect(asSoonAs(await builder.openStatus("initial", "Actions"))).toContainText("turns in this status >= 2");
+  await expect(builder.saveButton()).toBeDisabled();
+  await builder.close();
+
+  const game = new GamePage(page);
+  await game.open();
+  await game.chooseStory(zip);
+  await game.skipIntro();
+  expect(await game.command("wait")).not.toContain("The lamp flickers.");
+  expect(await game.command("wait")).toContain("The lamp flickers.");
+  expect(await game.command("wait")).not.toContain("The lamp flickers.");
+});
+
+test("turns in this status: a verb loses this condition", async ({ builder }) => {
+  await builder.edit("chest");
+  const actions = await builder.openStatus("initial", "Actions");
+  await addTimed(actions);
+  await field(actions, "Target").selectOption({ label: "this" });
+  await button(actions, "Add condition on a variable").click();
+  const condition = actions.getByRole("group", { name: "only if 1" });
+  await field(condition, "Variable").selectOption({ label: "turns in this status" });
+  await field(condition, "Value").fill("3");
+  await field(actions, "Action").selectOption({ label: "push" });
+  await expect(condition).toHaveCount(0);
+  await button(actions, "Done").click();
+  await builder.save();
+});

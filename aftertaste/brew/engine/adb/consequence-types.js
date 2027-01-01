@@ -94,8 +94,14 @@ for (const owner of OWNERS) {
   }
 }
 
-/** When something happens without a command. "turn": after each turn, which is an action which succeeded */
-const MOMENTS = Object.freeze(["turn"]);
+/**
+ * When something happens without a command, after an action which succeeded. "turn": each time. "change": as soon as all the
+ * conditions are true, which they were not before the command
+ */
+const MOMENTS = Object.freeze(["turn", "change"]);
+
+/** Whether a moment is when the conditions become true: then there must be some, and not by chance */
+exports.isOnConditions = (moment) => moment === "change";
 
 /** Throws if a consequence happens in a moment which this version does not know */
 exports.checkMoment = ({ moment }) => {

@@ -415,3 +415,249 @@ test("a turn passes: an older story gets wait, and keeps its own word z", async 
   );
   assert.equal(Word.findByText("z").CanonicalId, zap);
 });
+
+// what happens as soon as its conditions are true ////////////////////////////////////////////////
+
+const onChange = (type, StatusId, data) => save(type, { moment: "change", StatusId, ...data });
+
+const batteryIs = (operator, number) => ({ type: "variable", VariableId: ids.battery, operator, value: number });
+const isInStatusFor = (operator, number) => ({ type: "status-turns", operator, value: number });
+
+/** The lit lamp goes out as soon as the battery ends */
+const goOut = (data = {}) =>
+  onChange("time-thing-on-thing", ids.lit, {
+    BeforeStatusId: ids.lit,
+    AfterStatusId: ids.off,
+    afterText: "The lamp goes out.",
+    conditions: [batteryIs("<=", 0)],
+    ...data,
+  });
+
+const setBattery = (number) => save("variable", { id: ids.battery, value: number });
+const lampStatus = () => Thing.findById(ids.lamp).getStatus().label;
+
+test("as soon as: the lamp goes out in the same turn in which its battery ends", async () => {
+  await startTimed(async () => {
+    await setBattery(2);
+    await burn({ afterText: "Battery {battery}." });
+    await goOut();
+  });
+  await play("switch lamp");
+  assert.deepEqual(await play("wait"), ["Time passes.", "Battery 1."]);
+  assert.deepEqual(await play("wait"), ["Time passes.", "Battery 0.", "The lamp goes out."]);
+  assert.deepEqual(await play("wait"), ["Time passes."]);
+  // in a status which begins when the conditions are already true
+  assert.deepEqual(await play("switch lamp"), ["You switch the lamp.", "Click.", "The lamp goes out."]);
+  assert.equal(lampStatus(), "initial");
+});
+
+test("as soon as: it happens once, and again only after the conditions were false", async () => {
+  const hero = () => story.getMainCharacter().StatusId;
+  await startTimed(async () => {
+    const data = { BeforeStatusId: hero(), afterText: "Now.", conditions: [batteryIs(">=", 5)] };
+    await onChange("time-character-on-character", hero(), data);
+  });
+  // the conditions are already true when the game starts
+  assert.deepEqual(await play("wait"), ["Time passes."]);
+
+  await startTimed(async () => {
+    await setBattery(0);
+    const data = { VariableId: ids.battery, operator: "+", value: 1 };
+    await onTurn("time-character-on-variable", hero(), data);
+    for (const [number, reset] of [
+      [2, false],
+      [3, true],
+    ]) {
+      await onChange("time-character-on-variable", hero(), {
+        VariableId: ids.battery,
+        operator: reset ? "=" : "+",
+        value: 0,
+        afterText: `It is ${number}.`,
+        conditions: [batteryIs(">=", number)],
+      });
+    }
+  });
+  const printed = [];
+  for (let i = 0; i < 6; i++) printed.push((await play("wait")).slice(1));
+  assert.deepEqual(printed, [[], ["It is 2."], ["It is 3."], [], ["It is 2."], ["It is 3."]]);
+});
+
+test("as soon as: what happens can make other conditions true, and each one happens once in a turn", async () => {
+  const hero = () => story.getMainCharacter().StatusId;
+  await startTimed(async () => {
+    const toggle = (from, to) =>
+      onChange("time-character-on-variable", hero(), {
+        VariableId: ids.battery,
+        operator: "=",
+        value: to,
+        afterText: `From ${from} to ${to}.`,
+        conditions: [batteryIs("=", from)],
+      });
+    await onTurn("time-character-on-variable", hero(), { VariableId: ids.battery, operator: "=", value: 1 });
+    await toggle(2, 1);
+    await toggle(1, 2);
+  });
+  assert.deepEqual(await play("wait"), ["Time passes.", "From 1 to 2.", "From 2 to 1."]);
+});
+
+test("as soon as: a finale stops what would follow", async () => {
+  const hero = () => story.getMainCharacter().StatusId;
+  await startTimed(async () => {
+    await onTurn("time-character-on-variable", hero(), { VariableId: ids.battery, operator: "=", value: 0 });
+    const FinaleId = await save("text-group", { name: "death", texts: [{ text: "You are dead.", position: 0 }] });
+    await onChange("time-character-on-variable", hero(), {
+      VariableId: ids.battery,
+      operator: "-",
+      value: 1,
+      FinaleId,
+      afterText: "Your heart stops.",
+      conditions: [batteryIs("<=", 0)],
+    });
+    await onChange("time-character-on-character", hero(), {
+      BeforeStatusId: hero(),
+      afterText: "Never.",
+      conditions: [batteryIs("<", 0)],
+    });
+  });
+  const printed = [];
+  const listener = (text) => printed.push(text);
+  page.on("terminal-print", listener);
+  const end = nextMessage("terminal-print", (text) => text.includes("You are dead."));
+  page.send("terminal-input", "wait");
+  await end;
+  page.off("terminal-print", listener);
+  assert.ok(printed.includes("Your heart stops."));
+  assert.ok(!printed.includes("Never."));
+});
+
+test("as soon as: what a status inherits does not happen again when the status changes", async () => {
+  await startTimed(async () => {
+    await setBattery(0);
+    await onChange("time-thing-on-thing", ids.off, {
+      BeforeStatusId: ids.off,
+      afterText: "Empty.",
+      conditions: [batteryIs("<=", 0)],
+    });
+  });
+  assert.deepEqual(await play("switch lamp"), ["You switch the lamp.", "Click."]);
+  assert.deepEqual(await play("switch lamp"), ["You switch the lamp.", "Click."]);
+});
+
+test("as soon as: for a location, each time the main character enters while the conditions are true", async () => {
+  await startTimed(async () => {
+    const StatusId = statusIdOf(Location, "cellar");
+    await onChange("time-location-on-location", StatusId, {
+      BeforeStatusId: StatusId,
+      AfterStatusId: StatusId,
+      afterText: "A rat flees.",
+      conditions: [batteryIs(">", 0)],
+    });
+  });
+  assert.equal((await play("down")).at(-1), "A rat flees.");
+  assert.deepEqual(await play("wait"), ["Time passes."]);
+  assert.ok(!(await play("up")).includes("A rat flees."));
+  assert.equal((await play("down")).at(-1), "A rat flees.");
+});
+
+test("turns in this status: they start from 0 when the status begins, and are in the saved games", async () => {
+  await startTimed(async () => {
+    const BeforeStatusId = ids.lit;
+    const explode = { BeforeStatusId, afterText: "Boom.", conditions: [isInStatusFor("=", 3)] };
+    await onTurn("time-thing-on-thing", ids.lit, explode);
+    const warn = { BeforeStatusId, afterText: "It hisses.", conditions: [isInStatusFor(">=", 2)] };
+    await onChange("time-thing-on-thing", ids.lit, warn);
+  });
+  await play("wait");
+  await play("wait");
+  assert.deepEqual(await play("switch lamp"), ["You switch the lamp.", "Click."]);
+  assert.deepEqual(await play("wait"), ["Time passes."]);
+  const saved = SaveGame.saveFileContents();
+  const expectBoom = async () => {
+    assert.deepEqual(await play("wait"), ["Time passes.", "It hisses."]);
+    assert.deepEqual(await play("wait"), ["Time passes.", "Boom."]);
+    assert.deepEqual(await play("wait"), ["Time passes."]);
+  };
+  await expectBoom();
+  SaveGame.loadFromFile(saved);
+  await expectBoom();
+  // it starts again with the status
+  await play("switch lamp");
+  await play("switch lamp");
+  await play("wait");
+  await expectBoom();
+
+  answerNext(true);
+  await play("restart");
+  assert.equal(Thing.findById(ids.lamp).statusTurn ?? null, null);
+});
+
+test("turns in this status: also for a status which begins without a command, and for the one at the start", async () => {
+  await startTimed(async () => {
+    await onTurn("time-thing-on-thing", ids.off, {
+      BeforeStatusId: ids.off,
+      AfterStatusId: ids.lit,
+      afterText: "It lights up.",
+      conditions: [isInStatusFor("=", 2)],
+    });
+    await onTurn("time-thing-on-thing", ids.lit, {
+      BeforeStatusId: ids.lit,
+      AfterStatusId: ids.off,
+      afterText: "It fades.",
+      conditions: [isInStatusFor("=", 1)],
+    });
+  });
+  const printed = [];
+  for (let i = 0; i < 6; i++) printed.push((await play("wait")).slice(1));
+  assert.deepEqual(printed, [[], ["It lights up."], ["It fades."], [], ["It lights up."], ["It fades."]]);
+});
+
+test("as soon as: what could be true by chance, or always, is refused", async () => {
+  await loadInBuilder(timedZip);
+  const wrong = /needs at least one, and none which is random/;
+  for (const conditions of [
+    null,
+    [],
+    [batteryIs("=", "random(1, 6)")],
+    [batteryIs("=", 1), { type: "chance", operator: "=", value: 1 }],
+    [{ type: "random", random: "random(1, 6)", operator: "=", value: 1 }],
+  ]) {
+    await assert.rejects(goOut({ conditions }), wrong, JSON.stringify(conditions));
+  }
+  const id = await goOut();
+  await assert.rejects(save("time-thing-on-thing", { id, conditions: [] }), wrong);
+  // they are allowed when a turn passes, and what happens can be random
+  await save("time-thing-on-thing", { id, moment: "turn", conditions: [batteryIs("=", "random(1, 6)")] });
+  await onChange("time-thing-on-variable", ids.lit, {
+    VariableId: ids.battery,
+    operator: "+",
+    value: "random(1, 6)",
+    conditions: [batteryIs("=", 0)],
+  });
+
+  await assert.rejects(
+    save("thing-on-thing", {
+      ActionId: ids.switch,
+      ComplementStatusId: ids.off,
+      BeforeStatusId: ids.off,
+      conditions: [isInStatusFor("=", 1)],
+    }),
+    /only what happens without a command/,
+  );
+});
+
+test("as soon as: a status can negate what it inherits", async () => {
+  await startTimed(async () => {
+    await setBattery(1);
+    await onChange("time-thing-on-thing", ids.off, {
+      BeforeStatusId: ids.off,
+      afterText: "Empty.",
+      conditions: [batteryIs("<=", 0)],
+    });
+    await onChange("time-thing-on-thing", ids.lit, { BeforeStatusId: ids.lit, negated: true });
+    await burn();
+  });
+  await play("switch lamp");
+  assert.deepEqual(await play("wait"), ["Time passes."]);
+  // now the conditions are true in a status which has it
+  assert.deepEqual(await play("switch lamp"), ["You switch the lamp.", "Click.", "Empty."]);
+});

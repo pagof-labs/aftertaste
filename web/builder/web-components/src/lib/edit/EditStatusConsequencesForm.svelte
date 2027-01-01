@@ -9,13 +9,13 @@ import ConditionList from './ConditionList.svelte';
 import InheritanceBadge from './InheritanceBadge.svelte';
 import { isMainCharacter } from '../utils.js';
 import { isUnsavedStatusId } from './form-utils.js';
-import { MOMENTS, RECEIVE_VERBS } from "../../../../../../aftertaste/brew/engine/adb/consequence-types.js";
+import { MOMENTS, RECEIVE_VERBS, isOnConditions } from "../../../../../../aftertaste/brew/engine/adb/consequence-types.js";
 import { getHiddenLocationIds, isInside } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
 import { isInitial } from "../../../../../../aftertaste/brew/engine/adb/inheritance.js";
 import TextGroupSelect from './TextGroupSelect.svelte';
 import VariableFields from './VariableFields.svelte';
 import VariableName from '../VariableName.svelte';
-import { conditionTypes, isConditionValid, isOperationValid, variableOperations } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
+import { areConditionsValid, conditionTypes, isOperationValid, variableOperations } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
 import { PENDING_CHANGES, getConsequenceType, toConsequenceRow } from './pending-changes.svelte.js';
 
 let {
@@ -44,12 +44,17 @@ const ZERO_ACTION_NOTES = {
 };
 
 // What is instead of the verb in a consequence which happens without a command
-const MOMENT_LABELS = { turn: 'a turn passes' };
+const MOMENT_LABELS = { turn: 'a turn passes', change: 'as soon as' };
 const MOMENT_NOTES = {
   thing: 'wherever this thing is',
   location: 'while the main character is here',
   character: 'wherever this character is'
 };
+const getMomentNote = (moment) =>
+  isOnConditions(moment) ? `these conditions become true, ${MOMENT_NOTES[entityType]}` : MOMENT_NOTES[entityType];
+
+/** What comes before the action. "As soon as" needs nothing */
+const getActionPrefix = (moment) => (isOnConditions(moment) ? '' : moment ? 'When' : 'When the player does');
 
 // Foreign key from a status to its thing / location / character
 const OWNER_ID = { thing: 'ThingId', location: 'LocationId', character: 'CharacterId' };
@@ -168,7 +173,7 @@ let isComplete = $derived(Boolean(
   (!isTwoAction || (form.PrepositionId && form.SupplementStatusId)) &&
   (target === 'variable' ? form.VariableId && isOperationValid(form) : beforeStatusId) &&
   (target !== 'location' || form.AfterStatusId) &&
-  form.conditions.every(isConditionValid)
+  areConditionsValid(form.conditions, form.moment)
 ));
 let hasError = $derived(
   Boolean(pendingChanges.getWordError(Number(form.ActionId))) ||
@@ -277,8 +282,11 @@ const handleActionSelect = (id) => {
     if (items.length === 1) form.GivenVariableId = String(items[0].id);
   } else {
     form.GivenVariableId = '';
-    form.conditions = form.conditions.filter(({ type }) => type !== 'given');
   }
+  form.conditions = form.conditions.filter(({ type }) => {
+    const { isOnlyReceived, isOnlyTimed } = conditionTypes[type];
+    return (!isOnlyReceived || form.isReceive) && (!isOnlyTimed || form.moment);
+  });
   handleFormChange();
 };
 
@@ -340,7 +348,7 @@ const handleAddWithSameConditions = (c) => {
   areConditionsFixed = !c.conditions.some(({ VariableId }) => pendingChanges.getVariableError(VariableId));
 };
 
-let isSharedEditComplete = $derived(Boolean(sharedEdit?.conditions.every(isConditionValid)));
+let isSharedEditComplete = $derived(Boolean(sharedEdit && areConditionsValid(sharedEdit.conditions, sharedEdit.originals[0].moment)));
 let hasSharedEditError = $derived(
   Boolean(sharedEdit?.conditions.some(({ VariableId }) => pendingChanges.getVariableError(VariableId)))
 );
@@ -357,7 +365,7 @@ const handleSharedConditionsChange = (conditions) => {
   setRows(sharedEdit.originals.map(c => toConsequenceRow({
     ...c,
     conditions,
-    form: conditions.every(isConditionValid) ? undefined : { ...toForm(c), conditions }
+    form: areConditionsValid(conditions, c.moment) ? undefined : { ...toForm(c), conditions }
   })));
 };
 
@@ -493,10 +501,10 @@ const plain = (list) => list.map(value => ({ value, label: value }));
 {/snippet}
 
 {#snippet actionSummary(consequence)}
-  <span class="small text-muted me-1">{consequence.moment ? 'When' : 'When the player does'}</span>
+  <span class="small text-muted me-1">{getActionPrefix(consequence.moment)}</span>
   <span class="fw-bold">{@render summary(getActionParts(consequence))}</span>
   {#if consequence.isZeroAction}{ZERO_ACTION_NOTES[entityType]}{/if}
-  {#if consequence.moment}{MOMENT_NOTES[entityType]}{/if}
+  {#if consequence.moment}{getMomentNote(consequence.moment)}{/if}
 {/snippet}
 
 <!-- `isLink` is for the list: a click on an entity would close an open form. An entity which is not saved yet has no form -->
@@ -563,7 +571,7 @@ const plain = (list) => list.map(value => ({ value, label: value }));
             {@render actionSummary(editing)}
           </div>
         {:else}
-          <div class="small text-muted mb-1">{form.moment ? 'When' : 'When the player does'}</div>
+          <div class="small text-muted mb-1">{getActionPrefix(form.moment)}</div>
           <div class="row gx-2">
             <div class="col-4">
               <ActionSelect
@@ -606,7 +614,7 @@ const plain = (list) => list.map(value => ({ value, label: value }));
               </div>
               <div class="col-4 d-flex align-items-center mb-2">{receivePreposition} this</div>
             {:else if form.moment}
-              <div class="col-8 d-flex align-items-center mb-2">{MOMENT_NOTES[entityType]}</div>
+              <div class="col-8 d-flex align-items-center mb-2">{getMomentNote(form.moment)}</div>
             {:else if isZeroAction}
               <div class="col-8 d-flex align-items-center mb-2">{ZERO_ACTION_NOTES[entityType]}</div>
             {:else if entityType !== 'location'}
@@ -635,7 +643,7 @@ const plain = (list) => list.map(value => ({ value, label: value }));
 
         {#if areConditionsFixed}
           <div class="mb-2">
-            <span class="small text-muted me-1">only if</span>
+            {#if !isOnConditions(editing.moment)}<span class="small text-muted me-1">only if</span>{/if}
             {@render conditionsSummary(editing.conditions)}
           </div>
         {:else}
@@ -643,6 +651,8 @@ const plain = (list) => list.map(value => ({ value, label: value }));
             id="consequence-conditions-{statusId}"
             conditions={form.conditions}
             hasGiven={form.isReceive}
+            isTimed={Boolean(form.moment)}
+            isOnConditions={isOnConditions(form.moment)}
             onChange={(conditions) => {
               form.conditions = conditions;
               handleFormChange();
@@ -763,6 +773,8 @@ const plain = (list) => list.map(value => ({ value, label: value }));
           id="consequence-shared-conditions-{statusId}"
           conditions={sharedEdit.conditions}
           hasGiven={sharedEdit.originals[0].isReceive}
+          isTimed={sharedEdit.originals[0].isTimed}
+          isOnConditions={isOnConditions(sharedEdit.originals[0].moment)}
           onChange={handleSharedConditionsChange} />
         <div class="small text-muted mb-1">then</div>
         <ul class="list-unstyled mb-2">
@@ -836,7 +848,10 @@ const plain = (list) => list.map(value => ({ value, label: value }));
         {#each getBlocks(group.items) as block (block.key)}
           {#if block.conditions}
             <div class="list-group-item px-2 py-1 d-flex justify-content-between align-items-center">
-              <div class={['small', !group.isOwn && 'opacity-50']}>only if {@render conditionsSummary(block.conditions, true)}</div>
+              <div class={['small', !group.isOwn && 'opacity-50']}>
+                {isOnConditions(block.items[0].moment) ? '' : 'only if'}
+                {@render conditionsSummary(block.conditions, true)}
+              </div>
               {#if group.isOwn}
                 <div class="text-nowrap ms-2">
                   <ReadOnlyWhileLive>

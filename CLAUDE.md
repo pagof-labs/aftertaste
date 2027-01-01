@@ -174,8 +174,13 @@ The statuses inherit from the one labelled `initial` of the same entity: directi
 
 - The types `time-{owner}-on-{target}` are what happens without a command. They have a `moment`, one of `MOMENTS`
   (`consequence-types.js`), instead of `ActionId`: it is their key for the inheritance. They have no `otherwiseText`.
-- `processing/execution/time.js` applies them: `executeInput` calls `takeSnapshot` before a command and `passTurn` after it, if it took a turn. Only what was
-  already active before the command applies. A turn is an action which succeeded: see `story.incActions`.
+- `processing/execution/time.js` applies them: `executeInput` calls `takeSnapshot` before a command and `passTurn` after it, if it took a turn. With `"turn"`
+  only what was already active before the command applies; then, with `"change"`, only what was not, or whose conditions were false. A turn
+  is an action which succeeded: see `story.incActions`.
+- `"change"` needs conditions which are not random (`areConditionsValid` of `rule-types.js`). A new type of condition which can become true by
+  itself must have `isByChance`.
+- `statusTurn` of a thing, a location or a character is the turn in which its current status began, for the condition `status-turns`.
+  In a game change a status only with `applyConsequences`, which sets it.
 - `applyConsequences` prints only the texts for which `isSeen` is true. The results of a command have them in `events`, never in
   `texts` or `steps`, and `consumeResults` prints them after the answer.
 

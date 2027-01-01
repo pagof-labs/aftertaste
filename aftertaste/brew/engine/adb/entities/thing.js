@@ -61,6 +61,7 @@ Thing.applyDelta = (name, delta) => {
     visible: delta.visible,
     takeable: delta.takeable,
     droppable: delta.droppable,
+    statusTurn: delta.statusTurn,
   });
   
   const location = Location.findByName(delta.locationName);

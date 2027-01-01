@@ -10,6 +10,8 @@ are summarized.
 
 - `wait`, or `z`, lets a turn pass. It can have consequences, as the other verbs.
 - A consequence can happen each time a turn passes, without a command: for example, a lamp which consumes its battery.
+- A consequence can happen as soon as its conditions are true: for example, a finale when the health is 0.
+- What happens without a command can depend on the turns passed in the current status, for example for a bomb.
 
 ### Fixed
 

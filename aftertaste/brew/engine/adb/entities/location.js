@@ -46,6 +46,8 @@ Location.applyDelta = (name, delta) => {
     return;
   }
   
+  entity.update({ statusTurn: delta.statusTurn });
+
   const status = LocationStatus.findByLocationAndLabel(entity, delta.statusLabel);
   if (status) {
     entity.setStatus(status);

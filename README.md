@@ -457,24 +457,36 @@ and for `take lamp` the lamp is still where it was.
 
 ## Time
 
-A consequence can also happen without a command: in the "Actions" of a status, choose "a turn passes" as the action. It
-then happens after each turn, if its [conditions](#conditions) are true.
+A consequence can also happen without a command. In the "Actions" of a status, choose one of these as the action:
+
+- "a turn passes": it happens after each turn, if its [conditions](#conditions) are true.
+- "as soon as": it happens once, after the turn in which its conditions become true, and again only if they were false in the
+  meantime.
 
 A **turn** is an action which succeeded, and `wait` is one which does nothing else. An action which fails, a question of the game and
 commands such as `look` and `inventory` take no turn, and `take all` takes only one.
 
 For example, for a lamp with a battery create the variable `battery`. In the status `lit` of the lamp, when a turn passes, subtract 1
-from it. Then, in the same status, when a turn passes and only if `battery` is at most 0, change the status to `off`, with the text
-"The lamp goes out.".
+from it. Then, in the same status, as soon as `battery` is at most 0, change the status to `off`, with the text "The lamp goes
+out.". In the same way, give the hero a finale as soon as `health` is at most 0.
+
+The condition **turns in this status**, in the list of the variables, is only for what happens without a command. It is 0 in the turn in
+which the current status begins, or at the start of the story: a bomb can explode when a turn passes, and only if the turns in its status
+`lit` are 3.
 
 - What happens to a **thing** or to a **character** happens wherever it is, also if it is not visible. For a **location**, only
   while the hero is there, and from the turn in which the hero enters. For what concerns the whole story, use the hero.
 - The player reads the text only if they can see that thing or character, or what it changes: nobody reads that a lamp goes out in
   another room, or in a closed chest. Transitions and finales are always shown.
-- It starts from the turn after the one in which the status begins: a lamp does not burn in the turn in which it is lit.
-- All the conditions are checked before anything changes. So the lamp above goes out in the turn after its battery ends.
+- "A turn passes" starts from the turn after the one in which the status begins: a lamp does not burn in the turn in which it is lit.
+  "As soon as" can happen at once: a lamp without battery goes out in the turn in which it is lit.
+- "As soon as" comes after all that happens when a turn passes, and can make the conditions of another one true. Each one happens
+  once at most in a turn, and a finale stops the others.
+- "As soon as" needs at least one condition, and none which is random, also with `chance`. Nothing happens if the conditions are already true
+  when the story starts. For a location, it happens each time the hero enters while they are true.
 - The statuses [inherit](#what-a-status-inherits) it, as the other actions. A status with something of its own when a turn passes has only
-  that: "Override" copies what it would inherit, and "Negate" removes it.
+  that, and the same for "as soon as": if the hero dies as soon as `health` is 0, another status with its own "as soon as" needs this too.
+  "Override" copies what it would inherit, and "Negate" removes it.
 - The texts come after the answer to the command. There is no "Otherwise, answer", because there is no question.
 
 ## Possibilities

@@ -37,11 +37,17 @@ exports.findConsequences = (owner, findRows) => {
   return { ...inherited, [thisTarget]: inherited[thisTarget].map(retarget) };
 };
 
-const applyConsequenceOnThing = (action, before) => {
+/** @param {number} turn - In which the new status begins: see `statusTurn` in adb-complement-entity-definition.js */
+const changeStatus = (action, entity, turn) => {
   const afterStatus = action.getAfterStatus();
-  if (afterStatus != null) {
-    before.setStatus(afterStatus);
-  }
+  // what has only a text "changes" the status to the same one
+  if (afterStatus == null || afterStatus.id === entity.StatusId) return;
+  entity.update({ statusTurn: turn });
+  entity.setStatus(afterStatus);
+};
+
+const applyConsequenceOnThing = (action, before, turn) => {
+  changeStatus(action, before, turn);
   const toLocation = action.getToLocation();
   if (toLocation != null) {
     // the author cannot always foresee it: the container may have been put in this thing during the game
@@ -56,18 +62,12 @@ const applyConsequenceOnThing = (action, before) => {
   }
 };
 
-const applyConsequenceOnLocation = (action, before) => {
-  const afterStatus = action.getAfterStatus();
-  if (afterStatus != null) {
-    before.setStatus(afterStatus);
-  }
+const applyConsequenceOnLocation = (action, before, turn) => {
+  changeStatus(action, before, turn);
 };
 
-const applyConsequenceOnCharacter = (action, before) => {
-  const afterStatus = action.getAfterStatus();
-  if (afterStatus != null) {
-    before.setStatus(afterStatus);
-  }
+const applyConsequenceOnCharacter = (action, before, turn) => {
+  changeStatus(action, before, turn);
   const toLocation = action.getToLocation();
   if (toLocation != null) {
     before.setLocation(toLocation);
@@ -129,6 +129,22 @@ const game = {
 };
 
 /**
+ * Whether all the conditions of a consequence are true now
+ * @param {Object} action
+ * @param {{ given?: number, owner?: Object }} [context] - How much of a variable is received, and what has the consequence in its
+ *   current status: for the conditions which only some types can have
+ */
+const areConditionsTrue = (action, { given = 0, owner = null } = {}) => {
+  const context = {
+    ...game,
+    getGiven: () => given,
+    getStatusTurns: () => story.turns - (owner?.statusTurn ?? 0),
+  };
+  return (action.conditions ?? []).every((condition) => conditionTypes[condition.type].test(condition, context));
+};
+exports.areConditionsTrue = areConditionsTrue;
+
+/**
  * Checks the conditions of all the consequences of a command. To be called before anything changes: a consequence which
  * spends the money must not make the conditions of the next ones false
  * @param {Object<string, Object[]>} consequences - By type of the target
@@ -138,7 +154,6 @@ const game = {
  *   happen now the action is refused: then nothing must be applied
  */
 exports.planConsequences = (consequences, given = 0) => {
-  const gameWithGiven = { ...game, getGiven: () => given };
   const allowed = {};
   const texts = [];
   let isStopped = false;
@@ -146,7 +161,7 @@ exports.planConsequences = (consequences, given = 0) => {
 
   for (const { target, getEntity, isReady } of TARGETS) {
     allowed[target] = consequences[target].filter((action) => {
-      const isTrue = (action.conditions ?? []).every((condition) => conditionTypes[condition.type].test(condition, gameWithGiven));
+      const isTrue = areConditionsTrue(action, { given });
       if (isReady(action, getEntity(action))) {
         if (isTrue) {
           isPossible = true;
@@ -180,13 +195,15 @@ function describeChanges(oldValues) {
 /**
  * Applies the consequences whose target is in the right status, or can be in any
  * @param {{ texts: string[], consequences: Object<string, Object[]> }} plan - From planConsequences, if it is not refused
- * @param {(action: Object, target: Object) => boolean} [isSeen] - Whether the player can know what a consequence does. It is asked
- *   before and after it: if it is never true, its text is not printed
+ * @param {Object} [options] - For what happens without a command
+ * @param {(action: Object, target: Object) => boolean} [options.isSeen] - Whether the player can know what a consequence does. It is
+ *   asked before and after it: if it is never true, its text is not printed
+ * @param {number} [options.turn] - When the new statuses begin. By default in the turn which the action is taking
  * @returns {{ refresh: boolean, texts: string[], transition: TextGroup|null, transitions: TextGroup[], finale: TextGroup|null }}
  *   refresh is true if the location must be described again, and transition is the last one. The texts of the false conditions are before those of what happens, and
  *   those of the variables which have changed are the last ones
  */
-exports.applyConsequences = ({ texts, consequences }, isSeen = () => true) => {
+exports.applyConsequences = ({ texts, consequences }, { isSeen = () => true, turn = story.turns + 1 } = {}) => {
   const mainCharacter = story.getMainCharacter();
   const locationId = mainCharacter.LocationId;
   const results = { refresh: false, texts: [...texts], transition: null, transitions: [], finale: null };
@@ -199,7 +216,7 @@ exports.applyConsequences = ({ texts, consequences }, isSeen = () => true) => {
       if (!isReady(action, before)) continue;
       if (target === "variable" && !oldValues.has(before)) oldValues.set(before, before.value);
       const wasSeen = isSeen(action, before);
-      apply(action, before);
+      apply(action, before, turn);
       if (wasSeen || isSeen(action, before)) {
         if (action.afterText != null) results.texts.push(action.afterText);
         if (target === "variable") seenVariables.add(before);

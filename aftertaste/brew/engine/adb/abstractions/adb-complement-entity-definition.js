@@ -29,6 +29,8 @@ class ADBComplementEntityDefinition extends ADBFolderableEntityDefinition {
     let columns = super.definition();
 
     columns.name = DataTypes.STRING;
+    // only in a game: the turn in which its current status has begun, if it is not the one at the start
+    columns.statusTurn = DataTypes.INTEGER;
 
     return columns;
   }

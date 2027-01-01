@@ -1,3 +1,4 @@
+const { isOnConditions } = require("./consequence-types");
 const { isNumberValid, parseRandom, readNumber } = require("../utils/random-numbers");
 
 /**
@@ -16,9 +17,11 @@ const { isNumberValid, parseRandom, readNumber } = require("../utils/random-numb
  * - `hasValue`: whether it has a `value`, which must be a whole number or a random one
  * - `hasRandom`: whether it has a `random`, which must be a random number
  * - `isOnlyReceived`: whether only the consequences with a `GivenVariableId` can have it
+ * - `isOnlyTimed`: whether only the consequences with a `moment` can have it
+ * - `isByChance`: whether it can become true by itself at any time, so that nothing can happen as soon as it is true
  * - `test(condition, game)`: whether it is true. `game.getValue(variableId)` returns undefined if there is no such variable, and
  *   so does `game.isThingIn(thingId, locationId)` if there is no such thing. The others are `game.getTurns()`,
- *   `game.getChance()`, `game.getLocationId()` and `game.getGiven()`
+ *   `game.getChance()`, `game.getLocationId()`, `game.getGiven()` and `game.getStatusTurns()`
  * - `describe(condition)`: for the builder, a list of texts and of entities: `{ type, id }`, shown with their names,
  *   or `{ type: "automatic", name }`
  *
@@ -64,6 +67,7 @@ const conditionTypes = Object.freeze({
     relations: [],
     operators: COMPARISON_LABELS,
     hasValue: true,
+    isByChance: true,
     test: ({ operator, value }, { getChance }) => COMPARISONS[operator](getChance(), readNumber(value)),
     describe: ({ operator, value }) => [{ type: "automatic", name: "chance" }, ` ${operator} ${value}`],
   },
@@ -72,8 +76,18 @@ const conditionTypes = Object.freeze({
     operators: COMPARISON_LABELS,
     hasValue: true,
     hasRandom: true,
+    isByChance: true,
     test: ({ random, operator, value }) => COMPARISONS[operator](readNumber(random), readNumber(value)),
     describe: ({ random, operator, value }) => [`${random} ${operator} ${value}`],
+  },
+  // since when what has the consequence is in its current status: 0 in the turn in which the status begins
+  "status-turns": {
+    relations: [],
+    operators: COMPARISON_LABELS,
+    hasValue: true,
+    isOnlyTimed: true,
+    test: ({ operator, value }, { getStatusTurns }) => COMPARISONS[operator](getStatusTurns(), readNumber(value)),
+    describe: ({ operator, value }) => [`turns in this status ${operator} ${value}`],
   },
   // how much of a variable is received: only the consequences of who receives it can have it
   given: {
@@ -134,6 +148,18 @@ function isConditionValid(condition) {
   );
 }
 
+/** Whether a complete condition can become true by chance, also because its value is a random number */
+const isByChance = ({ type, value }) => Boolean(conditionTypes[type].isByChance) || parseRandom(value) !== null;
+
+/**
+ * Whether the conditions of a consequence are complete
+ * @param {Object[]} conditions
+ * @param {string|null} [moment] - If it happens without a command: see MOMENTS of consequence-types.js
+ */
+const areConditionsValid = (conditions, moment = null) =>
+  conditions.every(isConditionValid) &&
+  (!isOnConditions(moment) || (conditions.length > 0 && !conditions.some(isByChance)));
+
 /** Whether it is complete what a consequence does to a variable */
 const isOperationValid = ({ operator, value }) =>
   Object.hasOwn(variableOperations, operator ?? "") && isNumberValid(value);
@@ -149,7 +175,14 @@ function checkRules(target, row) {
     if (conditionTypes[condition?.type]?.isOnlyReceived && !row.GivenVariableId) {
       throw new Error("only what is received has an amount");
     }
+    if (conditionTypes[condition?.type]?.isOnlyTimed && !row.moment) {
+      throw new Error("only what happens without a command can depend on the turns in a status");
+    }
     if (!isConditionValid(condition)) throw new Error("wrong conditions of a consequence");
+  }
+  // a negated row has no conditions
+  if (!row.negated && !areConditionsValid(conditions, row.moment)) {
+    throw new Error("what happens as soon as its conditions are true needs at least one, and none which is random");
   }
   if (target === "variable" && !isOperationValid(row)) throw new Error("wrong change of a variable");
 }
@@ -181,6 +214,8 @@ const mapReferences = (conditions, getId) =>
 exports.conditionTypes = conditionTypes;
 exports.variableOperations = variableOperations;
 exports.isConditionValid = isConditionValid;
+exports.isByChance = isByChance;
+exports.areConditionsValid = areConditionsValid;
 exports.isOperationValid = isOperationValid;
 exports.checkRules = checkRules;
 exports.hasConditionOn = hasConditionOn;

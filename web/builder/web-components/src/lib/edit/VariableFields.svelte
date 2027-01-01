@@ -23,7 +23,7 @@ let {
 // Provided by the entity form, which creates the new variables when it is saved
 const pendingChanges = getContext(PENDING_CHANGES);
 
-const AUTOMATIC_LABELS = { random: "random number", given: "amount received" };
+const AUTOMATIC_LABELS = { random: "random number", given: "amount received", "status-turns": "turns in this status" };
 
 const sortByName = (entities) => (entities ?? []).toSorted((a, b) => a.name.localeCompare(b.name));
 const variables = $derived(sortByName(dataMap.get("variable")));

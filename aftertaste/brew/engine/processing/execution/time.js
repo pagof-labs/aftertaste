@@ -6,13 +6,14 @@ const { consequenceTypes } = require("../../adb/consequence-types");
 const story = require("../../game/story");
 const { ucFirst } = require("../../utils/utils");
 const { findNameable } = require("../parsing/names");
-const { applyConsequences, findConsequences, planConsequences } = require("./actions/consequences");
+const { applyConsequences, areConditionsTrue, findConsequences } = require("./actions/consequences");
 
 /**
  * What happens without a command: the consequences of the statuses which have a moment instead of a verb. See MOMENTS of
  * consequence-types.js
  */
 const TURN = "turn";
+const CHANGE = "change";
 
 const entities = { ...timedConsequences, ...variableConsequences };
 const TYPES = consequenceTypes.filter(({ isTimed }) => isTimed);
@@ -45,35 +46,26 @@ function findActive(owner, moment) {
   );
 }
 
-/** What is active before a command, for passTurn: a lamp does not burn in the turn in which it is lit */
-exports.takeSnapshot = () => {
-  const active = findOwners().flatMap((owner) => findActive(owner, TURN));
-  return new Set(active.map(({ key }) => key));
-};
+/** Those of a moment whose conditions are all true. A location has them only while the main character is there */
+function findTrue(moment) {
+  const location = story.getMainCharacter().getLocation();
+  return findOwners()
+    .filter((owner) => !(owner instanceof Location) || owner === location)
+    .flatMap((owner) => findActive(owner, moment))
+    .filter(({ row, owner }) => areConditionsTrue(row, { owner }));
+}
 
-/**
- * To be called when a turn has passed: applies all the consequences of this moment, whose conditions are all checked before.
- * Those of the things and of the characters apply wherever they are, and those of a location only if the main character is there
- * @param {Set<string>} snapshot - From takeSnapshot
- * @returns {{ texts: string[], refresh: boolean, transitions: TextGroup[], finale: TextGroup|null }|null} `texts` has only what the
- *   player can see. refresh is true if the location must be described again. Null if there is nothing to apply
- */
-exports.passTurn = (snapshot) => {
+const getKeys = (active) => new Set(active.map(({ key }) => key));
+
+/** Applies some consequences together. Their conditions have been checked before, so none of them changes those of the others */
+function applyActive(active) {
   const hero = story.getMainCharacter();
   const location = hero.getLocation();
-  const active = findOwners()
-    .filter((owner) => !(owner instanceof Location) || owner === location)
-    .flatMap((owner) => findActive(owner, TURN))
-    // the main character may have just entered the location, which was already in this status
-    .filter(({ key }) => snapshot.has(key));
-  if (active.length === 0) return null;
-
   const owners = new Map(active.map(({ row, owner }) => [row, owner]));
   const byTarget = TARGETS.map((target) => [
     target,
     active.filter((item) => item.target === target).map(({ row }) => row),
   ]);
-  const { consequences } = planConsequences(Object.fromEntries(byTarget));
 
   /** Whether the player can know what a consequence does */
   const isSeen = (row, target) => {
@@ -86,7 +78,60 @@ exports.passTurn = (snapshot) => {
     return findNameable(hero).some(({ entity }) => seen.includes(entity));
   };
 
+  const consequences = Object.fromEntries(byTarget);
+  return applyConsequences({ texts: [], consequences }, { isSeen, turn: story.turns });
+}
+
+/**
+ * To be called before a command, for passTurn
+ * @returns {{ turn: Set<string>, change: Set<string> }} What is active, by moment: a lamp does not burn in the turn in which it is
+ *   lit. For "change" only if its conditions are true: it happens when they become true
+ */
+exports.takeSnapshot = () => ({
+  turn: getKeys(findOwners().flatMap((owner) => findActive(owner, TURN))),
+  change: getKeys(findTrue(CHANGE)),
+});
+
+/**
+ * To be called when a turn has passed: applies what happens at each turn, and then what happens as soon as its conditions are
+ * true, which can make others true. Those of the things and of the characters apply wherever they are, and those of a location
+ * only if the main character is there
+ * @param {{ turn: Set<string>, change: Set<string> }} snapshot - From takeSnapshot
+ * @returns {{ texts: string[], refresh: boolean, transitions: TextGroup[], finale: TextGroup|null }|null} `texts` has only what the
+ *   player can see. refresh is true if the location must be described again. Null if nothing happens
+ */
+exports.passTurn = (snapshot) => {
+  const hero = story.getMainCharacter();
+  const location = hero.getLocation();
   const statusId = location.StatusId;
-  const { texts, transitions, finale } = applyConsequences({ texts: [], consequences }, isSeen);
-  return { texts, transitions, finale, refresh: hero.getLocation() !== location || location.StatusId !== statusId };
+  const results = { texts: [], transitions: [], finale: null };
+  let hasHappened = false;
+
+  const apply = (active) => {
+    if (active.length === 0) return;
+    hasHappened = true;
+    const { texts, transitions, finale } = applyActive(active);
+    results.texts.push(...texts);
+    results.transitions.push(...transitions);
+    results.finale = finale ?? results.finale;
+  };
+  const isOver = () => results.finale ?? hero.getStatus().getFinale() ?? hero.getLocation().getStatus().getFinale();
+
+  // the main character may have just entered the location, which was already in this status
+  apply(findTrue(TURN).filter(({ key }) => snapshot.turn.has(key)));
+
+  // each one happens once at most, so that two of them cannot make each other true forever
+  const happened = new Set();
+  let wereTrue = snapshot.change;
+  while (!isOver()) {
+    const areTrue = findTrue(CHANGE);
+    const started = areTrue.filter(({ key }) => !wereTrue.has(key) && !happened.has(key));
+    if (started.length === 0) break;
+    wereTrue = getKeys(areTrue);
+    for (const { key } of started) happened.add(key);
+    apply(started);
+  }
+
+  if (!hasHappened) return null;
+  return { ...results, refresh: hero.getLocation() !== location || location.StatusId !== statusId };
 };
