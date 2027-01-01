@@ -351,11 +351,49 @@ test.describe("drag and drop", () => {
     await builder.expectNoChanges();
   });
 
-  test('a folder is refused by "other entities"', async ({ builder, dialogs }) => {
-    dialogs.expect(/cannot be moved to 'other entities'/);
-    await dragFolder(builder, "locations", others(builder));
+  for (const [name, drop] of [
+    ["other entities", (builder) => dragFolder(builder, "locations", others(builder))],
+    [
+      "the background",
+      async (builder) => {
+        await builder.closeFolder(others(builder));
+        const tree = builder.folders.locator(".folder-tree");
+        const { height } = await tree.boundingBox();
+        await builder.folder("locations").dragTo(tree, {
+          sourcePosition: { x: 600, y: 10 },
+          targetPosition: { x: 300, y: height - 20 },
+        });
+      },
+    ],
+  ])
+    test(`a folder dropped on ${name} leaves its parent`, async ({ builder }, testInfo) => {
+      await drop(builder);
+      const expectMoved = async () => {
+        const bars = builder.folders.locator(".folder-tree > .mb-2 > .folder-bar");
+        await expect(bars).toHaveText([/locations/, /story/, /other entities/]);
+        await expect(subfolders(builder.folder("story"))).toHaveText([/characters/]);
+        await expect(entities(builder.folder("locations"))).toHaveText(["start"]);
+        await expect(builder.folders.locator(".drag-over")).toHaveCount(0);
+      };
+      await expectMoved();
+      await builder.reload(testInfo);
+      await builder.openFolders();
+      await expectMoved();
+    });
+
+  test("a folder dropped on what is inside another one does not move", async ({ builder }) => {
+    await dragFolder(builder, "locations", content(builder.folder("characters")).locator(".section-label"));
     await expectUnchanged(builder);
     await builder.expectNoChanges();
+  });
+
+  test("a folder does not leave its parent if there is another one with its name", async ({ builder, dialogs }) => {
+    dialogs.expect(/folder name/, "story");
+    await builder.addSubfolder("characters", "story");
+    await builder.closeFolder(others(builder));
+    dialogs.expect(/"story" already exists/);
+    await subfolders(builder.folder("characters")).dragTo(others(builder), { sourcePosition: { x: 600, y: 10 } });
+    await expect(subfolders(builder.folder("characters"))).toHaveText([/story/]);
   });
 
   test("a folder is refused by one which has a subfolder with the same name", async ({ builder, dialogs }) => {

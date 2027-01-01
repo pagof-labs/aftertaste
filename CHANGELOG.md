@@ -6,10 +6,15 @@ are summarized.
 
 ## [Unreleased]
 
+### Added
+
+- Builder: a folder dropped on "other entities" or on the background is no longer inside another one.
+
 ### Changed
 
 - Builder: the borders of the buttons are brighter.
 - Builder: "You have unsaved changes" is yellow, as the other warnings.
+- Builder: a new possibility shows a hint above its buttons, instead of an error on the action.
 
 ## [2.7.0] - 2027-01-01
 

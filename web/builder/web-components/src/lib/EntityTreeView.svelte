@@ -381,8 +381,7 @@ const renameFolder = async (folder, event) => {
     return;
   }
   const newPath = [...parts, newName].join("/");
-  // a folder can also exist only as the parent of others, which the worker does not check
-  if (entityFoldersArray.some(({ path }) => `${path}/`.startsWith(`${newPath}/`))) {
+  if (folderExists(newPath)) {
     alert(`Failed to rename the folder: folder "${newPath}" already exists`);
     return;
   }
@@ -403,6 +402,9 @@ const addVariable = () => {
   setQuery("");
   edit("", "variable", null);
 };
+
+/** A folder can also exist only as the parent of others, which the worker does not check */
+const folderExists = (folderPath) => entityFoldersArray.some(({ path }) => `${path}/`.startsWith(`${folderPath}/`));
 
 // Drag and drop handlers for entities
 function handleDragOver(event, folderPath) {
@@ -470,6 +472,7 @@ function handleFolderDrag() {
 
 function handleFolderDragEnd() {
   isDraggingFolder = false;
+  dragOverFolderPath = null;
   // Reset hasDraggedFolder after a short delay to allow drop to complete
   setTimeout(() => {
     hasDraggedFolder = false;
@@ -492,6 +495,18 @@ function handleDragLeave(event) {
   if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) {
     dragOverFolderPath = null;
   }
+}
+
+/** The background of the panel takes the folders out of their parent. What is inside a folder is not background */
+const isRootDrop = (event) => isDraggingFolder && !event.target.closest(".folder-content");
+
+function handleRootDragOver(event) {
+  if (isRootDrop(event)) handleDragOver(event, "");
+  else dragOverFolderPath = null;
+}
+
+function handleRootDrop(event) {
+  if (isRootDrop(event)) return handleDrop(event, "");
 }
 
 async function handleDrop(event, targetFolderPath) {
@@ -578,23 +593,17 @@ async function handleFolderDrop(dragData, targetFolderPath) {
     }
   }
   
-  // Prevent dropping folder to "other entities"
-  if (targetFolderPath === "__others__") {
-    alert("Folders cannot be moved to 'other entities'");
-    return;
-  }
-  
   // Calculate new path
   // Extract folder name from old path (last part)
   const pathParts = oldPath.split("/").filter(p => p.trim() !== "");
   const folderName = pathParts[pathParts.length - 1];
   
   let newPath;
-  if (targetFolderPath && targetFolderPath.trim() !== "") {
+  if (targetFolderPath && targetFolderPath !== "__others__") {
     // Dropped on another folder - make it a subfolder
     newPath = `${targetFolderPath}/${folderName}`;
   } else {
-    // Dropped on root - keep just the folder name
+    // Dropped on the background or on "other entities" - it is no longer inside another folder
     newPath = folderName;
   }
   
@@ -610,6 +619,11 @@ async function handleFolderDrop(dragData, targetFolderPath) {
   // Prevent dropping folder into its own children
   // Check if new path starts with old path + "/"
   if (newPath.startsWith(oldPath + "/")) {
+    return;
+  }
+  
+  if (folderExists(newPath)) {
+    alert(`Failed to move folder: folder "${newPath}" already exists`);
     return;
   }
   
@@ -714,6 +728,10 @@ async function moveFolder(entityFolder, oldPath, newPath, { operations = [], err
 .folder-tree {
   background-color: #141414; /* as the map: the dark theme of Svelte Flow */
   min-height: calc(100vh - 2 * var(--header-height) - 8px);
+}
+
+.folder-tree.drag-over {
+  box-shadow: inset 0 0 0 2px rgba(218, 255, 106, 0.6);
 }
 
 /* On the line of the first folder. It stays under the title while the page scrolls: see BuilderEditor.svelte */
@@ -823,7 +841,14 @@ async function moveFolder(entityFolder, oldPath, newPath, { operations = [], err
 }
 </style>
 
-<div class="folder-tree container-fluid border rounded px-0 py-2 mb-2">
+<div
+  class="folder-tree container-fluid border rounded px-0 py-2 mb-2 {dragOverFolderPath === '' ? 'drag-over' : ''}"
+  role="group"
+  aria-label="Folders"
+  ondragover={handleRootDragOver}
+  ondragleave={handleDragLeave}
+  ondrop={handleRootDrop}
+>
   {#if loading && !hasAnyEntities}
     <bwc-placeholder lines="6"></bwc-placeholder>
   {:else if !hasAnyEntities}
