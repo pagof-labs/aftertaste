@@ -59,6 +59,7 @@ export const toConsequenceRow = (c) => ({
   ActionId: c.ActionId ?? null,
   PrepositionId: c.PrepositionId ?? null,
   SupplementStatusId: c.SupplementStatusId ?? null,
+  anySupplementStatus: c.anySupplementStatus ?? false,
   BeforeStatusId: c.BeforeStatusId ?? null,
   anyStatus: c.anyStatus ?? false,
   // feedback-only actions "change" the status to the same one. From any status, it is a real change to the initial one
@@ -348,15 +349,24 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
   const getDirection = (statusId, directionId) => resolveDirection(getOwnDirection, statusId, directionId);
 
   const getPossibilityKey = (row) => toCanonicalId(row.ActionId);
-  const getConsequenceKey = (c) =>
+  const createConsequenceKey = (c, supplementKey) =>
     [
       toCanonicalId(c.ActionId),
       toCanonicalId(c.PrepositionId),
       c.supplement,
-      c.SupplementStatusId,
+      supplementKey,
       c.GivenVariableId,
       c.moment
     ].join("|");
+  /** The key of the same action with the supplement in any status, or its own key if it has no supplement */
+  const getGeneralKey = (c) => {
+    if (!c.supplement) return createConsequenceKey(c, null);
+    const statuses = c.supplement === entityType ? getStatuses() : dataMap.get(`${c.supplement}-status`) || [];
+    const status = statuses.find(({ id }) => id === c.SupplementStatusId);
+    return createConsequenceKey(c, `any of ${c.supplement === "thing" ? status?.ThingId : status?.CharacterId}`);
+  };
+  const getConsequenceKey = (c) =>
+    c.supplement && !c.anySupplementStatus ? createConsequenceKey(c, c.SupplementStatusId) : getGeneralKey(c);
 
   /** The new status of a consequence on "this" which does not change it: that of a location is required */
   const getUnchangedStatusId = (statusId) => (entityType === "location" ? statusId : null);
@@ -381,13 +391,17 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
 
   /**
    * The entries of a status, with the inherited ones. A negated one has the row which it negates, if that is still there
+   * @param {(row: Object) => any} [getWiderKey] - The key of the rows which also replace an inherited one, besides those with its key
    * @returns {Array<{ row: Object, state: EntryState }>}
    */
-  const getEntries = (own, initial, getKey) => {
+  const getEntries = (own, initial, getKey, getWiderKey = getKey) => {
     const initialByKey = new Map(initial.map((row) => [getKey(row), row]));
-    const getState = (row) => (initialByKey.has(getKey(row)) ? "overrides" : "own");
+    const replaceableKeys = new Set(initial.flatMap((row) => [getKey(row), getWiderKey(row)]));
+    const getState = (row) => (replaceableKeys.has(getKey(row)) ? "overrides" : "own");
+    const ownKeys = new Set(own.map(getKey));
+    const inheritable = initial.filter((row) => !ownKeys.has(getWiderKey(row)));
     return [
-      ...resolveInherited(own, initial, getKey).map(({ row, isInherited }) => ({
+      ...resolveInherited(own, inheritable, getKey).map(({ row, isInherited }) => ({
         row,
         state: isInherited ? "inherited" : getState(row)
       })),
@@ -410,8 +424,8 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
       key: createKey(),
       id: null,
       savedType: null,
-      SupplementStatusId: toClone(c.supplement, c.SupplementStatusId),
-      // with anyStatus it only says what the target is
+      // with anySupplementStatus and anyStatus they only say what the supplement and the target are
+      SupplementStatusId: c.anySupplementStatus ? c.SupplementStatusId : toClone(c.supplement, c.SupplementStatusId),
       BeforeStatusId: c.anyStatus ? c.BeforeStatusId : toClone(c.target, c.BeforeStatusId),
       // a location which does not change has the same status before and after
       AfterStatusId: !c.anyStatus && c.AfterStatusId === c.BeforeStatusId ? toClone(c.target, c.AfterStatusId) : c.AfterStatusId
@@ -584,7 +598,7 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
     getConsequenceGroups(statusId) {
       const initial = getInitialConsequences(statusId);
       const groups = new Map();
-      for (const { row, state } of getEntries(consequences.get(statusId), initial, getConsequenceKey)) {
+      for (const { row, state } of getEntries(consequences.get(statusId), initial, getConsequenceKey, getGeneralKey)) {
         const key = getConsequenceKey(row);
         if (!groups.has(key)) groups.set(key, { key, state, items: [] });
         const group = groups.get(key);
@@ -599,8 +613,8 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
       consequences.set(statusId, [...consequences.get(statusId), ...copies]);
     },
     negateConsequences(statusId, { items: [item] }) {
-      const { ActionId, PrepositionId, isZeroAction, isReceive, GivenVariableId, isTimed, moment, supplement, SupplementStatusId } =
-        item;
+      const { ActionId, PrepositionId, isZeroAction, isReceive, GivenVariableId, isTimed, moment, supplement } = item;
+      const { SupplementStatusId, anySupplementStatus } = item;
       const negation = toConsequenceRow({
         key: createKey(),
         type: getConsequenceType(entityType, isZeroAction, supplement, entityType, { isReceive, isTimed }),
@@ -614,6 +628,7 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
         ActionId,
         PrepositionId,
         SupplementStatusId,
+        anySupplementStatus,
         BeforeStatusId: statusId,
         AfterStatusId: getUnchangedStatusId(statusId),
         negated: true

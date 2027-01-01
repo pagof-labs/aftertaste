@@ -183,8 +183,10 @@ Some details about the actions:
   `open`, it does not inherit any other of `open`.
 - A consequence which changes "this" changes the status which inherits it. So a door which is `open` inherits also the
   action "open" of `initial`: negate it there, or the player can open it again.
-- With two names, as in `unlock door with key`, only the first one inherits. The second one must be in the status written in
-  the action.
+- With two names, as in `unlock door with key`, only the first one inherits. The second one can be in "Any status", or must be in
+  the status written in the action. An action for a specific status, such as "key (rusty)", replaces the one for "key (any
+  status)". But if the door has its own action for "key (any status)" in its current status, it does not inherit any other
+  with the same verb and the key.
 - If you negate `examine`, `take` or `drop`, the player can still do it, but without consequences. To forbid a verb use a
   [possibility](#possibilities).
 

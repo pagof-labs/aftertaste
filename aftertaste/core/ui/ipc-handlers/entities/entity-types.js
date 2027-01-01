@@ -474,6 +474,8 @@ function createConsequenceType({ owner, ownerColumn, supplement, target, isRecei
       ...(isTimed ? { moment: null } : { otherwiseText: null }),
       // what the player reads when the character arrives: afterText is for when it leaves
       ...(isTimed && target === "character" ? { arrivalText: null, movement: null, within: null } : {}),
+      // the supplement can be in any status, and SupplementStatus is its initial one
+      ...(supplement ? { anySupplementStatus: false } : {}),
       ...effects.fields,
     },
     beforeSave(data, row) {

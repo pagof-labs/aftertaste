@@ -152,6 +152,11 @@ let isZeroAction = $derived(findWord(form.ActionId)?.type === '_0_action');
 let isTwoAction = $derived(!form.isReceive && findWord(form.ActionId)?.type === '_2_action');
 let supplementStatuses = $derived(form.supplementType ? getStatusesOf(form.supplementType, form.supplementId) : []);
 
+let isAnySupplementStatus = $derived(form.SupplementStatusId === ANY_STATUS);
+// If it can be in any status, the initial one says what it is
+const getInitialStatusId = (statuses) => String((statuses.find(isInitial) ?? statuses[0])?.id ?? '');
+let supplementStatusId = $derived(isAnySupplementStatus ? getInitialStatusId(supplementStatuses) : form.SupplementStatusId);
+
 let isThis = $derived(form.targetType === THIS);
 let target = $derived(isThis ? entityType : form.targetType);
 let targetStatuses = $derived(target ? getStatusesOf(target, isThis ? thisOwnerId : form.targetId) : []);
@@ -182,14 +187,14 @@ let isAnyStatus = $derived(!isThis && form.BeforeStatusId === ANY_STATUS);
 // If the target can be in any status, the initial one says what the target is
 let beforeStatusId = $derived.by(() => {
   if (isThis) return String(statusId);
-  if (isAnyStatus) return String((targetStatuses.find(isInitial) ?? targetStatuses[0])?.id ?? '');
+  if (isAnyStatus) return getInitialStatusId(targetStatuses);
   return form.BeforeStatusId;
 });
 
 let isComplete = $derived(Boolean(
   (form.ActionId || form.moment) &&
   (!form.isReceive || form.GivenVariableId) &&
-  (!isTwoAction || (form.PrepositionId && form.SupplementStatusId)) &&
+  (!isTwoAction || (form.PrepositionId && supplementStatusId)) &&
   (target === 'variable' ? form.VariableId && isOperationValid(form) : beforeStatusId) &&
   (target !== 'location' || form.AfterStatusId) &&
   areConditionsValid(form.conditions, form.moment)
@@ -237,7 +242,9 @@ const resetFields = (...fields) => {
 };
 
 const handleSupplementTypeChange = () => resetFields('supplementId', 'SupplementStatusId');
-const handleSupplementChange = () => resetFields('SupplementStatusId');
+const handleSupplementChange = () => {
+  form.SupplementStatusId = ANY_STATUS;
+};
 const handleTargetTypeChange = () =>
   resetFields('targetId', 'BeforeStatusId', 'AfterStatusId', 'visibility', 'ToLocationId', 'within', 'VariableId', 'LocationId', 'operator', 'value');
 const handleTargetChange = () => {
@@ -268,7 +275,7 @@ const toForm = (c) => {
     PrepositionId: toValue(toCanonicalId(c.PrepositionId)),
     supplementType: c.supplement ?? '',
     supplementId: c.supplement ? toValue(ownerOf(c.supplement, c.SupplementStatusId)) : '',
-    SupplementStatusId: toValue(c.SupplementStatusId),
+    SupplementStatusId: c.anySupplementStatus ? ANY_STATUS : toValue(c.SupplementStatusId),
     targetType: onThis ? THIS : c.target,
     targetId: onThis ? '' : toValue(ownerOf(c.target, c.BeforeStatusId)),
     BeforeStatusId: onThis ? '' : c.anyStatus ? ANY_STATUS : toValue(c.BeforeStatusId),
@@ -332,7 +339,8 @@ const handleFormChange = () => {
     target,
     ActionId: toId(form.ActionId),
     PrepositionId: isTwoAction ? toId(form.PrepositionId) : null,
-    SupplementStatusId: isTwoAction ? toId(form.SupplementStatusId) : null,
+    SupplementStatusId: isTwoAction ? toId(supplementStatusId) : null,
+    anySupplementStatus: isTwoAction && isAnySupplementStatus,
     BeforeStatusId: toId(beforeStatusId),
     anyStatus: isAnyStatus,
     AfterStatusId: toId(form.AfterStatusId),
@@ -434,7 +442,8 @@ function getActionParts(c) {
   if (c.isReceive) return [`${verb} `, { type: 'variable', id: c.GivenVariableId }, ` ${receivePreposition} this`];
   const parts = [c.isZeroAction ? verb : `${verb} this`];
   if (c.supplement) {
-    parts.push(` ${findWord(c.PrepositionId)?.text ?? ''} `, ...getOwnerParts(c.supplement, c.SupplementStatusId));
+    const statusLabel = c.anySupplementStatus ? 'any status' : undefined;
+    parts.push(` ${findWord(c.PrepositionId)?.text ?? ''} `, ...getOwnerParts(c.supplement, c.SupplementStatusId, statusLabel));
   }
   return parts;
 }
@@ -669,7 +678,7 @@ const plain = (list) => list.map(value => ({ value, label: value }));
               {/if}
               {#if form.supplementId}
                 <div class="col-4">
-                  {@render select('SupplementStatusId', 'in status', byLabel(supplementStatuses))}
+                  {@render select('SupplementStatusId', 'in status', [{ value: ANY_STATUS, label: 'Any status' }, ...byLabel(supplementStatuses)])}
                 </div>
               {/if}
             {/if}

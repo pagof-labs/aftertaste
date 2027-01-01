@@ -45,6 +45,7 @@ class VariableConsequenceDefinition extends ADBEntityDefinition {
     columns.value = DataTypes.ANY;
     columns.afterText = DataTypes.TEXT;
     columns.negated = DataTypes.BOOLEAN;
+    if (this.type.supplement) columns.anySupplementStatus = DataTypes.BOOLEAN;
     if (this.type.isTimed) columns.moment = DataTypes.STRING;
     addConditionColumns(columns);
 

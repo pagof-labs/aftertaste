@@ -19,6 +19,7 @@ class ThingThingOnThingDefinition extends ADBEntityDefinition {
     columns.afterText = DataTypes.TEXT;
     columns.negated = DataTypes.BOOLEAN;
     columns.anyStatus = DataTypes.BOOLEAN;
+    columns.anySupplementStatus = DataTypes.BOOLEAN;
     addConditionColumns(columns);
     columns.ActionId = DataTypes.INTEGER;
     columns.PrepositionId = DataTypes.INTEGER;

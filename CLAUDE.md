@@ -119,6 +119,10 @@ The statuses inherit from the one labelled `initial` of the same entity: directi
 - To know what applies in a status never read the rows with `findAllByField`: use `LocationXLocation.findAllByFromStatus`, the finders of the possibilities by location, inventory and character, and `findConsequences` (`actions/consequences.js`). In the builder use `getDirection`, `getPossibilityEntries` and `getConsequenceGroups` of `pending-changes.svelte.js`, which include the unsaved changes.
 - A consequence with `anyStatus` applies whatever the status of its target is. Its `BeforeStatusId` is the initial status and
   only says what the target is, so never compare it with the current status, or with `AfterStatusId`, without checking this.
+- A 2-action with `anySupplementStatus` applies whatever the status of the supplement is, and its `SupplementStatusId` is the initial
+  one: never compare it without checking this. In each status of the complement, the rows for the exact status of the supplement
+  replace those for any status. The current status comes before `initial`, so its rows for any status replace all the inherited
+  ones for the same supplement.
 - An inherited consequence on "this" applies to the status which inherits it (`retargetThis`), not to `initial`.
 
 ### Containers

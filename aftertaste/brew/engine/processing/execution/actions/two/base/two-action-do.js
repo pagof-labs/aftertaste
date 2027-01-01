@@ -82,15 +82,20 @@ class TwoActionDo extends TwoActionExecutor {
     let supplementStatus = this.supplement.getStatus();
 
     const entities = TwoActionEntityMap.get(this.cName.entityType, this.sName.entityType);
-    // only the complement inherits: the supplement must be in the exact status
-    const find = (target, status) =>
-      entities[target].findAllByParts(verbCanonical, status, prepositionCanonical, supplementStatus);
-    const consequences = findConsequences(this.complement, (status) => ({
-      thing: find(WordEntityType.thing, status),
-      location: find(WordEntityType.location, status),
-      character: find(WordEntityType.character, status),
-      variable: find("variable", status),
-    }));
+    const find = (finder, status, ofSupplement) =>
+      Object.fromEntries(
+        ["thing", "location", "character", "variable"].map((target) => [
+          target,
+          entities[target][finder](verbCanonical, status, prepositionCanonical, ofSupplement),
+        ]),
+      );
+    // only the complement inherits. In each of its statuses, what is for the exact status of the supplement replaces what is for
+    // any status, whatever the targets are and also if it is negated
+    const consequences = findConsequences(this.complement, (status) => {
+      const exact = find("findAllByParts", status, supplementStatus);
+      if (hasConsequences(exact)) return exact;
+      return find("findAllByAnySupplement", status, supplementStatus.getInitialStatus() ?? supplementStatus);
+    });
     const plan = planConsequences(consequences);
     if (plan.isRefused) return this.refusedResults(plan.texts);
     if (hasConsequences(consequences)) this.doable = true;

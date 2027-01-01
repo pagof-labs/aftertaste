@@ -5,6 +5,8 @@ const { page, nextMessage, startEngine, loadInBuilder, saveEntity, findEntity, p
 const { Character } = require("../aftertaste/brew/engine/adb/entities/character");
 const { Location } = require("../aftertaste/brew/engine/adb/entities/location");
 const { Thing } = require("../aftertaste/brew/engine/adb/entities/thing");
+const { Variable } = require("../aftertaste/brew/engine/adb/entities/variable");
+const { Word } = require("../aftertaste/brew/engine/adb/entities/word");
 
 const save = async (type, data) => (await saveEntity(type, data)).savedId;
 const labelOf = (Entity, name) => Entity.findByName(name).getStatus().label;
@@ -70,4 +72,94 @@ test("any status: an inherited consequence on the thing itself still leads to th
   Thing.findByName("book").update({ StatusId: ids.bookOld });
   await play("mend book");
   assert.equal(labelOf(Thing, "book"), "initial");
+});
+
+// the supplement /////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+const addSupplements = async () => {
+  await loadInBuilder(await page.invoke("create-new-story"));
+  const room = Location.findByName("start");
+  const own = { room: room.StatusId };
+  for (const [type, Entity, name, label] of [
+    ["thing", Thing, "door", "jammed"],
+    ["thing", Thing, "key", "rusty"],
+    ["character", Character, "elf", "angry"],
+  ]) {
+    const id = await save(type, { name, LocationId: room.id, visible: true, ...(type === "thing" ? { takeable: true } : {}) });
+    own[name] = Entity.findById(id).StatusId;
+    own[label] = await save(`${type}-status`, { label, [`${Entity.name}Id`]: id });
+  }
+  own.coins = await save("variable", { name: "coins", value: 0 });
+  for (const text of ["open1", "open2", "open3", "open4", "open5"]) own[text] = await save("word", { text, type: "_2_action" });
+  own.with = Word.findByText("with").id;
+
+  const add = (verb, complement, supplement, data, type = "thing-thing-on-thing") =>
+    save(type, {
+      ActionId: own[verb],
+      PrepositionId: own.with,
+      ComplementStatusId: own[complement],
+      SupplementStatusId: own[supplement],
+      ...(type.endsWith("variable") ? {} : { BeforeStatusId: own[complement] }),
+      ...data,
+    });
+  const any = { anySupplementStatus: true };
+  own.row = await add("open1", "door", "key", { ...any, afterText: "General." });
+  // a specific row, with another target
+  await add("open2", "door", "key", { ...any, afterText: "General." });
+  const onRoom = { BeforeStatusId: own.room, AfterStatusId: own.room };
+  await add("open2", "door", "rusty", { ...onRoom, afterText: "Specific." }, "thing-thing-on-location");
+  // own rows of the other status
+  await add("open2", "jammed", "key", { ...any, afterText: "Stuck." });
+  await add("open3", "door", "rusty", { afterText: "Specific." });
+  await add("open3", "jammed", "key", { ...any, negated: true });
+  await add("open4", "door", "key", { ...any, afterText: "General." });
+  await add("open4", "jammed", "rusty", { negated: true });
+  await add("open5", "door", "elf", { ...any, VariableId: own.coins, operator: "+", value: 2, afterText: "Paid." }, "thing-character-on-variable");
+
+  const prompt = nextMessage("terminal-open-input");
+  await page.invoke("load-memory-zip", await page.invoke("save-story-zip"));
+  await prompt;
+  return own;
+};
+
+test("any supplement: the exact status replaces any status, and the current status of the first name the inherited ones", async (t) => {
+  const own = await addSupplements();
+  /** The texts of the author which are printed */
+  const tryOpen = async (verb, door, key) => {
+    Thing.findByName("door").update({ StatusId: own[door] });
+    Thing.findByName("key").update({ StatusId: own[key] });
+    const printed = await play(`${verb} door with key`);
+    return ["General.", "Specific.", "Stuck."].filter((text) => printed.includes(text));
+  };
+
+  await t.test("any supplement: it is saved, applies in every status, and is inherited", async () => {
+    assert.equal((await findEntity("thing-thing-on-thing", own.row)).anySupplementStatus, true);
+    for (const door of ["door", "jammed"]) {
+      for (const key of ["key", "rusty"]) assert.deepEqual(await tryOpen("open1", door, key), ["General."]);
+    }
+  });
+
+  await t.test("any supplement: a specific row replaces it, also with another target", async () => {
+    assert.deepEqual(await tryOpen("open2", "door", "key"), ["General."]);
+    assert.deepEqual(await tryOpen("open2", "door", "rusty"), ["Specific."]);
+  });
+
+  await t.test("any supplement: an own one replaces all the inherited ones, also if it is negated", async () => {
+    for (const key of ["key", "rusty"]) assert.deepEqual(await tryOpen("open2", "jammed", key), ["Stuck."]);
+    assert.deepEqual(await tryOpen("open3", "door", "rusty"), ["Specific."]);
+    assert.deepEqual(await tryOpen("open3", "jammed", "rusty"), []);
+  });
+
+  await t.test("any supplement: a negated specific row replaces only its status", async () => {
+    assert.deepEqual(await tryOpen("open4", "jammed", "key"), ["General."]);
+    assert.deepEqual(await tryOpen("open4", "jammed", "rusty"), []);
+  });
+
+  await t.test("any supplement: a character, with a variable as the target", async () => {
+    for (const status of ["elf", "angry"]) {
+      Character.findByName("elf").update({ StatusId: own[status] });
+      assert.ok((await play("open5 door with elf")).includes("Paid."));
+    }
+    assert.equal(Variable.findById(own.coins).value, 4);
+  });
 });

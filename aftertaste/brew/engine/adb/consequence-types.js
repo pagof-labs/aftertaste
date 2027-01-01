@@ -17,6 +17,9 @@
  * `BeforeStatusId` of a row says what the target is, and the status in which it must be. With `anyStatus` it only says what
  * the target is, and it is the initial status, which cannot be deleted.
  *
+ * `SupplementStatusId` says in the same way what the supplement is, and its status unless there is `anySupplementStatus`. The rows for
+ * the exact status of the supplement replace those for any status: see two-action-do.js.
+ *
  * A variable has no statuses: `VariableId` is the target, and `operator` and `value` say how it changes. See rule-types.js.
  */
 const ACTORS = ["thing", "character"];

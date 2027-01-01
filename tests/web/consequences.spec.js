@@ -77,7 +77,7 @@ test("a consequence of an action with another entity is created", async ({ build
 
   // what depends on a field is emptied with it
   await choose(actions, { character: "guard" });
-  await expect(field(actions, "in status")).toHaveValue("");
+  await expect(chosen(actions, "in status")).toHaveText("Any status");
   await choose(actions, { Type: "thing" });
   await expect(field(actions, "thing")).toHaveValue("");
   await expect(field(actions, "in status")).toHaveCount(0);
@@ -451,4 +451,63 @@ test("status condition: the clone of a status has its own condition on itself", 
 
   actions = await openActions(builder, "chest", "broken");
   await expect(group(actions, "push this").getByText("if chest is broken")).toBeVisible();
+});
+
+test("any supplement: it is the default, and replaces the inherited specific ones", async ({ builder }, testInfo) => {
+  // "unlock this with key (initial)" is in the initial status
+  let actions = await openActions(builder, "chest", "open");
+  const specific = () => group(actions, "unlock this with key (initial)");
+  const general = () => group(actions, "unlock this with key (any status)");
+  const badge = (scope, name) => scope.getByText(name, { exact: true });
+  await expect(badge(specific(), "Inherited")).toBeVisible();
+
+  await button(actions, "Add Consequence").click();
+  await choose(actions, { Action: "unlock", Preposition: "with", Type: "thing", thing: "key" });
+  await expect(chosen(actions, "in status")).toHaveText("Any status");
+  await choose(actions, { Target: "this" });
+  await field(actions, "Feedback").fill("It is already open.");
+  await button(actions, "Done").click();
+  await expect(badge(general(), "Overrides initial")).toBeVisible();
+  await expect(specific()).toHaveCount(0);
+  await builder.save();
+
+  await builder.reopen("chest", testInfo);
+  actions = await showActions(builder, "open");
+  await expect(specific()).toHaveCount(0);
+  await button(general(), "Edit").click();
+  await expect(chosen(actions, "in status")).toHaveText("Any status");
+  await button(actions, "Cancel").click();
+
+  // a clone has it too
+  await builder.addStatus("open");
+  await builder.status().getByLabel("Label", { exact: true }).fill("broken");
+  actions = await showActions(builder, "broken");
+  await expect(badge(general(), "Overrides initial")).toBeVisible();
+
+  await button(general(), "Restore inherited").click();
+  await expect(badge(specific(), "Inherited")).toBeVisible();
+  await expect(general()).toHaveCount(0);
+});
+
+test("any supplement: it is inherited and negated with the specific ones", async ({ builder }) => {
+  let actions = await openActions(builder, "chest");
+  await button(actions, "Add Consequence").click();
+  await choose(actions, { Action: "unlock", Preposition: "with", Type: "thing", thing: "key", Target: "this" });
+  await field(actions, "Feedback").fill("Click.");
+  await button(actions, "Done").click();
+  // in the same status each one has its own
+  await expect(group(actions, "unlock this with key (initial)")).toBeVisible();
+  const label = "unlock this with key (any status)";
+  await expect(group(actions, label)).toBeVisible();
+
+  actions = await showActions(builder, "open");
+  await expect(group(actions, "unlock this with key (initial)")).toBeVisible();
+  await button(group(actions, label), "Negate").click();
+  await expect(group(actions, label).getByText("Negated", { exact: true })).toBeVisible();
+  await expect(group(actions, "unlock this with key (initial)")).toHaveCount(0);
+  await builder.save();
+
+  actions = await openActions(builder, "chest", "open");
+  await button(group(actions, label), "Restore inherited").click();
+  await expect(group(actions, "unlock this with key (initial)")).toBeVisible();
 });

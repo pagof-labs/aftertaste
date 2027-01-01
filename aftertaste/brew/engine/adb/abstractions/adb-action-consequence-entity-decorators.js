@@ -47,14 +47,21 @@ class ADBOneActionConsequenceEntityDecorator {
 
 class ADBTwoActionConsequenceEntityDecorator {
   static decorate(EntityClass, table, definition) {
-    EntityClass.findAllByParts = function (action, complementStatus, preposition, supplementStatus) {
-      return EntityClass.findAllByWhere({
+    const findAll = (action, complementStatus, preposition, supplementStatus) =>
+      EntityClass.findAllByWhere({
         ActionId: action.id,
         ComplementStatusId: complementStatus.id,
         PrepositionId: preposition.id,
         SupplementStatusId: supplementStatus.id,
       });
-    };
+
+    /** Those for the exact status of the supplement */
+    EntityClass.findAllByParts = (...parts) =>
+      findAll(...parts).filter(({ anySupplementStatus }) => !anySupplementStatus);
+
+    /** Those for any status of the supplement, whose last part is its initial status */
+    EntityClass.findAllByAnySupplement = (...parts) =>
+      findAll(...parts).filter(({ anySupplementStatus }) => anySupplementStatus);
   }
 }
 
