@@ -491,10 +491,11 @@ const TEXT_FIELDS = Object.freeze({
   ...Object.fromEntries(Object.keys(OWNER_COLUMNS).map((kind) => [`${kind}-status-possibility`, ["feedback"]])),
   ...Object.fromEntries(consequenceTypes.map(({ type }) => [type, ["afterText", "otherwiseText"]])),
   text: ["text"],
+  variable: ["inventoryText"],
 });
 
 const variable = {
-  fields: { name: null, value: 0, words: null, builder_notes: null },
+  fields: { name: null, value: 0, words: null, inventoryText: null, hiddenIfZero: false, builder_notes: null },
   beforeSave(data, row) {
     if (data.value != null && data.value !== "" && !Number.isSafeInteger(data.value)) {
       throw new Error("the value of a variable must be a whole number");
@@ -502,6 +503,10 @@ const variable = {
     const wordsError = getWordsError(data.words);
     if (wordsError) throw new Error(wordsError);
     if (data.words) data = { ...data, words: normalizeWords(data.words) };
+    if (data.inventoryText != null) {
+      if (typeof data.inventoryText !== "string") throw new Error("the inventory text of a variable must be a text");
+      data = { ...data, inventoryText: data.inventoryText.trim() };
+    }
     if (row && (data.name === undefined || data.name === row.name)) return data;
     if (row && isScoreVariable(row.name)) throw new Error(`"${row.name}" is a predefined variable: it cannot be renamed`);
     const name = (data.name ?? "").trim();

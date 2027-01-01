@@ -2,7 +2,15 @@ const story = require("../../../game/story");
 const { mainLog } = require("../../../utils/log");
 const { Executor, ExecutionResults } = require("../base/executor");
 const { Thing } = require("../../../adb/entities/thing");
+const { Variable } = require("../../../adb/entities/variable");
+const { fillValues } = require("../../../game/story-texts");
 const { i18n } = require("../../../../../core/i18n");
+
+/** The texts of the variables, such as "15 gold coins". They are only texts: the player cannot use them as things */
+const describeVariables = () =>
+  Variable.findAll()
+    .filter(({ inventoryText, hiddenIfZero, value }) => inventoryText && !(hiddenIfZero && value === 0))
+    .map(({ inventoryText }) => fillValues(inventoryText));
 
 class CommandInventory extends Executor {
   constructor(terminal, wordMap, toBeConfirmed) {
@@ -14,10 +22,12 @@ class CommandInventory extends Executor {
 
     builder += i18n.__("you_currently_own");
     let inventoryList = Thing.findAllByLocation(await story.getMainCharacter().getInventory(), true);
-    if (inventoryList.length == 0) {
+    const texts = describeVariables();
+    if (inventoryList.length > 0) texts.unshift(Thing.describeList(inventoryList));
+    if (texts.length == 0) {
       builder += "\n   - " + i18n.__("nothing") + " -";
     } else {
-      builder += i18n.__("_space") + Thing.describeList(inventoryList) + i18n.__("_fullstop");
+      builder += i18n.__("_space") + texts.join(i18n.__("_comma") + i18n.__("_space")) + i18n.__("_fullstop");
       for (const line of Thing.describeContents(inventoryList)) builder += "\n" + line;
     }
 

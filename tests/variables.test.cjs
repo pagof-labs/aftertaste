@@ -889,3 +889,66 @@ test("automatic words: they are in the zip and in the steps of undo, and wrong o
   const loaded = await loadInBuilder(await files.generateAsync({ type: "arraybuffer" }));
   assert.deepEqual(loaded.story.automaticWords, { chance: WEALTH });
 });
+
+/** What "inventory" lists */
+const listInventory = async () => (await play("inventory"))[0].replace(/^You currently own:\s*/, "");
+
+test("inventory text: it is after the things, with the current value", async () => {
+  await loadInBuilder(zip);
+  await save("variable", { id: ids.money, inventoryText: " {money} gold coins " });
+  await save("variable", { name: "gems", value: 0, inventoryText: "{gems} gems", hiddenIfZero: true });
+  await open(await page.invoke("save-story-zip"));
+  assert.equal(await listInventory(), "15 gold coins.");
+  await play("take sword");
+  setMoney(0);
+  Variable.findByName("gems").update({ value: -1 });
+  assert.match(await listInventory(), /^[^,]*sword, 0 gold coins, -1 gems\.$/);
+  await play("drop sword");
+  Variable.findByName("gems").update({ value: 0 });
+  Variable.findByName("money").update({ hiddenIfZero: true });
+  assert.match(await listInventory(), /- nothing -$/);
+});
+
+test("inventory text: in Japanese", async () => {
+  await loadInBuilder(zip);
+  await page.invoke("update-story-descriptor", { locale: "japanese" });
+  await save("variable", { id: ids.money, inventoryText: "金貨{money}枚" });
+  await save("variable", { name: "gems", value: 2, inventoryText: "宝石{gems}個" });
+  await open(await page.invoke("save-story-zip"));
+  assert.deepEqual(await play("持ち物"), ["現在の持ち物：金貨15枚、宝石2個。"]);
+});
+
+test("inventory text: it follows the names of the variables, and undo", async () => {
+  await loadInBuilder(zip);
+  const gems = await save("variable", { name: "gems", inventoryText: "{gems} gems, not {money}" });
+  const texts = async () =>
+    Promise.all([ids.money, gems].map(async (id) => (await findEntity("variable", id)).inventoryText ?? null));
+  // the name and the text change together, as in the form
+  await save("variable", { id: ids.money, name: "coins", inventoryText: "{money} or {coins}" });
+  assert.deepEqual(await texts(), ["{coins} or {coins}", "{gems} gems, not {coins}"]);
+  await page.invoke("undo");
+  assert.deepEqual(await texts(), [null, "{gems} gems, not {money}"]);
+});
+
+test("inventory text: it is in the zip, an older story has none, and a wrong one is refused", async () => {
+  await loadInBuilder(zip);
+  await assert.rejects(save("variable", { id: ids.money, inventoryText: 5 }), /must be a text/);
+  await save("variable", { id: ids.money, inventoryText: "{money} coins", hiddenIfZero: true });
+  const data = await page.invoke("save-story-zip");
+  await save("variable", { id: ids.money, inventoryText: "  " });
+  assert.equal((await findEntity("variable", ids.money)).inventoryText, null);
+  await loadInBuilder(data);
+  const { inventoryText, hiddenIfZero } = await findEntity("variable", ids.money);
+  assert.deepEqual({ inventoryText, hiddenIfZero }, { inventoryText: "{money} coins", hiddenIfZero: true });
+
+  const files = await JSZip.loadAsync(data);
+  const [file] = files.file(/story.json$/);
+  const content = JSON.parse(await file.async("string"));
+  for (const row of Object.values(content.db.tables.Variable.by.id)) {
+    delete row.inventoryText;
+    delete row.hiddenIfZero;
+  }
+  files.file(file.name, JSON.stringify(content));
+  await open(await files.generateAsync({ type: "arraybuffer" }));
+  assert.match(await listInventory(), /- nothing -$/);
+});

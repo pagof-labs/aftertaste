@@ -15,6 +15,10 @@ class VariableDefinition extends ADBEntityDefinition {
     columns.value = DataTypes.INTEGER;
     // the words for ranges of values: see variable-words.js. The older stories do not have it
     columns.words = DataTypes.ANY;
+    // what the command "inventory" lists after the things, such as "{money} gold coins". The older stories do not have it
+    columns.inventoryText = DataTypes.TEXT;
+    // whether the inventory does not list it when the value is 0
+    columns.hiddenIfZero = DataTypes.BOOLEAN;
     columns.builder_notes = DataTypes.TEXT;
 
     return columns;

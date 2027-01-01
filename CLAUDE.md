@@ -139,6 +139,8 @@ The statuses inherit from the one labelled `initial` of the same entity: directi
   with the same name, which only older stories have, comes first.
 - `score` and `max_score` are rows of `Variable` which every story has: `AdbLoader` adds the missing ones. They cannot be renamed
   or deleted, and can have any value, words and notes.
+- `Variable.inventoryText` is what `inventory` lists after the things, unless `hiddenIfZero` and the value is 0. It is only a
+  text, never a thing: the other commands and `Thing.findAllCarried` ignore it.
 - A random number is kept as the author writes it, e.g. `"random(1, 6)"`, also in the `value` of a condition or of a change: check
   it with `isNumberValid` and read it with `readNumber` (`brew/engine/utils/random-numbers.js`), which rolls each time.
   `story.chance` is rolled once for each command, by `executeInput`. To know if a text has changed compare `fillStableValues`.

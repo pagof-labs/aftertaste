@@ -74,7 +74,7 @@ In a Japanese story, see [Playing in Japanese](JAPANESE.md).
 | Command     | Short form       | What it does                                                             |
 | ----------- | ---------------- | ------------------------------------------------------------------------ |
 | `look`      | `l`              | Describes again the place where you are, and shows its picture           |
-| `inventory` | `i`              | Lists what you own                                                       |
+| `inventory` | `i`              | Lists what you own, and values such as your money                        |
 | `memory`    | `m`              | Lists the texts that you have read. `memory 1` shows the first one again |
 | `score`     |                  | Shows your score and the turns, if the story has a score                 |
 | `stats`     |                  | Shows the actions, the places visited and the time played                |
@@ -344,6 +344,9 @@ with the initial value, which is 0 if you do not choose another one.
 - **Show words instead of the number**: "Add words" in the form of the variable gives words to a range of values, such as "dying"
   from 0 to 20 and "wounded" from 21 to 60. Write `{health:word}` to show them: "You are {health:word} ({health}/100)." An
   empty end of a range means no limit. A value without words shows its number.
+- **List it in the inventory**: write "Text in the inventory" in the form of the variable, such as `{money} gold coins`. The
+  command `inventory` lists it after the things: "You currently own: a lamp, 15 gold coins." You can hide it when the value is 0.
+  It is only a text, so the player cannot drop it, give it or examine it: `drop coins` does not work.
 - **Always show it**: the panel of the story has the three texts of the status line, which the player always sees above the
   picture: on the left, in the center and on the right. For example, `Score: {score}/100`. "Insert variable" writes a name at the
   cursor. If the texts are all empty, there is no status line.

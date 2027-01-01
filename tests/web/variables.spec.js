@@ -658,3 +658,42 @@ test("automatic variables: they are in the folders, and the numbers can have wor
   await game.command("wipe lamp");
   await expect(line).toContainText("evening");
 });
+
+test("inventory text: the author writes it, and the inventory lists it", async ({ builder, page }, testInfo) => {
+  const { modal } = builder;
+  const text = field(modal, "Text in the inventory");
+  const hide = field(modal, "Hide when the value is 0");
+  await builder.edit("tokens", "variable");
+  await expect(hide).toHaveCount(0);
+  await text.fill("{tokns} brass tokens");
+  await expect(modal.getByText("No variable has this name: {tokns}")).toBeVisible();
+  // the old name is right too, because saving changes it
+  await field(modal, "Unique name *").fill("coins");
+  await text.fill("{tokens} brass tokens, {coins}");
+  await expect(modal.getByText("No variable has this name")).toHaveCount(0);
+  await hide.check();
+  await text.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("form.png") });
+  await builder.save();
+
+  const search = builder.folders.getByRole("searchbox");
+  await search.fill("brass tokens");
+  await expect(builder.entity("coins", "variable")).toBeVisible();
+  await search.fill("");
+
+  await builder.edit("coins", "variable");
+  await expect(text).toHaveValue("{coins} brass tokens, {coins}");
+  await expect(hide).toBeChecked();
+  await expect(builder.saveButton()).toBeDisabled();
+  await text.fill("{coins} brass tokens");
+  await field(modal, "Initial value").fill("7");
+  await builder.save();
+
+  const file = await builder.saveZip(testInfo);
+  const game = new GamePage(page);
+  await game.open();
+  await game.chooseStory(file);
+  await game.skipIntro();
+  await game.command("inventory");
+  await expect(page.getByText("7 brass tokens.")).toBeVisible();
+});

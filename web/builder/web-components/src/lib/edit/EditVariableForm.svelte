@@ -6,12 +6,14 @@
 <script>
 import { usesVariable } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
 import {
+  findUnknownPlaceholders,
   isAutomaticVariable,
   isSameVariable,
   isScoreVariable,
   isVariableName,
 } from "../../../../../../aftertaste/brew/engine/utils/variable-names.js";
 import { getWordsError, normalizeWords } from "../../../../../../aftertaste/brew/engine/utils/variable-words.js";
+import { getAutomaticVariables } from "../../../../core/automatic-variables.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 import { liveMode } from "../../../../core/live-mode.svelte.js";
 import ReadOnlyWhileLive from "../ReadOnlyWhileLive.svelte";
@@ -33,12 +35,16 @@ const saved = $derived({
   name: entity?.name ?? "",
   value: entity?.value ?? 0,
   words: entity?.words ?? [],
+  inventoryText: entity?.inventoryText ?? "",
+  hiddenIfZero: entity?.hiddenIfZero ?? false,
   notes: entity?.builder_notes ?? ""
 });
 
 let name = $state("");
 let value = $state(0); // null if the field is empty or wrong
 let words = $state.raw([]);
+let inventoryText = $state("");
+let hiddenIfZero = $state(false);
 let notes = $state("");
 
 // Discard the unsaved changes when the modal closes: the same entity can be opened again
@@ -48,7 +54,7 @@ $effect(() => setupModalReset(() => resetCount++));
 // It changes only when this variable is saved, or when the game changes it
 $effect(() => {
   resetCount;
-  ({ name, value, words, notes } = saved);
+  ({ name, value, words, inventoryText, hiddenIfZero, notes } = saved);
 });
 
 // Every story has the variables of the score, with these names
@@ -58,6 +64,8 @@ const isDirty = $derived(
   name !== saved.name ||
     value !== saved.value ||
     notes !== saved.notes ||
+    inventoryText !== saved.inventoryText ||
+    hiddenIfZero !== saved.hiddenIfZero ||
     JSON.stringify(words) !== JSON.stringify(saved.words)
 );
 const nameError = $derived.by(() => {
@@ -71,6 +79,15 @@ const nameError = $derived.by(() => {
 const isValueValid = $derived(Number.isSafeInteger(value));
 const areWordsValid = $derived(!getWordsError(words));
 const shownName = $derived(nameError ? "name" : name.trim());
+
+// Saving changes the old name in the text, so both are right
+const unknownNames = $derived(
+  findUnknownPlaceholders(inventoryText, [
+    ...variables,
+    ...getAutomaticVariables(),
+    ...[saved.name, name.trim()].filter(Boolean).map((name) => ({ name }))
+  ])
+);
 
 // The command which prints the score. An older story gets it when the variable, or a consequence which changes it, is saved,
 // unless it uses the word for something else
@@ -88,6 +105,8 @@ const handleSave = async (close) => {
     name: name.trim(),
     value,
     words: normalizeWords(words),
+    inventoryText: inventoryText.trim() || null,
+    hiddenIfZero: Boolean(inventoryText.trim()) && hiddenIfZero,
     builder_notes: notes || null
   });
   if (isSaved && close) hideEditModal();
@@ -135,6 +154,31 @@ const handleSave = async (close) => {
           <code>{`{${shownName}:word}`}</code> to show its words{/if}.
         </div>
         <VariableWordsFields {words} onChange={(changed) => (words = changed)} />
+        <div class="form-floating mt-3 mb-2">
+          <input
+            type="text"
+            class="form-control"
+            id="variableInventoryText"
+            bind:value={inventoryText}
+            autocomplete="off"
+            placeholder="Text in the inventory">
+          <label for="variableInventoryText">Text in the inventory</label>
+        </div>
+        {#if unknownNames.length > 0}
+          <div class="small text-warning mb-2">
+            No variable has this name: {unknownNames.map((name) => `{${name}}`).join(", ")}
+          </div>
+        {/if}
+        {#if inventoryText.trim()}
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" id="variableHiddenIfZero" bind:checked={hiddenIfZero}>
+            <label class="form-check-label" for="variableHiddenIfZero">Hide when the value is 0</label>
+          </div>
+        {/if}
+        <div class="small text-muted">
+          The command <code>inventory</code> lists it after the things, for example <code>{`{${shownName}} gold coins`}</code>. It
+          is only a text: the player cannot drop it, give it or examine it.
+        </div>
         {#if isPredefined}
           <div class="small text-muted mt-2">Every story has this variable: it cannot be renamed or deleted.</div>
           {#if isScoreTaken}
