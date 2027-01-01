@@ -7,8 +7,9 @@ import { INITIAL_STATUS, resolveInherited } from "../../../../../../aftertaste/b
  * @param {Object} data - The rows of dataMap, and the story. `characters` are always the written ones, while
  *   `playedCharacters` are those of the game which the builder is showing, if any: they are in the locations instead of the
  *   others, and only then the current statuses are marked. `things` are those which the builder is showing
- * @returns {{ locations: Object[], exits: Object[], startId: string|null }} The ids of the locations are strings, as the
- *   library needs, and their positions are in units of the grid
+ * @returns {{ locations: Object[], exits: Object[], startId: string|null, mainCharacterLocationId: string|null }} The ids of
+ *   the locations are strings, as the library needs, and their positions are in units of the grid. `startId` is where the
+ *   main character is in the written story, and `mainCharacterLocationId` where they are now, also in a game
  */
 export function createStoryMap({ story, locations, locationStatuses, directions, words, characters, playedCharacters = null, things = [] }) {
   const positions = story?.locationPositions ?? {};
@@ -104,6 +105,14 @@ export function createStoryMap({ story, locations, locationStatuses, directions,
     // a direction can have only a verb or a feedback
     .filter(({ from, to }) => known.has(from) && known.has(to));
 
-  const startId = String(characters.find(isMain)?.LocationId);
-  return { locations: shown, exits, startId: known.has(startId) ? startId : null };
+  const findMainLocationId = (rows) => {
+    const id = String(rows.find(isMain)?.LocationId);
+    return known.has(id) ? id : null;
+  };
+  return {
+    locations: shown,
+    exits,
+    startId: findMainLocationId(characters),
+    mainCharacterLocationId: findMainLocationId(playedCharacters ?? characters),
+  };
 }

@@ -704,8 +704,8 @@ async function handleDragStop({ nodes: dragged }) {
         <ControlButton onclick={fitLayer} title="Fit Layer" aria-label="Fit Layer"><i class="bi bi-suit-diamond layer-icon"></i></ControlButton>
         <!-- The icon is that of EntityIcon, without its margin. In a debugging session, it goes where the game is -->
         <ControlButton
-          onclick={() => focus(map.startId)}
-          disabled={map.startId === null}
+          onclick={() => focus(map.mainCharacterLocationId)}
+          disabled={map.mainCharacterLocationId === null}
           title="Center on Main Character"
           aria-label="Center on Main Character"><i class="bi bi-person-arms-up" aria-hidden="true"></i></ControlButton
         >

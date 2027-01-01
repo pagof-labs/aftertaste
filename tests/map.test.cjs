@@ -355,6 +355,7 @@ test("the map of a story has its locations and exits, without inventories and di
       { from: "1", status: 11, direction: "east", to: "2", verb: null },
     ],
     startId: "2",
+    mainCharacterLocationId: "2",
   });
 });
 
@@ -486,6 +487,7 @@ test("while a game is shown the map has its characters and the current statuses,
     playedCharacters: [{ id: 30, name: "hero", LocationId: 2 }],
   });
   assert.equal(map.startId, "1");
+  assert.equal(map.mainCharacterLocationId, "2");
   assert.deepEqual(
     map.locations.map(({ characters }) => characters.map(({ name }) => name)),
     [[], ["hero"]],

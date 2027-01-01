@@ -68,6 +68,39 @@ test("the open forms follow the game, and nothing can be changed", async ({ buil
   await game.command("look");
 });
 
+test("the builder notes are only a text, shown if there are some", async ({ builder, context }) => {
+  const { modal } = builder;
+  const NOTES = "To do:\n- a <b>better</b> description";
+  const field = modal.getByRole("textbox", { name: "Builder notes" });
+  const text = modal.getByRole("group", { name: "Builder notes" });
+  await builder.start("test.zip");
+  await builder.openFolders();
+  await builder.edit("garden");
+  await expect(text).toHaveCount(0);
+  await field.fill(NOTES);
+  await builder.save();
+
+  await builder.menu("Story", "Debug");
+  const opening = context.waitForEvent("page");
+  await builder.page.getByRole("button", { name: "Start debugging" }).click();
+  const game = new GamePage(await opening);
+  await game.waitForPrompt();
+  await builder.openFolders();
+  await builder.edit("garden");
+  await expect(text).toContainText(NOTES, { useInnerText: true });
+  await expect(field).toHaveCount(0);
+  await builder.close();
+  await builder.edit("toolshed");
+  await expect(modal.getByLabel("Location status")).toBeDisabled();
+  await expect(text).toHaveCount(0);
+  await expect(field).toHaveCount(0);
+
+  // the open form has the field again when the game ends
+  await game.page.close();
+  await expect(field).toBeEnabled();
+  await expect(text).toHaveCount(0);
+});
+
 test("a form which is open when the game ends goes back to the written story", async ({ builder, context }) => {
   const game = await debug(builder, context);
   await game.command("open door");
@@ -206,6 +239,13 @@ test("the map follows the main character", async ({ builder, context }) => {
   await page.getByRole("button", { name: "Layer below" }).click();
   await game.command("look");
   await expect(layer).toHaveText("Layer 0");
+
+  // the button goes where the character is in the game, not in the written story
+  await page.getByRole("button", { name: "Center on Main Character" }).click();
+  await expect(node("landing").locator(".flash")).toBeAttached();
+  await expect(layer).toHaveText("Layer 1");
+  await expectCentered("landing");
+  await expect(page.locator(".flash")).toHaveCount(0);
 
   // with the map hidden, it goes there when it is opened
   await page.getByRole("tab", { name: "story entity folders" }).click();

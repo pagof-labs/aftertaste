@@ -16,7 +16,12 @@ are summarized.
 - Builder: "This word is a synonym of" replaces "Canonical" in the form of a word, and can have more names.
 - Builder: each preference has a note which explains it.
 - Builder: the folders of a new story are no longer inside a folder called "story".
+- Builder: while debugging, the builder notes are shown as read-only text in a box, and only if there are some.
 - Builder: the statuses in the forms are closed, and slide open while the mouse is over them or a section is open.
+
+### Fixed
+
+- Builder: while debugging, "Center on Main Character" goes where the character is in the game, not in the written story.
 
 ## [2.6.1] - 2026-12-31
 
