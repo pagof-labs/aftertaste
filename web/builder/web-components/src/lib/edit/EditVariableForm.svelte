@@ -4,10 +4,8 @@
 }}" />
 
 <script>
-import { consequenceTypes } from "../../../../../../aftertaste/brew/engine/adb/consequence-types.js";
 import { usesVariable } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
 import {
-  hasPlaceholder,
   isAutomaticVariable,
   isSameVariable,
   isScoreVariable,
@@ -20,8 +18,8 @@ import ReadOnlyWhileLive from "../ReadOnlyWhileLive.svelte";
 import { hideEditModal } from "../utils.js";
 import BuilderNotesField from "./BuilderNotesField.svelte";
 import EditFormHeader from "./EditFormHeader.svelte";
-import EntityLinks from "./EntityLinks.svelte";
 import { setupModalReset } from "./form-utils.js";
+import VariableUsers from "./VariableUsers.svelte";
 import VariableWordsFields from "./VariableWordsFields.svelte";
 
 let {
@@ -53,6 +51,9 @@ $effect(() => {
   ({ name, value, words, notes } = saved);
 });
 
+// Every story has the variables of the score, with these names
+const isPredefined = $derived(Boolean(entity?.id) && isScoreVariable(saved.name));
+
 const isDirty = $derived(
   name !== saved.name ||
     value !== saved.value ||
@@ -71,38 +72,14 @@ const isValueValid = $derived(Number.isSafeInteger(value));
 const areWordsValid = $derived(!getWordsError(words));
 const shownName = $derived(nameError ? "name" : name.trim());
 
-// The command which prints the score. An older story gets it when the variable is saved, unless it uses the word for something else
+// The command which prints the score. An older story gets it when the variable, or a consequence which changes it, is saved,
+// unless it uses the word for something else
 const scoreWords = $derived((dataMap.get("word") ?? []).filter(({ text }) => text === "score"));
 const isScoreTaken = $derived(scoreWords.length > 0 && !scoreWords.some(({ type }) => type === "command"));
 
 // while the builder shows a game, the value is the one of the game
 const initialValue = $derived(
   liveMode.isOn ? liveMode.getWritten("variable")?.find(({ id }) => id === entity?.id)?.value : undefined
-);
-
-// The entities whose consequences change this variable, or have a condition on it
-const OWNERS = { location: "LocationId", thing: "ThingId", character: "CharacterId" };
-const users = $derived(
-  Object.entries(OWNERS)
-    .map(([type, ownerId]) => {
-      const statusIds = new Set(
-        consequenceTypes
-          .filter(({ owner }) => owner === type)
-          .flatMap((consequence) =>
-            (dataMap.get(consequence.type) ?? [])
-              .filter((row) => usesVariable(row, entity?.id))
-              .map((row) => row[consequence.ownerColumn])
-          )
-      );
-      const ids = new Set((dataMap.get(`${type}-status`) ?? []).filter(({ id }) => statusIds.has(id)).map((s) => s[ownerId]));
-      return { type, entities: (dataMap.get(type) ?? []).filter(({ id }) => ids.has(id)) };
-    })
-    .filter(({ entities }) => entities.length > 0)
-);
-
-const isInStatusLine = $derived(
-  entity?.id != null &&
-    Object.values(dataMap.get("story")?.statusLine ?? {}).some((text) => hasPlaceholder(text, entity.name))
 );
 
 const handleSave = async (close) => {
@@ -119,7 +96,7 @@ const handleSave = async (close) => {
 
 <div class="container-fluid bwc-edit-form">
   <div class="row pt-2">
-    <EditFormHeader {entity} type="variable" {isDirty} isValid={!nameError && isValueValid && areWordsValid} onSave={handleSave} />
+    <EditFormHeader {entity} type="variable" {isDirty} isDeletable={!isPredefined} isValid={!nameError && isValueValid && areWordsValid} onSave={handleSave} />
     <ReadOnlyWhileLive>
       <div class="col-12">
         <div class="form-floating mb-2">
@@ -130,6 +107,7 @@ const handleSave = async (close) => {
             bind:value={name}
             autocomplete="off"
             placeholder="Name"
+            disabled={isPredefined}
             required>
           <label for="variableName">Unique name <span class="text-danger">*</span></label>
           {#if isDirty && nameError}
@@ -157,15 +135,17 @@ const handleSave = async (close) => {
           <code>{`{${shownName}:word}`}</code> to show its words{/if}.
         </div>
         <VariableWordsFields {words} onChange={(changed) => (words = changed)} />
-        {#if isScoreVariable(name.trim())}
+        {#if isPredefined}
+          <div class="small text-muted mt-2">Every story has this variable: it cannot be renamed or deleted.</div>
           {#if isScoreTaken}
             <div class="small text-warning mt-2">
               This story uses the word "score" for something else, so the player cannot type it to know the score.
             </div>
           {:else}
             <div class="small text-muted mt-2">
-              The command <code>score</code> of the player shows the values of <code>score</code> and <code>max_score</code>.
-              {#if scoreWords.length === 0}This story does not have it yet: it is added when you save this variable.{/if}
+              The command <code>score</code> of the player shows the values of <code>score</code> and <code>max_score</code>, which
+              is not shown if it is 0.
+              {#if scoreWords.length === 0}This story does not have it yet: it is added when you save this variable, or a consequence which changes it.{/if}
             </div>
           {/if}
         {/if}
@@ -173,14 +153,7 @@ const handleSave = async (close) => {
       <BuilderNotesField id="variableNotes" bind:value={notes} />
     </ReadOnlyWhileLive>
     {#if entity?.id}
-      {#each users as { type, entities } (type)}
-        <EntityLinks title="Used by the {type}s" {type} {entities} {openEntity} />
-      {:else}
-        <div class="small text-muted mt-2">No consequence uses this variable</div>
-      {/each}
-      {#if isInStatusLine}
-        <div class="small text-muted mt-2">Used by the status line of the story</div>
-      {/if}
+      <VariableUsers name={entity.name} isUser={(row) => usesVariable(row, entity.id)} {openEntity} />
     {/if}
   </div>
 </div>

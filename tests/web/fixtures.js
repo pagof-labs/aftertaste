@@ -243,6 +243,7 @@ class BuilderPage {
       word: ["chat-dots"],
       "text-group": ["card-text"],
       variable: ["123"],
+      "automatic-variable": ["cpu"],
     };
     const defaultTypes = ["garden", "toolshed"].includes(name) ? ["location"] : ["location", "thing", "character"];
     const icons = (type ? [type] : defaultTypes).flatMap((other) => ICONS[other]);

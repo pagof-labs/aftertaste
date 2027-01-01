@@ -9,7 +9,8 @@ const { deltas } = require("../../../../../core/deltas");
 const { consequenceTypes } = require("../../../adb/consequence-types");
 const { checkRules } = require("../../../adb/rule-types");
 const { normalizeStatusLine } = require("../../../utils/status-line");
-const { getWordsError } = require("../../../utils/variable-words");
+const { SCORE_VARIABLES, isSameVariable } = require("../../../utils/variable-names");
+const { getWordsError, normalizeAutomaticWords } = require("../../../utils/variable-words");
 
 class AdbLoader {
   constructor() {
@@ -44,6 +45,7 @@ class AdbLoader {
       ADB.rebuildIndexes();
       this._checkRules();
       this._normalizeConsequences();
+      this._addScoreVariables();
       
       // Ensure EntityFolder instances exist for all folder paths used by folderable entities
       this._ensureEntityFolders();
@@ -74,6 +76,7 @@ class AdbLoader {
         )
       );
       story.statusLine = normalizeStatusLine(saveInfo.statusLine);
+      story.automaticWords = normalizeAutomaticWords(saveInfo.automaticWords);
       
       // Set introId if present
       if (saveInfo.introId != null) {
@@ -259,6 +262,16 @@ class AdbLoader {
           row.afterVisibility = null;
         }
       }
+    }
+  }
+
+  /** All the stories have the variables of the score, also the new ones and those saved before these were predefined */
+  _addScoreVariables() {
+    const { Variable } = require("../../../adb/entities/variable");
+    for (const name of Object.values(SCORE_VARIABLES)) {
+      if (Variable.findAll().some((variable) => isSameVariable(variable.name, name))) continue;
+      // not with create(), which would record a change of the game: the saved games must not have the initial value
+      ADB.insert("Variable", Object.assign(new Variable(), { name, value: 0, words: null, builder_notes: null }));
     }
   }
 

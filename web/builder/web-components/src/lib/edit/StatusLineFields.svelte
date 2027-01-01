@@ -90,8 +90,11 @@ const insertVariable = async (event) => {
         {/each}
         {#if automaticVariables.length > 0}
           <optgroup label="Automatic">
-            {#each automaticVariables as { name } (name)}
+            {#each automaticVariables as { name, words } (name)}
               <option value={name}>{name}</option>
+              {#if words?.length > 0}
+                <option value="{name}:word">{name}:word</option>
+              {/if}
             {/each}
           </optgroup>
         {/if}

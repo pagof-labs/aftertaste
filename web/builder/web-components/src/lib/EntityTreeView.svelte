@@ -4,6 +4,7 @@
 }}" />
 
 <script>
+import { getAutomaticVariables } from "../../../core/automatic-variables.js";
 import { liveMode } from "../../../core/live-mode.svelte.js";
 import { dataMap } from "../../../core/db/data-map.svelte.js";
 import { saveChanges } from "../../../core/entities/entity-utils.js";
@@ -35,6 +36,8 @@ const charactersArray = $derived(Array.isArray(characters) ? characters : []);
 const wordsArray = $derived(Array.isArray(words) ? words : []);
 const textGroupsArray = $derived(Array.isArray(textGroups) ? textGroups : []);
 const variablesArray = $derived(Array.isArray(variables) ? variables : []);
+// They are not entities, and their names are their ids
+const automaticVariables = $derived(getAutomaticVariables().map((variable) => ({ id: variable.name, ...variable })));
 const entityFoldersArray = $derived(Array.isArray(entityFolders) ? entityFolders : []);
 
 // Preference for showing inventory locations
@@ -106,6 +109,7 @@ const found = $derived.by(() => {
     words: wordsArray.filter(wordFilter),
     textGroups: textGroupsArray,
     variables: variablesArray,
+    automaticVariables,
     locationStatuses: dataMap.get("location-status"),
     thingStatuses: dataMap.get("thing-status"),
     characterStatuses: dataMap.get("character-status"),
@@ -138,6 +142,7 @@ const shownCharacters = $derived(filterFound("character", charactersArray));
 const shownWords = $derived(filterFound("word", wordsArray));
 const shownTextGroups = $derived(filterFound("text-group", textGroupsArray));
 const shownVariables = $derived(filterFound("variable", variablesArray));
+const shownAutomaticVariables = $derived(filterFound("automatic-variable", automaticVariables));
 
 // Drag and drop state
 let dragOverFolderPath = $state(null);
@@ -249,7 +254,8 @@ const entitiesWithoutFolders = $derived.by(() => {
     characters: shownCharacters.filter(e => !e.folder || e.folder.trim() === ""),
     words: shownWords,
     textGroups: shownTextGroups,
-    variables: shownVariables
+    variables: shownVariables,
+    automaticVariables: shownAutomaticVariables
   };
 });
 
@@ -285,6 +291,10 @@ const textgroupEdit = (entity) => {
 
 const variableEdit = (entity) => {
   edit(entity.name, "variable", entity);
+};
+
+const automaticVariableEdit = (entity) => {
+  edit(entity.name, "automatic variable", entity);
 };
 
 // Add handlers - create new entities with folder set. They end the search, which could hide the new entity
@@ -1128,12 +1138,15 @@ async function moveFolder(entityFolder, oldPath, newPath, { operations = [], err
               </div>
             {/if}
 
-            {#if entitiesWithoutFolders.variables.length > 0}
+            {#if entitiesWithoutFolders.variables.length + entitiesWithoutFolders.automaticVariables.length > 0}
               <div class="entity-section">
                 <div class="section-label">Variables</div>
                 <div class="d-flex flex-wrap">
                   {#each sortEntities(entitiesWithoutFolders.variables) as entity (entity.id)}
                     <EntityButton {entity} onclick={variableEdit} entityType="variable" />
+                  {/each}
+                  {#each entitiesWithoutFolders.automaticVariables as entity (entity.id)}
+                    <EntityButton {entity} onclick={automaticVariableEdit} entityType="automatic-variable" title="automatic variable" />
                   {/each}
                 </div>
               </div>

@@ -6,6 +6,7 @@
 <script>
 import { saveChanges, saveEntity } from "../../../../core/entities/entity-utils.js";
 import EntityIcon from "../EntityIcon.svelte";
+import EditAutomaticVariableForm from "./EditAutomaticVariableForm.svelte";
 import { mapFocus } from "../map/map-focus.svelte.js";
 import { getHiddenLocationIds } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
 import { getWordRows, hideEditModal, isMainCharacter, setEditModalSize } from "../utils.js";
@@ -57,6 +58,7 @@ function modalSizeClass(type) {
         return 'lg';
       case 'word':
       case 'variable':
+      case 'automatic variable':
         return 'sm';
       default:
         return 'md';
@@ -174,6 +176,8 @@ function showOnMap() {
         {variables}
         save={(data) => saveEntity("variable", data)}
         openEntity={openInstead}></bwc-edit-variable-form>
+    {:else if type === 'automatic variable'}
+      <EditAutomaticVariableForm name={current?.name ?? ""} openEntity={openInstead} />
     {:else}
       {JSON.stringify(current)}
     {/if}

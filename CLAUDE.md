@@ -86,6 +86,10 @@ A story zip has exactly one root folder, containing `adb.type`, `story.json` and
 `statusLine` is another optional node: `{ left?, center?, right? }`, the texts which the game always shows above the picture. Read it
 with `normalizeStatusLine` (`brew/engine/utils/status-line.js`), and replace it, never change it.
 
+`automaticWords` is another optional node: `{ turns?, chance? }`, the words of the automatic variables. Read it with
+`normalizeAutomaticWords` (`brew/engine/utils/variable-words.js`), and replace it, never change it. The `set-automatic-words`
+operation of `save-changes` changes it.
+
 The bundled stories in `resources/brew/stories/` are edited and saved in the builder. Zips are gitignored except the `test*` ones of that folder.
 
 The reserved words shared by all stories are in `resources/brew/reserved.json`, fetched when the engine starts and loaded by `archiving/loader/reserved-words.js`. In the `japanese` part, `aliases` are additional synonyms of an English word. A saved story contains its own copy of the reserved words: `create-new-story` adds them, and changing the locale adds the missing ones.
@@ -133,6 +137,8 @@ The statuses inherit from the one labelled `initial` of the same entity: directi
 - The automatic variables, `location`, `turns` and `chance`, are not rows of `Variable`: `story-texts.js` computes them for the texts, and
   each one is a type of condition. The page reads them from `web/builder/core/automatic-variables.js`. A variable of the story
   with the same name, which only older stories have, comes first.
+- `score` and `max_score` are rows of `Variable` which every story has: `AdbLoader` adds the missing ones. They cannot be renamed
+  or deleted, and can have any value, words and notes.
 - A random number is kept as the author writes it, e.g. `"random(1, 6)"`, also in the `value` of a condition or of a change: check
   it with `isNumberValid` and read it with `readNumber` (`brew/engine/utils/random-numbers.js`), which rolls each time.
   `story.chance` is rolled once for each command, by `executeInput`. To know if a text has changed compare `fillStableValues`.

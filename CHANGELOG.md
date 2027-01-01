@@ -9,9 +9,12 @@ are summarized.
 ### Added
 
 - Builder: a folder dropped on "other entities" or on the background is no longer inside another one.
+- Builder: the automatic variables `location`, `turns` and `chance` are in the folders, with "other entities".
+- The automatic variables `turns` and `chance` can have words, such as `{turns:word}`.
 
 ### Changed
 
+- Every story has the variables `score` and `max_score`, which cannot be renamed or deleted. A maximum of 0 is not shown.
 - Builder: the borders of the buttons are brighter.
 - Builder: "You have unsaved changes" is yellow, as the other warnings.
 - Builder: a new possibility shows a hint above its buttons, instead of an error on the action.

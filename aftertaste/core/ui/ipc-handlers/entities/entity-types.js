@@ -454,6 +454,11 @@ function createConsequenceType({ owner, ownerColumn, supplement, target }) {
           ]
         : []),
     ],
+    afterSave({ row, changed }) {
+      // an older story does not have the command which prints the score
+      const variable = target === "variable" && Variable.findById(row.VariableId);
+      if (variable && isScoreVariable(variable.name)) addReservedWords(SCORE_WORDS, { changed });
+    },
     deletable: true,
   };
 }
@@ -498,6 +503,7 @@ const variable = {
     if (wordsError) throw new Error(wordsError);
     if (data.words) data = { ...data, words: normalizeWords(data.words) };
     if (row && (data.name === undefined || data.name === row.name)) return data;
+    if (row && isScoreVariable(row.name)) throw new Error(`"${row.name}" is a predefined variable: it cannot be renamed`);
     const name = (data.name ?? "").trim();
     if (!name) throw new Error("missing name");
     if (!isVariableName(name)) throw new Error("the name of a variable can only have letters, digits and _");
@@ -523,7 +529,10 @@ const variable = {
     if (JSON.stringify(statusLine) !== JSON.stringify(story.statusLine)) story.statusLine = statusLine;
   },
   deletable: true,
-  beforeDelete: ({ id, name }) => checkUnused(name, (row) => usesVariable(row, id)),
+  beforeDelete({ id, name }) {
+    if (isScoreVariable(name)) throw new Error(`"${name}" is a predefined variable: it cannot be deleted`);
+    checkUnused(name, (row) => usesVariable(row, id));
+  },
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////

@@ -235,8 +235,8 @@ The last tab of the builder shows all the locations and their exits. Click the n
 
 When a story is loaded, the map shows the location of the main character in the center. The buttons at the top right, under
 those of the layers, zoom, fit in the window all the visible layers or only the current one, and go back to the location of
-the main character. The last one searches the locations, the things and the characters by their names, notes and the texts of
-their statuses: click on a result to go to its location or to edit it. The story `test-map.zip` has an example of each kind of exit.
+the main character. The last one searches the locations, the things and the characters by their names, notes, the texts of
+their statuses and the variables in their conditions: click on a result to go to its location or to edit it. The story `test-map.zip` has an example of each kind of exit.
 
 ## Actions and consequences
 
@@ -364,6 +364,9 @@ change them:
   condition does not count the action which is being done, but the texts printed after it do.
 - `chance` is a random number from 1 to 60, new for each command: see [Random numbers](#random-numbers).
 
+In the builder they are in "other entities", after the other variables. `turns` and `chance` can have words for ranges of values,
+as the other variables: for example, with "morning" from 0 to 20 and "evening" from 21, `{turns:word}` shows the time of the day.
+
 You cannot give these names to a variable. An older story which already has one keeps it, instead of the automatic one.
 
 ### Random numbers
@@ -383,8 +386,12 @@ results with the same probability, use the conditions "at most 20", "at least 21
 ### Score
 
 The command `score` prints the variable `score`, the maximum if there is a variable `max_score`, and the turns: "Your score is 25
-out of 100, in 12 turns.". They are normal variables: create them, and change `score` with the consequences. An older story gets
-the command when you save one of them, unless it already uses the word `score` for something else: the form of the variable says so.
+out of 100, in 12 turns.". Every story has these two variables, which cannot be renamed or deleted. You can change their initial
+values, words and notes, and change `score` with the consequences. A maximum of 0 is not shown. If both are 0 and no
+consequence changes `score`, the game answers that the story has no score.
+
+An older story gets the command when you save one of them, or a consequence which changes it, unless it already uses the word
+`score` for something else: the form of the variable says so.
 
 ## Conditions
 

@@ -18,7 +18,7 @@ test("variables: one is created, renamed and deleted from the folders", async ({
     await expect(modal.locator(".invalid-feedback")).toBeVisible();
     await expect(builder.saveButton()).toBeDisabled();
   }
-  await field(modal, "Unique name *").fill("score");
+  await field(modal, "Unique name *").fill("points");
   await field(modal, "Initial value").fill("1.5");
   await expect(builder.saveButton()).toBeDisabled();
   await field(modal, "Initial value").fill("-3");
@@ -26,13 +26,13 @@ test("variables: one is created, renamed and deleted from the folders", async ({
   await expect(builder.saveButton("Save and continue")).toBeDisabled();
   await field(modal, "Builder notes").fill("Only a test.");
   await builder.save();
-  await builder.edit("score", "variable");
+  await builder.edit("points", "variable");
   await expect(field(modal, "Initial value")).toHaveValue("-3");
   await expect(field(modal, "Builder notes")).toHaveValue("Only a test.");
-  dialogs.expect(/delete the variable "score"/);
+  dialogs.expect(/delete the variable "points"/);
   await button(modal, "Delete").click();
   await expect(modal).toBeHidden();
-  await expect(builder.entity("score", "variable")).toHaveCount(0);
+  await expect(builder.entity("points", "variable")).toHaveCount(0);
 
   // the texts follow the name
   await builder.edit("tokens", "variable");
@@ -313,8 +313,11 @@ test("automatic variables: they are in the conditions, in the status line and in
   await field(modal, "Unique name *").fill("Turns");
   await expect(modal.getByText("This is an automatic variable")).toBeVisible();
   await expect(builder.saveButton()).toBeDisabled();
-  await field(modal, "Unique name *").fill("score");
+  await field(modal, "Unique name *").fill("lives");
+  await builder.save();
+  await builder.edit("score", "variable");
   await expect(modal.getByText("The command score of the player")).toBeVisible();
+  await field(modal, "Initial value").fill("5");
   await builder.save();
 
   await builder.edit("chest");
@@ -380,7 +383,7 @@ test("automatic variables: they are in the conditions, in the status line and in
   await expect(game.page.getByRole("status", { name: "Status line" }).locator("span").first()).toHaveText("Turns: 1");
   await page.screenshot({ path: testInfo.outputPath("automatic-debugger.png") });
   expect(await game.command("push chest")).toContain("Pushed.");
-  expect(await game.command("score")).toContain("Your score is 0, in 2 turns.");
+  expect(await game.command("score")).toContain("Your score is 5, in 2 turns.");
 });
 
 test("random numbers: they are in the conditions and in the values, and the chance is in the debugger", async ({ builder, page, context }, testInfo) => {
@@ -487,4 +490,71 @@ test("words: the author writes them for the values, and the game shows them", as
   await expect(line).toContainText("Tokens: a few");
   await game.command("wipe lamp");
   await expect(line).toContainText("Tokens: many");
+});
+
+test("variables: those of the score cannot be renamed or deleted", async ({ builder }) => {
+  const { modal } = builder;
+  for (const name of ["score", "max_score"]) {
+    await builder.edit(name, "variable");
+    await expect(field(modal, "Unique name *")).toBeDisabled();
+    await expect(button(modal, "Delete")).toHaveCount(0);
+    await field(modal, "Initial value").fill("10");
+    await field(modal, "Builder notes").fill("Mine.");
+    await builder.save();
+    await builder.edit(name, "variable");
+    await expect(field(modal, "Initial value")).toHaveValue("10");
+    await builder.close();
+  }
+  await builder.edit("tokens", "variable");
+  await expect(button(modal, "Delete")).toBeVisible();
+  await builder.close();
+});
+
+test("automatic variables: they are in the folders, and the numbers can have words", async ({ builder, page }, testInfo) => {
+  const { storyForm, modal } = builder;
+  await expect(builder.entity("chance", "automatic-variable")).toBeVisible();
+  await builder.edit("location", "automatic-variable");
+  await expect(modal.getByText("The name of the place where the main character is.")).toBeVisible();
+  await expect(button(modal, "Add words")).toHaveCount(0);
+  await builder.close();
+
+  await builder.edit("turns", "automatic-variable");
+  await expect(button(modal, "Delete")).toHaveCount(0);
+  await expect(builder.saveButton()).toBeDisabled();
+  for (const [index, to, text] of [
+    [1, "0", "morning"],
+    [2, "", "evening"],
+  ]) {
+    await button(modal, "Add words").click();
+    const row = modal.getByRole("group", { name: `Words ${index}`, exact: true });
+    await field(row, "To").fill(to);
+    await field(row, "Words").fill(text);
+  }
+  await page.screenshot({ path: testInfo.outputPath("form.png") });
+  await builder.save();
+  await page.screenshot({ path: testInfo.outputPath("folders.png") });
+
+  const search = builder.folders.getByRole("searchbox");
+  await search.fill("evening");
+  await expect(builder.entity("turns", "automatic-variable")).toBeVisible();
+  await expect(builder.entity("chance", "automatic-variable")).toHaveCount(0);
+  await search.fill("");
+
+  await builder.openStoryForm();
+  await field(storyForm, "Insert variable").selectOption("turns:word");
+  await expect(storyForm.getByRole("group", { name: "Preview of the status line" })).toContainText("morning");
+  await builder.saveStoryForm();
+  await builder.edit("turns", "automatic-variable");
+  await expect(modal.getByText("Used by the status line of the story")).toBeVisible();
+  await builder.close();
+
+  const file = await builder.saveZip(testInfo);
+  const game = new GamePage(page);
+  await game.open();
+  await game.chooseStory(file);
+  await game.skipIntro();
+  const line = page.getByRole("status", { name: "Status line" });
+  await expect(line).toContainText("morning");
+  await game.command("wipe lamp");
+  await expect(line).toContainText("evening");
 });

@@ -2,6 +2,9 @@
 // variable: null, or a list of ranges `{ from, to, text }` with both ends included, where a null end has no limit. Shared by the
 // worker and the page. The steps of undo share the lists: replace them, never change them
 
+/** The automatic variables which can have words, because they are numbers: they are in `automaticWords` of the story */
+const AUTOMATIC_WITH_WORDS = Object.freeze(["turns", "chance"]);
+
 const start = ({ from }) => from ?? -Infinity;
 const end = ({ to }) => to ?? Infinity;
 // not with a subtraction: two infinite numbers would give NaN
@@ -39,6 +42,17 @@ function getWordsError(words) {
 const normalizeWords = (words) =>
   words?.length > 0 ? sortRanges(words.map(({ from, to, text }) => ({ from, to, text: text.trim() }))) : null;
 
+/**
+ * The words of the automatic variables, by name, without those which have none. Wrong ones are the same as missing ones
+ * @returns {{ turns?: Object[], chance?: Object[] }}
+ */
+const normalizeAutomaticWords = (value) =>
+  Object.fromEntries(
+    AUTOMATIC_WITH_WORDS.map((name) => [name, getWordsError(value?.[name]) ? null : normalizeWords(value?.[name])]).filter(
+      ([, words]) => words,
+    ),
+  );
+
 /** The ranges without words between those which have them. The words must be right */
 function findGaps(words) {
   const sorted = sortRanges(words ?? []);
@@ -48,8 +62,10 @@ function findGaps(words) {
     .filter(({ from, to }) => from <= to);
 }
 
+exports.AUTOMATIC_WITH_WORDS = AUTOMATIC_WITH_WORDS;
 exports.findWords = findWords;
 exports.describeRange = describeRange;
 exports.getWordsError = getWordsError;
 exports.normalizeWords = normalizeWords;
+exports.normalizeAutomaticWords = normalizeAutomaticWords;
 exports.findGaps = findGaps;

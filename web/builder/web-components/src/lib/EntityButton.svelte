@@ -2,6 +2,7 @@
 import EntityIcon from "./EntityIcon.svelte";
 import { dataMap } from "../../../core/db/data-map.svelte.js";
 import { isMainCharacter } from "./utils.js";
+import { isScoreVariable } from "../../../../../aftertaste/brew/engine/utils/variable-names.js";
 
 let {
   entity,
@@ -14,6 +15,11 @@ let {
 } = $props();
 
 const stateTitle = $derived(entity.reserved ? 'reserved word' : (entity.protected ? 'protected entity' : null));
+
+// The variables which every story has
+const isPredefined = $derived(
+  entityType === "automatic-variable" || (entityType === "variable" && isScoreVariable(entity.name ?? ""))
+);
 
 const displayLabel = $derived(typeof label === 'function' ? label(entity) : label);
 const handleClick = () => {
@@ -93,10 +99,18 @@ function handleDrag() {
         --dark: 10%;
     }
 
-    .btn-entity[data-type="variable"] { /* green */
+    .btn-entity[data-type="variable"],
+    .btn-entity[data-type="automatic-variable"] { /* green */
         --hue: 150;
-        --saturation: 60%;
-        --light: 65%;
+        --saturation: 75%;
+        --light: 72%;
+        --dark: 14%;
+    }
+
+    /* the same green, duller */
+    .btn-entity.predefined {
+        --saturation: 25%;
+        --light: 56%;
         --dark: 10%;
     }
 
@@ -136,7 +150,7 @@ function handleDrag() {
     }
 </style>
 <button 
-  class="btn btn-sm btn-dark btn-entity {entity.reserved ? 'reserved' : (entity.protected ? 'protected' : '')} {isDragging ? 'dragging' : ''}"
+  class="btn btn-sm btn-dark btn-entity {entity.reserved ? 'reserved' : (entity.protected ? 'protected' : '')} {isPredefined ? 'predefined' : ''} {isDragging ? 'dragging' : ''}"
   data-id={entity.id}
   data-type={entityType}
   draggable={draggable && entityType && ['location', 'thing', 'character'].includes(entityType)}

@@ -105,6 +105,8 @@ class Story {
   locationPositions = {};
   // The texts which are always visible in the game, by part: see status-line.js. Replace it, never change it
   statusLine = {};
+  // The words of the automatic variables, by name: see variable-words.js. Replace it, never change it
+  automaticWords = {};
   // The automatic variable: a new number for each command. It is not saved, because loading a game is a command too
   chance = rollChance();
   _stats;
@@ -121,6 +123,7 @@ class Story {
     this.folderExpansion = {};
     this.locationPositions = {};
     this.statusLine = {};
+    this.automaticWords = {};
     this._stats = new StoryStats();
   }
 
@@ -200,8 +203,19 @@ class Story {
 
   /** What the builder shows of the story, besides its entities */
   getInfo() {
-    const { descriptor, introId, intro, locale, mainCharacterName, folderExpansion, locationPositions, statusLine } = this;
-    return { descriptor, introId, intro, locale, mainCharacterName, folderExpansion, locationPositions, statusLine };
+    const { descriptor, introId, intro, locale, mainCharacterName } = this;
+    const { folderExpansion, locationPositions, statusLine, automaticWords } = this;
+    return {
+      descriptor,
+      introId,
+      intro,
+      locale,
+      mainCharacterName,
+      folderExpansion,
+      locationPositions,
+      statusLine,
+      automaticWords,
+    };
   }
 
   saveInfo() {
@@ -215,7 +229,8 @@ class Story {
       this.mainCharacterName,
       optional(this.folderExpansion),
       optional(this.locationPositions),
-      optional(this.statusLine)
+      optional(this.statusLine),
+      optional(this.automaticWords)
     );
   }
 }

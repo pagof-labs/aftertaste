@@ -10,6 +10,7 @@ let {
   isDirty = false,
   isValid = true,
   isProtected = false,
+  isDeletable = true, // false for what every story has: there is no button to delete it
   deletedIds = [entity?.id], // what is deleted with the button: a word can have more rows
   modalId = "editModalCanvas",
   actionsId = "editFormActions", // the element of the header of the modal where the buttons go
@@ -112,7 +113,7 @@ const inModalHeader = (node) => {
     <div class="edit-form-actions" {@attach inModalHeader}>
         {#if !liveMode.isOn}
         <div class="d-flex justify-content-end gap-2">
-            {#if entity?.id}
+            {#if entity?.id && isDeletable}
             <button 
                 type="button" 
                 class="btn btn-sm btn-danger" 

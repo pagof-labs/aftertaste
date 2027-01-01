@@ -7,6 +7,7 @@ const ICONS = {
   word: "chat-dots",
   "text-group": "card-text",
   variable: "123",
+  "automatic-variable": "cpu",
 };
 
 // The type can have spaces instead of dashes, as in the modal of the forms

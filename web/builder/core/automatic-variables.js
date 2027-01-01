@@ -6,7 +6,7 @@ import { liveMode } from "./live-mode.svelte.js";
 export const getAutomaticNames = () =>
   AUTOMATIC_VARIABLES.filter((name) => !(dataMap.get("variable") ?? []).some((other) => isSameVariable(other.name, name)));
 
-/** With their values: those of the game in the live mode, otherwise those at the start of the story. It is reactive */
+/** With their words and their values: those of the game in the live mode, otherwise those at the start of the story. It is reactive */
 export function getAutomaticVariables() {
   const mainCharacterName = dataMap.get("story")?.mainCharacterName;
   const hero = (dataMap.get("character") ?? []).find(({ name }) => name === mainCharacterName);
@@ -15,5 +15,6 @@ export function getAutomaticVariables() {
     turns: liveMode.turns,
     chance: liveMode.chance,
   };
-  return getAutomaticNames().map((name) => ({ name, value: values[name] }));
+  const words = dataMap.get("story")?.automaticWords;
+  return getAutomaticNames().map((name) => ({ name, value: values[name], words: words?.[name] ?? null }));
 }

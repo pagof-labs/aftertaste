@@ -11,8 +11,19 @@ class StorySaveInfo {
    * @param {Object<string, boolean>} [folderExpansion] - Whether the folders of the builder are expanded, by path
    * @param {Object<number, Object>} [locationPositions] - Where the locations are on the map of the builder, by id
    * @param {{ left?: string, center?: string, right?: string }} [statusLine] - The texts which are always visible in the game
+   * @param {{ turns?: Object[], chance?: Object[] }} [automaticWords] - The words of the automatic variables
    */
-  constructor(descriptor, introId, stats, db, mainCharacterName, folderExpansion, locationPositions, statusLine) {
+  constructor(
+    descriptor,
+    introId,
+    stats,
+    db,
+    mainCharacterName,
+    folderExpansion,
+    locationPositions,
+    statusLine,
+    automaticWords
+  ) {
     this.descriptor = descriptor;
     this.introId = introId;
     this.stats = stats;
@@ -21,6 +32,7 @@ class StorySaveInfo {
     this.folderExpansion = folderExpansion;
     this.locationPositions = locationPositions;
     this.statusLine = statusLine;
+    this.automaticWords = automaticWords;
   }
 
   /**
@@ -39,6 +51,7 @@ class StorySaveInfo {
       folderExpansion: this.folderExpansion,
       locationPositions: this.locationPositions,
       statusLine: this.statusLine,
+      automaticWords: this.automaticWords,
     };
   }
 
@@ -56,7 +69,8 @@ class StorySaveInfo {
       json.mainCharacterName,
       json.folderExpansion,
       json.locationPositions,
-      json.statusLine
+      json.statusLine,
+      json.automaticWords
     );
   }
 }

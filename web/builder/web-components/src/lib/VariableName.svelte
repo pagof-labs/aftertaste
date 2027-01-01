@@ -4,7 +4,7 @@ let { name } = $props();
 
 <style>
 .variable-name {
-  color: hsl(150 60% 65%); /* the one of the variables in EntityButton */
+  color: hsl(150 75% 72%); /* the one of the variables in EntityButton */
 }
 </style>
 

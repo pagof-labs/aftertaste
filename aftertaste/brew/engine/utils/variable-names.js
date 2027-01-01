@@ -21,7 +21,10 @@ const AUTOMATIC_VARIABLES = Object.freeze(["location", "turns", "chance"]);
 
 const isAutomaticVariable = (name) => AUTOMATIC_VARIABLES.some((other) => isSameVariable(other, name));
 
-/** Normal variables, which the command "score" prints */
+/**
+ * Normal variables, which the command "score" prints. Every story has them, because they are added when it is loaded: they
+ * cannot be renamed or deleted
+ */
 const SCORE_VARIABLES = Object.freeze({ score: "score", max: "max_score" });
 
 const isScoreVariable = (name) => Object.values(SCORE_VARIABLES).some((other) => isSameVariable(other, name));
@@ -29,8 +32,8 @@ const isScoreVariable = (name) => Object.values(SCORE_VARIABLES).some((other) =>
 /**
  * Writes the values in a text, and a new number for each random one. What is not the name of a variable stays as it is
  * @param {string|null} text
- * @param {Array<{ name: string, value: number|string, words?: Object[] }>} variables - If two have the same name, the first one
- *   is used. One without words for its value shows the value
+ * @param {Array<{ name: string, value: number|string, words?: Object[], onlyWords?: boolean }>} variables - If two have
+ *   the same name, the first one is used. One without words for its value shows the value or, with `onlyWords`, stays as it is written
  * @param {Object} [options]
  * @param {boolean} [options.keepRandom] - Whether the random numbers stay as they are written
  */
@@ -40,7 +43,8 @@ function fillPlaceholders(text, variables, { keepRandom = false } = {}) {
     if (random) return keepRandom || !parseRandom(random) ? all : String(readNumber(random));
     const variable = variables.find((other) => isSameVariable(other.name, name));
     if (!variable) return all;
-    return String((asWords && findWords(variable.words, variable.value)) ?? variable.value);
+    const found = asWords ? findWords(variable.words, variable.value) : undefined;
+    return found ?? (variable.onlyWords ? all : String(variable.value));
   });
 }
 

@@ -57,6 +57,7 @@ export function searchEntities(
     words: wordRows = [],
     textGroups = [],
     variables = [],
+    automaticVariables = [],
     locationStatuses = [],
     thingStatuses = [],
     characterStatuses = [],
@@ -100,7 +101,9 @@ export function searchEntities(
     });
   };
 
-  const variableWords = variables.flatMap(({ id, words }) => (words ?? []).map(({ text }) => ({ VariableId: id, text })));
+  const variableWords = [...variables, ...automaticVariables].flatMap(({ id, words }) =>
+    (words ?? []).map(({ text }) => ({ VariableId: id, text })),
+  );
   const hiddenIds = getHiddenLocationIds(characters, things);
   const searchedLocations = withInventories ? locations : locations.filter(({ id }) => !hiddenIds.has(id));
   return [
@@ -110,6 +113,7 @@ export function searchEntities(
     ...search("word", wordRows, [], "", []),
     ...search("text-group", textGroups, texts, "TextGroupId", ["text"]),
     ...search("variable", variables, variableWords, "VariableId", ["text"]),
+    ...search("automatic-variable", automaticVariables, variableWords, "VariableId", ["text"]),
   ]
     .sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name))
     .map(({ type, entity }) => ({ type, entity }));

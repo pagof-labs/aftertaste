@@ -7,6 +7,11 @@ const { Thing } = require("../../../../brew/engine/adb/entities/thing");
 const { mapReferences } = require("../../../../brew/engine/adb/rule-types");
 const { LocationStatus } = require("../../../../brew/engine/adb/entities/location-status");
 const story = require("../../../../brew/engine/game/story");
+const {
+  AUTOMATIC_WITH_WORDS,
+  getWordsError,
+  normalizeAutomaticWords,
+} = require("../../../../brew/engine/utils/variable-words");
 const { getStatusImageName } = require("../../../../brew/engine/utils/image-names");
 const { changeImages } = require("../../story-zip");
 const { runChange } = require("../history");
@@ -216,6 +221,12 @@ const ACTIONS = {
     if (merged.some(([, status]) => typeof status !== "boolean")) throw new Error("wrong status of a folder");
     story.folderExpansion = Object.fromEntries(merged);
   },
+  "set-automatic-words"({ name, words }) {
+    if (!AUTOMATIC_WITH_WORDS.includes(name)) throw new Error(`"${name}" cannot have words`);
+    const error = getWordsError(words);
+    if (error) throw new Error(error);
+    story.automaticWords = normalizeAutomaticWords({ ...story.automaticWords, [name]: words });
+  },
   "set-location-positions"({ positions }) {
     moveLocations(positions);
   },
@@ -244,7 +255,7 @@ function getImageMoves(oldNames, newNames) {
 /** What the operations change, for the messages of undo and redo. To be called before them, when what they delete exists */
 function describe(operations) {
   const isExpansion = ({ action }) => action === "set-folder-expansion";
-  const { action, type, id, data, path, statusId, positions } = operations.find((item) => !isExpansion(item)) ?? {};
+  const { action, type, id, data, path, statusId, positions, name: variableName } = operations.find((item) => !isExpansion(item)) ?? {};
   const describeRow = (rowType, rowId, others) => {
     const { name, text, path: folder } = { ...(rowId > 0 ? getEntityRepo(rowType)?.findById(rowId) : null), ...others };
     const label = name || (text ?? folder?.split("/").at(-1) ?? "");
@@ -259,6 +270,8 @@ function describe(operations) {
       return `folder ${String(path).split("/").at(-1)}`;
     case "set-direction":
       return `exit of ${describeRow("location", LocationStatus.findById(statusId)?.LocationId)}`;
+    case "set-automatic-words":
+      return `variable ${variableName}`;
     case "move-location-to-layer":
       return `layer of ${describeRow("location", id)}`;
     case "set-location-positions": {
@@ -282,6 +295,8 @@ function describe(operations) {
  * - `{ action: "set-image", statusId, dataUrl }`: changes the image of a location status, or deletes it if it is null
  * - `{ action: "set-folder-expansion", statuses }`: changes which folders are expanded in the builder: { [path]: true,
  *   false or null }. Null forgets the status of a folder, and those which are missing do not change
+ * - `{ action: "set-automatic-words", name, words }`: changes the words of an automatic variable, or deletes them if they are
+ *   null. See variable-words.js
  * - `{ action: "set-location-positions", positions }`: moves some locations on the map: { [id]: { x, y } }
  * - `{ action: "move-location-to-layer", id, layers }`: moves a location to a layer above on the map, or below if `layers`
  *   is negative, in the nearest free place
@@ -300,7 +315,7 @@ function saveChanges(operations) {
 }
 
 async function runOperations(operations) {
-  const { mainCharacterName, folderExpansion, locationPositions, statusLine } = story;
+  const { mainCharacterName, folderExpansion, locationPositions, statusLine, automaticWords } = story;
   const context = { changes: new Changes(), temporaryIds: new TemporaryIds(), images: [] };
   const oldNames = getImageNames();
   const savedIds = operations.map((operation) => {
@@ -332,7 +347,8 @@ async function runOperations(operations) {
     story.mainCharacterName !== mainCharacterName ||
     story.folderExpansion !== folderExpansion ||
     story.locationPositions !== locationPositions ||
-    story.statusLine !== statusLine;
+    story.statusLine !== statusLine ||
+    story.automaticWords !== automaticWords;
   return isStoryChanged ? { ...response, story: story.getInfo() } : response;
 }
 
