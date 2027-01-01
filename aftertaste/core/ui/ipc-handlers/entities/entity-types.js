@@ -505,15 +505,15 @@ const TEXT_FIELDS = Object.freeze({
   ...Object.fromEntries(Object.keys(OWNER_COLUMNS).map((kind) => [`${kind}-status-possibility`, ["feedback"]])),
   ...Object.fromEntries(consequenceTypes.map(({ type }) => [type, ["afterText", "otherwiseText"]])),
   text: ["text"],
-  variable: ["inventoryText", "oneText"],
+  variable: ["inventoryText", "oneText", "increaseText", "decreaseText"],
 });
 
-/** The fields of what can be taken and dropped, normalized: see amounts.js. It throws if they are wrong */
+/** The texts, and the fields of what can be taken and dropped, normalized: see amounts.js. It throws if they are wrong */
 function checkItem(data, row) {
   const values = { ...row, ...data };
   const itemName = normalizeName(values.itemName ?? "") || null;
   const texts = Object.fromEntries(
-    ["inventoryText", "oneText"].filter((field) => data[field] != null).map((field) => {
+    TEXT_FIELDS.variable.filter((field) => data[field] != null).map((field) => {
       if (typeof data[field] !== "string") throw new Error("each text of a variable must be a text");
       return [field, data[field].trim()];
     }),
@@ -572,6 +572,8 @@ const variable = {
     words: null,
     inventoryText: null,
     hiddenIfZero: false,
+    increaseText: null,
+    decreaseText: null,
     itemName: null,
     itemSingular: null,
     oneText: null,

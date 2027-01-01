@@ -400,3 +400,17 @@ test("the amount received is a condition only of who receives it", async () => {
     /only what is received/,
   );
 });
+
+test("change texts: an amount which is given is not counted, and neither is a change in another place", async () => {
+  await save("variable", { id: money.id, increaseText: "+{money:change}", decreaseText: "-{money:change}" });
+  const change = { ActionId: wordId("give"), StatusId: merchant.StatusId, VariableId: money.id, operator: "+" };
+  await saveWith("receive-character-on-variable", { ...change, value: 4, LocationId: room.id, afterText: "Some fall." });
+  await startGame();
+  assert.deepEqual(await play("take 2 coins"), ["You take 2 gold coins."]);
+  assert.deepEqual((await play("give 2 coins to merchant")).slice(1), ["Some fall."]);
+
+  await loadInBuilder(await page.invoke("save-story-zip"));
+  await saveWith("receive-character-on-variable", { ...change, value: 1, afterText: "A coin back." });
+  await startGame();
+  assert.deepEqual((await play("give 2 coins to merchant")).slice(1), ["Some fall.", "A coin back.", "+1"]);
+});

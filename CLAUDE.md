@@ -141,6 +141,8 @@ The statuses inherit from the one labelled `initial` of the same entity: directi
   or deleted, and can have any value, words and notes.
 - `Variable.inventoryText` is what `inventory` lists after the things, unless `hiddenIfZero` and the value is 0.
   `Thing.findAllCarried` ignores the variables.
+- `Variable.increaseText` and `decreaseText` are printed by `applyConsequences`, once for each variable and after the other texts, if its
+  value is different at the end. Only there `{name:change}` is the difference, always positive; elsewhere it stays as it is written.
 - A variable with an `itemName` can be taken and dropped. Its amounts are in `Variable.amounts`, by location id, except what the main
   character carries, which is `value`: never read or change them, use `brew/engine/adb/amounts.js`. Replace `amounts`, never change it.
 - In `names.js` such a variable is one candidate, with all its places in `amounts`, and `quantity` of a name is the number which

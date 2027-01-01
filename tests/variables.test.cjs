@@ -952,3 +952,48 @@ test("inventory text: it is in the zip, an older story has none, and a wrong one
   await open(await files.generateAsync({ type: "arraybuffer" }));
   assert.match(await listInventory(), /- nothing -$/);
 });
+
+const CHANGE_TEXTS = {
+  increaseText: " You gain {money:change} coins, and have {money}. ",
+  decreaseText: "You lose {Money:change} coins.",
+};
+
+test("change texts: the game prints the total change of a command, after the other texts", async () => {
+  await loadInBuilder(zip);
+  await save("variable", { id: ids.money, ...CHANGE_TEXTS });
+  await open(await page.invoke("save-story-zip"));
+  const buy = async () => (await play("buy sword")).slice(1);
+  await addOnVariable(ids.buy, { ...spend(10), afterText: "Paid." });
+  assert.deepEqual(await buy(), ["Paid.", "You lose 10 coins."]);
+  await addOnVariable(ids.buy, { ...spend(13), operator: "+", afterText: "A refund." });
+  assert.deepEqual(await buy(), ["Paid.", "A refund.", "You gain 3 coins, and have 8."]);
+  // the changes cancel each other
+  await addOnVariable(ids.buy, spend(3));
+  assert.deepEqual(await buy(), ["Paid.", "A refund."]);
+});
+
+test("change texts: nothing is printed if the action is refused, or the value stays the same", async () => {
+  await loadInBuilder(zip);
+  await save("variable", { id: ids.money, ...CHANGE_TEXTS });
+  await open(await page.invoke("save-story-zip"));
+  await addOnVariable(ids.buy, { ...spend(10), conditions: atLeast(100), otherwiseText: "No." });
+  assert.deepEqual(await play("buy sword"), ["No."]);
+  for (const row of variableConsequences.ThingOnVariable.findAll()) row.destroy();
+  await addOnVariable(ids.buy, { VariableId: ids.money, operator: "=", value: 15 });
+  assert.equal((await play("buy sword")).length, 1);
+});
+
+test("change texts: they follow the name, are in the zip, and a wrong one is refused", async () => {
+  await loadInBuilder(zip);
+  await assert.rejects(save("variable", { id: ids.money, increaseText: 5 }), /must be a text/);
+  await save("variable", { id: ids.money, ...CHANGE_TEXTS });
+  await save("variable", { id: ids.money, name: "coins", decreaseText: "  " });
+  await loadInBuilder(await page.invoke("save-story-zip"));
+  const { increaseText, decreaseText } = await findEntity("variable", ids.money);
+  assert.equal(increaseText, "You gain {coins:change} coins, and have {coins}.");
+  assert.equal(decreaseText, null);
+});
+
+test("change texts: elsewhere the placeholder stays as it is written", () => {
+  assert.equal(fillPlaceholders("{money:change} {money}", [{ name: "money", value: 5 }]), "{money:change} 5");
+});

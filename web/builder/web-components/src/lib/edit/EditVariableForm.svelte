@@ -39,6 +39,8 @@ const saved = $derived({
   words: entity?.words ?? [],
   inventoryText: entity?.inventoryText ?? "",
   hiddenIfZero: entity?.hiddenIfZero ?? false,
+  increaseText: entity?.increaseText ?? "",
+  decreaseText: entity?.decreaseText ?? "",
   item: {
     isItem: Boolean(entity?.itemName),
     itemName: entity?.itemName ?? "",
@@ -54,6 +56,8 @@ let value = $state(0); // null if the field is empty or wrong
 let words = $state.raw([]);
 let inventoryText = $state("");
 let hiddenIfZero = $state(false);
+let increaseText = $state("");
+let decreaseText = $state("");
 // what the player can take: see VariableItemFields
 let item = $state.raw({ isItem: false, itemName: "", itemSingular: "", oneText: "", amounts: [] });
 let notes = $state("");
@@ -65,7 +69,7 @@ $effect(() => setupModalReset(() => resetCount++));
 // It changes only when this variable is saved, or when the game changes it
 $effect(() => {
   resetCount;
-  ({ name, value, words, inventoryText, hiddenIfZero, item, notes } = saved);
+  ({ name, value, words, inventoryText, hiddenIfZero, increaseText, decreaseText, item, notes } = saved);
 });
 
 // Every story has the variables of the score, with these names
@@ -77,6 +81,8 @@ const isDirty = $derived(
     notes !== saved.notes ||
     inventoryText !== saved.inventoryText ||
     hiddenIfZero !== saved.hiddenIfZero ||
+    increaseText !== saved.increaseText ||
+    decreaseText !== saved.decreaseText ||
     JSON.stringify(item) !== JSON.stringify(saved.item) ||
     JSON.stringify(words) !== JSON.stringify(saved.words)
 );
@@ -105,13 +111,12 @@ const isItemValid = $derived(
 const shownName = $derived(nameError ? "name" : name.trim());
 
 // Saving changes the old name in the text, so both are right
-const unknownNames = $derived(
-  findUnknownPlaceholders(`${inventoryText} ${item.isItem ? item.oneText : ""}`, [
+const findUnknownNames = (...texts) =>
+  findUnknownPlaceholders(texts.join(" "), [
     ...variables,
     ...getAutomaticVariables(),
     ...[saved.name, name.trim()].filter(Boolean).map((name) => ({ name }))
-  ])
-);
+  ]);
 
 // The command which prints the score. An older story gets it when the variable, or a consequence which changes it, is saved,
 // unless it uses the word for something else
@@ -131,6 +136,8 @@ const handleSave = async (close) => {
     words: normalizeWords(words),
     inventoryText: inventoryText.trim() || null,
     hiddenIfZero: Boolean(inventoryText.trim()) && hiddenIfZero,
+    increaseText: increaseText.trim() || null,
+    decreaseText: decreaseText.trim() || null,
     itemName: item.isItem ? item.itemName.trim() : null,
     itemSingular: (item.isItem && item.itemSingular.trim()) || null,
     oneText: (item.isItem && item.oneText.trim()) || null,
@@ -140,6 +147,14 @@ const handleSave = async (close) => {
   if (isSaved && close) hideEditModal();
 };
 </script>
+
+{#snippet unknownNamesWarning(names)}
+  {#if names.length > 0}
+    <div class="small text-warning mb-2">
+      No variable has this name: {names.map((name) => `{${name}}`).join(", ")}
+    </div>
+  {/if}
+{/snippet}
 
 <div class="container-fluid bwc-edit-form">
   <div class="row pt-2">
@@ -195,11 +210,7 @@ const handleSave = async (close) => {
             <div class="invalid-feedback">The text is required, because the player can take it</div>
           {/if}
         </div>
-        {#if unknownNames.length > 0}
-          <div class="small text-warning mb-2">
-            No variable has this name: {unknownNames.map((name) => `{${name}}`).join(", ")}
-          </div>
-        {/if}
+        {@render unknownNamesWarning(findUnknownNames(inventoryText, item.isItem ? item.oneText : ""))}
         {#if inventoryText.trim()}
           <div class="form-check mb-2">
             <input class="form-check-input" type="checkbox" id="variableHiddenIfZero" bind:checked={hiddenIfZero}>
@@ -211,6 +222,31 @@ const handleSave = async (close) => {
           {#if !item.isItem}It is only a text: the player cannot drop it, give it or examine it.{/if}
         </div>
         <VariableItemFields {...item} {isPredefined} nameError={isDirty ? itemNameError : ""} onChange={(data) => (item = { ...item, ...data })} />
+        <div class="form-floating mt-3 mb-2">
+          <input
+            type="text"
+            class="form-control"
+            id="variableIncreaseText"
+            bind:value={increaseText}
+            autocomplete="off"
+            placeholder="Text when it increases">
+          <label for="variableIncreaseText">Text when it increases</label>
+        </div>
+        <div class="form-floating mb-2">
+          <input
+            type="text"
+            class="form-control"
+            id="variableDecreaseText"
+            bind:value={decreaseText}
+            autocomplete="off"
+            placeholder="Text when it decreases">
+          <label for="variableDecreaseText">Text when it decreases</label>
+        </div>
+        {@render unknownNamesWarning(findUnknownNames(increaseText, decreaseText))}
+        <div class="small text-muted">
+          The game prints it after a command whose consequences change the value, for example
+          <code>{`You gain {${shownName}:change} gold coins.`}</code>
+        </div>
         {#if isPredefined}
           <div class="small text-muted mt-2">Every story has this variable: it cannot be renamed or deleted.</div>
           {#if isScoreTaken}

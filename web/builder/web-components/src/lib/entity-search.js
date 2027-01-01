@@ -117,7 +117,15 @@ export function searchEntities(
   };
 
   const variableTexts = [...variables, ...automaticVariables].flatMap(({ id, words, ...texts }) =>
-    [...(words ?? []).map(({ text }) => text), texts.inventoryText, texts.itemName, texts.itemSingular, texts.oneText].map((text) => ({ VariableId: id, text })),
+    [
+      ...(words ?? []).map(({ text }) => text),
+      texts.inventoryText,
+      texts.increaseText,
+      texts.decreaseText,
+      texts.itemName,
+      texts.itemSingular,
+      texts.oneText,
+    ].map((text) => ({ VariableId: id, text })),
   );
   const hiddenIds = getHiddenLocationIds(characters, things);
   const searchedLocations = withInventories ? locations : locations.filter(({ id }) => !hiddenIds.has(id));

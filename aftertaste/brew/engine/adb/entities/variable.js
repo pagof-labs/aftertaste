@@ -21,6 +21,10 @@ class VariableDefinition extends ADBEntityDefinition {
     columns.inventoryText = DataTypes.TEXT;
     // whether the inventory does not list it when the value is 0
     columns.hiddenIfZero = DataTypes.BOOLEAN;
+    // what the game prints when the consequences of a command increase or decrease the value, such as "You lose {money:change}
+    // coins.". Null if it prints nothing. The older stories do not have them
+    columns.increaseText = DataTypes.TEXT;
+    columns.decreaseText = DataTypes.TEXT;
     // what the player types for it, such as "coins", and for only one, such as "coin". Null if it cannot be taken and dropped.
     // Then inventoryText describes any amount of it, and the optional oneText only one: see amounts.js
     columns.itemName = DataTypes.STRING;

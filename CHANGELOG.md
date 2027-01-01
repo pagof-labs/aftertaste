@@ -14,6 +14,7 @@ are summarized.
 - The player can take, drop and put an amount of a variable, such as `drop 5 coins`.
 - `give 5 coins to merchant` works if the character has a consequence for it. A container can have one for `put`.
 - A consequence can have a condition on the amount received, and change the amount of a variable in a location.
+- A variable can have texts which the game prints when it increases or decreases, such as `You lose {money:change} coins.`
 - The automatic variables `turns` and `chance` can have words, such as `{turns:word}`.
 - Builder: the searches also find what has consequences which change a variable, or have a condition on it.
 - Builder: in the list of the consequences, a click on a variable or on another entity opens its form.

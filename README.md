@@ -350,6 +350,11 @@ with the initial value, which is 0 if you do not choose another one.
 - **List it in the inventory**: write "Text in the inventory" in the form of the variable, such as `{money} gold coins`. The
   command `inventory` lists it after the things: "You currently own: a lamp, 15 gold coins." You can hide it when the value is 0.
   It is only a text, unless the player can [take and drop it](#amounts-which-can-be-taken).
+- **Tell the player when it changes**: write "Text when it increases" and "Text when it decreases" in the form of the variable,
+  such as `Your score has gone up by {score:change} points.` The game prints it after the other texts of a command whose consequences
+  change the value, so you do not write it in each consequence. `{score:change}` is the difference, without a sign, and works only
+  in these two texts. If a command changes the variable more than once, the game prints only the total. `take`, `drop`, `put`
+  and `give` already say how many are moved, so the amount which they move is not counted.
 - **Always show it**: the panel of the story has the three texts of the status line, which the player always sees above the
   picture: on the left, in the center and on the right. For example, `Score: {score}/100`. "Insert variable" writes a name at the
   cursor. If the texts are all empty, there is no status line.

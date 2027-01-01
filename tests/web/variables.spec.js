@@ -774,3 +774,45 @@ test("variables: while debugging, the form shows the amounts of the game", async
   await expect(field(modal, "Amount")).toHaveValue("2");
   await expect(field(modal, "Amount")).toBeDisabled();
 });
+
+test("change texts: the author writes them, and the game prints them", async ({ builder, page }, testInfo) => {
+  const { modal } = builder;
+  const increase = field(modal, "Text when it increases");
+  const decrease = field(modal, "Text when it decreases");
+  await builder.edit("tokens", "variable");
+  await decrease.fill("You lose {tokns:change} tokens.");
+  await expect(modal.getByText("No variable has this name: {tokns}")).toBeVisible();
+  await decrease.fill("You lose {tokens:change} tokens.");
+  await expect(modal.getByText("No variable has this name")).toHaveCount(0);
+  await increase.fill("You win {tokens:change} tokens.");
+  await increase.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("form.png") });
+  await builder.save();
+
+  const search = builder.folders.getByRole("searchbox");
+  await search.fill("you win");
+  await expect(builder.entity("tokens", "variable")).toBeVisible();
+  await search.fill("");
+  await builder.edit("tokens", "variable");
+  await expect(increase).toHaveValue("You win {tokens:change} tokens.");
+  await expect(decrease).toHaveValue("You lose {tokens:change} tokens.");
+  await expect(builder.saveButton()).toBeDisabled();
+  await builder.close();
+
+  await builder.edit("chest");
+  const actions = await builder.openStatus("initial", "Actions");
+  await button(actions, "Add Consequence").last().click();
+  await field(actions, "Action").selectOption({ label: "push" });
+  await field(actions, "Target").selectOption({ label: "variable" });
+  await field(actions, "Variable").selectOption({ label: "tokens" });
+  await field(actions, "Value").fill("3");
+  await button(actions, "Done").click();
+  await builder.save();
+
+  const file = await builder.saveZip(testInfo);
+  const game = new GamePage(page);
+  await game.open();
+  await game.chooseStory(file);
+  await game.skipIntro();
+  expect(await game.command("push chest")).toContain("You win 3 tokens.");
+});

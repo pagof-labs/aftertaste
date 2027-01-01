@@ -7,6 +7,7 @@ const { conditionTypes, variableOperations } = require("../../../adb/rule-types"
 const story = require("../../../game/story");
 const { mainLog, LogLevel } = require("../../../utils/log");
 const { readNumber } = require("../../../utils/random-numbers");
+const { fillPlaceholders } = require("../../../utils/variable-names");
 
 /**
  * The consequences of an action which an entity has: those of its current status or, if it has none for this action, those
@@ -162,20 +163,38 @@ exports.planConsequences = (consequences, given = 0) => {
 };
 
 /**
+ * What the game says by itself about the variables which have changed, if the author wrote a text for this. More changes of the
+ * same variable are one
+ * @param {Map<Variable, number>} oldValues - The values before the consequences
+ * @returns {string[]} The other variables and the random numbers are still to be filled: see fillValues
+ */
+function describeChanges(oldValues) {
+  return [...oldValues].flatMap(([variable, oldValue]) => {
+    const { name, words, value, increaseText, decreaseText } = variable;
+    const text = value > oldValue ? increaseText : value < oldValue ? decreaseText : null;
+    if (!text) return [];
+    return [fillPlaceholders(text, [{ name, words, value, change: Math.abs(value - oldValue) }], { keepRandom: true })];
+  });
+}
+
+/**
  * Applies the consequences whose target is in the right status, or can be in any
  * @param {{ texts: string[], consequences: Object<string, Object[]> }} plan - From planConsequences, if it is not refused
  * @returns {{ refresh: boolean, texts: string[], transition: TextGroup|null, finale: TextGroup|null }} refresh is true if
- *   the location must be described again. The texts of the false conditions are before those of what happens
+ *   the location must be described again. The texts of the false conditions are before those of what happens, and
+ *   those of the variables which have changed are the last ones
  */
 exports.applyConsequences = ({ texts, consequences }) => {
   const mainCharacter = story.getMainCharacter();
   const locationId = mainCharacter.LocationId;
   const results = { refresh: false, texts: [...texts], transition: null, finale: null };
+  const oldValues = new Map();
 
   for (const { target, getEntity, isReady, apply } of TARGETS) {
     for (const action of consequences[target]) {
       const before = getEntity(action);
       if (!isReady(action, before)) continue;
+      if (target === "variable" && !oldValues.has(before)) oldValues.set(before, before.value);
       apply(action, before);
       if (action.afterText != null) results.texts.push(action.afterText);
       results.transition = action.getTransition() ?? results.transition;
@@ -184,6 +203,7 @@ exports.applyConsequences = ({ texts, consequences }) => {
     }
   }
 
+  results.texts.push(...describeChanges(oldValues));
   if (mainCharacter.LocationId != locationId) results.refresh = true;
   return results;
 };
