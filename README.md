@@ -260,6 +260,9 @@ character, or uses a verb alone, such as `sleep`. Each consequence has:
 An action can have many consequences. For example, "open" in the `initial` status of a door can change the door to `open`,
 and also the location to a status which has an exit.
 
+The file [consequence-types.txt](docs/consequence-types.txt) lists all the types of consequences, by action and by target, with
+examples.
+
 A verb used **alone** has the consequences of what surrounds the main character, in the current statuses:
 
 - those of the current location, whose "Consequences" can only be verbs used alone

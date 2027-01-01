@@ -1,0 +1,118 @@
+THE 56 TYPES OF CONSEQUENCES OF AFTERTASTE
+
+The name of a type says what has the consequence in its statuses and, after "on", what is affected.
+With two names, the first one has the consequence.
+Without a command, it happens when a turn passes, or as soon as its conditions are true.
+
+
+VERB + THING
+Example: open door
+
+   1. thing-on-thing                      affects a thing
+   2. thing-on-location                   affects a location
+   3. thing-on-character                  affects a character
+   4. thing-on-variable                   affects a variable
+
+VERB + THING + THING
+Example: unlock door with key
+
+   5. thing-thing-on-thing                affects a thing
+   6. thing-thing-on-location             affects a location
+   7. thing-thing-on-character            affects a character
+   8. thing-thing-on-variable             affects a variable
+
+VERB + THING + CHARACTER
+Example: give hammer to imp
+
+   9. thing-character-on-thing            affects a thing
+  10. thing-character-on-location         affects a location
+  11. thing-character-on-character        affects a character
+  12. thing-character-on-variable         affects a variable
+
+VERB + CHARACTER
+Example: greet king
+
+  13. character-on-thing                  affects a thing
+  14. character-on-location               affects a location
+  15. character-on-character              affects a character
+  16. character-on-variable               affects a variable
+
+VERB + CHARACTER + THING
+Example: hit goblin with hammer
+
+  17. character-thing-on-thing            affects a thing
+  18. character-thing-on-location         affects a location
+  19. character-thing-on-character        affects a character
+  20. character-thing-on-variable         affects a variable
+
+VERB + CHARACTER + CHARACTER
+Example: introduce king to mage
+
+  21. character-character-on-thing        affects a thing
+  22. character-character-on-location     affects a location
+  23. character-character-on-character    affects a character
+  24. character-character-on-variable     affects a variable
+
+VERB ALONE, in a status of a thing which the main character carries
+Example: sleep
+
+  25. zero-thing-on-thing                 affects a thing
+  26. zero-thing-on-location              affects a location
+  27. zero-thing-on-character             affects a character
+  28. zero-thing-on-variable              affects a variable
+
+VERB ALONE, in a status of the location where the main character is
+Example: sleep
+
+  29. zero-location-on-thing              affects a thing
+  30. zero-location-on-location           affects a location
+  31. zero-location-on-character          affects a character
+  32. zero-location-on-variable           affects a variable
+
+VERB ALONE, in a status of the main character
+Example: sleep
+
+  33. zero-character-on-thing             affects a thing
+  34. zero-character-on-location          affects a location
+  35. zero-character-on-character         affects a character
+  36. zero-character-on-variable          affects a variable
+
+A CONTAINER RECEIVES AN AMOUNT OF A VARIABLE
+Example: put 5 coins in slot
+
+  37. receive-thing-on-thing              affects a thing
+  38. receive-thing-on-location           affects a location
+  39. receive-thing-on-character          affects a character
+  40. receive-thing-on-variable           affects a variable
+
+A CHARACTER RECEIVES AN AMOUNT OF A VARIABLE
+Example: give 5 coins to merchant
+
+  41. receive-character-on-thing          affects a thing
+  42. receive-character-on-location       affects a location
+  43. receive-character-on-character      affects a character
+  44. receive-character-on-variable       affects a variable
+
+WITHOUT A COMMAND, in a status of a thing
+Example: a lamp which consumes its battery
+
+  45. time-thing-on-thing                 affects a thing
+  46. time-thing-on-location              affects a location
+  47. time-thing-on-character             affects a character
+  48. time-thing-on-variable              affects a variable
+
+WITHOUT A COMMAND, in a status of a location, only while the main character is there
+Example: a room which fills with water
+
+  49. time-location-on-thing              affects a thing
+  50. time-location-on-location           affects a location
+  51. time-location-on-character          affects a character
+  52. time-location-on-variable           affects a variable
+
+WITHOUT A COMMAND, in a status of a character
+Example: a guard who follows a route
+
+  53. time-character-on-thing             affects a thing
+  54. time-character-on-location          affects a location
+  55. time-character-on-character         affects a character
+  56. time-character-on-variable          affects a variable
