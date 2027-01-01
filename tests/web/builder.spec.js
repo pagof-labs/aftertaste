@@ -110,11 +110,28 @@ test.describe("story files", () => {
     await expect(builder.title).toHaveValue("A new title");
   });
 
-  test("the button of the navbar saves the changes, and disappears", async ({ builder }) => {
+  test("the button next to the title saves the changes, and disappears", async ({ builder }, testInfo) => {
     await builder.start("test.zip");
     await builder.setTitle("A new title");
-    const warning = builder.page.locator("#builderNavbar").getByText("You have unsaved changes");
+    const warning = builder.page.locator("#bwc-editor-header").getByText("You have unsaved changes");
     await expect(warning).toBeVisible();
+
+    // "Edit" follows the name of the file, and "Save" is at the end of the line, also if the title is too long
+    const box = (locator) => locator.boundingBox();
+    const checkPositions = async () => {
+      const [title, edit, save] = await Promise.all(
+        [builder.page.locator("#bwc-editor-header h1"), builder.editStoryButton, builder.saveZipButton].map(box)
+      );
+      expect(edit.x - (title.x + title.width)).toBeCloseTo(16, 0);
+      expect(builder.page.viewportSize().width - (save.x + save.width)).toBeCloseTo(24, 0);
+      expect(save.y).toBeCloseTo(edit.y, 0);
+    };
+    await checkPositions();
+    await builder.page.screenshot({ path: testInfo.outputPath("header.png") });
+    await builder.setTitle("A very long title ".repeat(20).trim());
+    await checkPositions();
+    await builder.page.screenshot({ path: testInfo.outputPath("long.png") });
+
     const downloading = builder.page.waitForEvent("download");
     await builder.saveZipButton.click();
     expect((await downloading).suggestedFilename()).toBe("test.zip");

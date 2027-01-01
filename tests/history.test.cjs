@@ -108,7 +108,7 @@ for (const [name, [label, change]] of Object.entries(CHANGES)) {
 
 test("undo and redo: the main character", async () => {
   const other = (await all("character")).find(({ name }) => name !== story.mainCharacterName);
-  await assertUndoable("main character", () => page.invoke("set-story-main-character", other.name));
+  await assertUndoable("main character", () => page.invoke("update-story-descriptor", { mainCharacterName: other.name }));
 });
 
 test("many steps are undone in the opposite order, and a new change forgets those to redo", async () => {

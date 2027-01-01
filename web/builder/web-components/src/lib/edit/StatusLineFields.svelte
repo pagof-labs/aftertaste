@@ -1,60 +1,25 @@
 <script>
-import { tick, untrack } from "svelte";
+import { tick } from "svelte";
 import { STATUS_LINE_PARTS, normalizeStatusLine } from "../../../../../../aftertaste/brew/engine/utils/status-line.js";
 import { fillPlaceholders, findUnknownPlaceholders } from "../../../../../../aftertaste/brew/engine/utils/variable-names.js";
-import { mainAPI } from "../../../../../main/main-worker.js";
 import { getAutomaticVariables } from "../../../../core/automatic-variables.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
-import { entityServices } from "../../../../core/entities/entity-services.js";
-import { notifySaved } from "../../../../core/entities/entity-utils.js";
-import { liveMode } from "../../../../core/live-mode.svelte.js";
 
-// The texts which the player always sees above the picture. Each one is saved when it loses the focus
+// The texts which the player always sees above the picture. The form of the story saves them
+let { texts = $bindable() } = $props(); // a text for each part, also if it is empty
 
-const story = $derived(dataMap.get("story") ?? null);
 const ownVariables = $derived((dataMap.get("variable") ?? []).toSorted((a, b) => a.name.localeCompare(b.name)));
 const automaticVariables = $derived(getAutomaticVariables());
 const variables = $derived([...ownVariables, ...automaticVariables]);
 
 const toFields = (statusLine) => Object.fromEntries(STATUS_LINE_PARTS.map((part) => [part, statusLine?.[part] ?? ""]));
 
-let texts = $state(toFields(null));
-let known = toFields(null); // the texts as they were last received from the story, or sent to it
 const inputs = {};
 let lastPart = STATUS_LINE_PARTS[0]; // where the variables are inserted
-
-// The answer of a save can arrive when the author has already changed the text again, e.g. by inserting a variable: only the
-// texts without unsaved changes are replaced. The spaces at the end stay, because a variable can follow them
-$effect(() => {
-  const received = toFields(story?.statusLine);
-  untrack(() => {
-    for (const part of STATUS_LINE_PARTS) {
-      if (texts[part] === known[part] && texts[part].trim() !== received[part]) texts[part] = received[part];
-    }
-    known = received;
-  });
-});
 
 const preview = $derived(Object.entries(normalizeStatusLine(texts)));
 const previewTexts = $derived(toFields(Object.fromEntries(preview.map(([part, text]) => [part, fillPlaceholders(text, variables)]))));
 const unknownNames = $derived(findUnknownPlaceholders(preview.map(([, text]) => text).join(" "), variables));
-
-const save = async () => {
-  if (!story || liveMode.isOn) return;
-  const statusLine = normalizeStatusLine(texts);
-  if (JSON.stringify(statusLine) === JSON.stringify(normalizeStatusLine(known))) return;
-  known = { ...texts };
-  try {
-    await mainAPI.updateStoryDescriptor({ statusLine });
-    await entityServices.fetchStory();
-    notifySaved();
-  } catch (error) {
-    console.error("Error saving the status line:", error);
-    texts = toFields(story?.statusLine);
-    known = { ...texts };
-    alert(`Failed to save the status line: ${error.message || error}`);
-  }
-};
 
 /** Writes a variable at the cursor of the last field which was used */
 const insertVariable = async (event) => {
@@ -107,7 +72,6 @@ const insertVariable = async (event) => {
           bind:this={inputs[part]}
           bind:value={texts[part]}
           onfocus={() => (lastPart = part)}
-          onblur={save}
           autocomplete="off"
           placeholder="Status line, {part}">
         <label for="statusLine-{part}">Status line, {part}</label>

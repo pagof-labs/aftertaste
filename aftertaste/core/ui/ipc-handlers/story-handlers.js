@@ -29,6 +29,14 @@ function addNameWord(kind, text) {
   word.setCanonical(word);
 }
 
+/** What the user reads when the change is undone. A form can change many fields together */
+function getStoryChangeLabel(data) {
+  const fields = Object.keys(data);
+  if (fields.length === 1 && fields[0] === "locale") return "language of the story";
+  if (fields.length === 1 && fields[0] === "mainCharacterName") return "main character";
+  return "data of the story";
+}
+
 function registerStoryHandlers(services) {
   // from game / builder view
   // For the builder, returns everything it shows: the rows of each entity type, and `story`
@@ -175,21 +183,17 @@ function registerStoryHandlers(services) {
   });
 
   // from builder view
-  onStory("set-story-main-character", (characterName) => {
-    const character = Character.findByName(characterName);
-    if (!character) throw new Error(`Character '${characterName}' not found`);
-    return history.runChange("main character", () => {
-      story.mainCharacterName = character.name;
-    });
-  });
-
-  // from builder view
   // Changes only the fields which are present
   onStory("update-story-descriptor", (data) => {
     const current = story.descriptor;
     if (!current) throw new Error("No story is currently loaded");
 
-    return history.runChange(data.locale === undefined ? "data of the story" : "language of the story", () => {
+    return history.runChange(getStoryChangeLabel(data), () => {
+      if (data.mainCharacterName !== undefined) {
+        const character = Character.findByName(data.mainCharacterName);
+        if (!character) throw new Error(`Character '${data.mainCharacterName}' not found`);
+        story.mainCharacterName = character.name;
+      }
       story.descriptor = new StoryDescriptor(
         new StoryRefId(data.artifactId ?? current.refId.artifactId, data.saveVersion ?? current.refId.saveVersion),
         data.version ?? current.version,

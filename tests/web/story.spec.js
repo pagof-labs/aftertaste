@@ -2,6 +2,7 @@
 import { test, expect } from "./fixtures.js";
 
 const field = (builder, label) => builder.storyForm.getByLabel(label, { exact: true });
+const button = (builder, name) => builder.storyForm.getByRole("button", { name, exact: true });
 const intro = (builder) => builder.page.locator("#intro");
 const mainCharacter = (builder) => builder.page.locator("#mainCharacter");
 
@@ -17,9 +18,8 @@ test("the details of the story are in the saved zip", async ({ builder }, testIn
   };
   for (const [label, value] of Object.entries(values)) {
     await field(builder, label).fill(value);
-    await field(builder, label).blur();
   }
-  await builder.closeStoryForm();
+  await builder.saveStoryForm();
   await expect(builder.saveZipButton).toBeVisible();
   await builder.reload(testInfo);
   for (const [label, value] of Object.entries(values)) await expect(field(builder, label)).toHaveValue(value);
@@ -31,9 +31,8 @@ test("the intro and the main character are in the saved zip", async ({ builder }
   await expect(mainCharacter(builder)).toHaveValue("lazlo");
   await builder.openStoryForm();
   await intro(builder).selectOption({ label: "you drank the night away" });
-  await expect(builder.saveZipButton).toBeVisible();
   await mainCharacter(builder).selectOption("nix");
-  await builder.closeStoryForm();
+  await builder.saveStoryForm();
   await builder.reload(testInfo);
   await expect(intro(builder).locator("option:checked")).toHaveText("you drank the night away");
   await expect(mainCharacter(builder)).toHaveValue("nix");
@@ -66,7 +65,7 @@ test("another language adds its reserved words", async ({ builder, context }, te
   await expect(builder.entity("北", "word")).toHaveCount(0);
   await builder.openStoryForm();
   await field(builder, "Language").selectOption({ label: "Japanese" });
-  await builder.closeStoryForm();
+  await builder.saveStoryForm();
   await builder.openFolders();
   await expect(builder.entity("北", "word")).toBeVisible();
 
@@ -76,15 +75,17 @@ test("another language adds its reserved words", async ({ builder, context }, te
   await expect(builder.entity("北", "word")).toBeVisible();
 });
 
-test("a field which does not change is not saved", async ({ builder }) => {
+test("a field which does not change is not an unsaved change", async ({ builder }) => {
   await builder.start("test.zip");
   await builder.openStoryForm();
   for (const label of ["Title", "Subtitle", "Author", "Version", "Artifact id", "Save file version"]) {
     const value = await field(builder, label).inputValue();
-    await field(builder, label).fill("9");
+    await field(builder, label).fill("9999");
+    await expect(button(builder, "Save")).toBeEnabled();
     await field(builder, label).fill(value);
-    await field(builder, label).blur();
+    await expect(button(builder, "Save")).toBeDisabled();
   }
+  await builder.closeStoryForm();
   await builder.expectNoChanges();
 });
 
@@ -114,14 +115,75 @@ test("the title and its button stay visible in all the tabs, also when the page 
   await expect(builder.folders).toBeVisible();
 });
 
-test("closing the panel with Escape saves the field", async ({ builder, page }) => {
+test("the panel is saved with its buttons, in one step", async ({ builder, page }, testInfo) => {
+  await builder.start("test.zip");
+  const author = await field(builder, "Author").inputValue();
+  await builder.openStoryForm();
+  const warning = builder.storyForm.getByText("You have unsaved changes");
+  await expect(warning).toHaveClass(/invisible/);
+  await expect(button(builder, "Delete")).toHaveCount(0);
+  for (const name of ["Save", "Save and continue"]) await expect(button(builder, name)).toBeDisabled();
+
+  await field(builder, "Author").fill("Somebody else");
+  await field(builder, "Status line, left").fill("Hello ");
+  await mainCharacter(builder).selectOption("nix");
+  await expect(warning).not.toHaveClass(/invisible/);
+  await builder.expectNoChanges();
+  await page.screenshot({ path: testInfo.outputPath("panel.png") });
+
+  await button(builder, "Save and continue").click();
+  await expect(builder.saveZipButton).toBeVisible();
+  await expect(button(builder, "Save and continue")).toBeDisabled();
+  await expect(warning).toHaveClass(/invisible/);
+  await expect(builder.storyForm).toHaveClass(/\bshow\b/);
+  await builder.closeStoryForm();
+  await expect(field(builder, "Author")).toHaveValue("Somebody else");
+
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(field(builder, "Author")).toHaveValue(author);
+  await expect(field(builder, "Status line, left")).toHaveValue("");
+  await expect(mainCharacter(builder)).toHaveValue("lazlo");
+});
+
+test("closing the panel with unsaved changes asks for a confirmation", async ({ builder, page, dialogs }) => {
+  await builder.start("test.zip");
+  const author = await field(builder, "Author").inputValue();
+  const ways = {
+    close: () => button(builder, "Close").click(),
+    escape: () => page.keyboard.press("Escape"),
+    intro: () => button(builder, "Edit intro").click(),
+  };
+  for (const [name, close] of Object.entries(ways)) {
+    await builder.openStoryForm();
+    await field(builder, "Author").fill("Somebody else");
+    dialogs.expect(/You have unsaved changes/, false);
+    await close();
+    await expect(builder.storyForm).toHaveClass(/\bshow\b/);
+    await expect(field(builder, "Author")).toHaveValue("Somebody else");
+
+    dialogs.expect(/You have unsaved changes/);
+    await close();
+    await expect(builder.storyForm).toBeHidden();
+    await expect(field(builder, "Author")).toHaveValue(author);
+    if (name === "intro") await builder.waitForModal();
+    else await expect(builder.modal).toBeHidden();
+  }
+  await builder.expectNoChanges();
+});
+
+test("the panel cannot be saved with a wrong version or without a main character", async ({ builder }) => {
   await builder.start("test.zip");
   await builder.openStoryForm();
-  await field(builder, "Author").fill("Somebody else");
-  await page.keyboard.press("Escape");
-  await expect(builder.storyForm).toBeHidden();
-  await expect(builder.saveZipButton).toBeVisible();
-  await expect(field(builder, "Author")).toHaveValue("Somebody else");
+  await field(builder, "Save file version").fill("two");
+  await expect(builder.storyForm.getByText("A whole number is required")).toBeVisible();
+  await expect(button(builder, "Save")).toBeDisabled();
+  await field(builder, "Save file version").fill("77");
+  await expect(button(builder, "Save")).toBeEnabled();
+  await mainCharacter(builder).selectOption("");
+  await expect(builder.storyForm.getByText("A main character is required")).toBeVisible();
+  await expect(button(builder, "Save")).toBeDisabled();
+  await mainCharacter(builder).selectOption("nix");
+  await builder.saveStoryForm();
 });
 
 test("the map fills the window, up to its margins", async ({ builder, page }) => {

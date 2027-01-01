@@ -20,6 +20,8 @@ are summarized.
 - Builder: while debugging, the builder notes are shown as read-only text in a box, and only if there are some.
 - Builder: in the forms only the current status is open. The others slide open under the mouse, or with an open section.
 - Builder: the compass of the exits is smaller, made of arrows, and in the title of the closed "Directions" section.
+- Builder: "Edit" is next to the title of the story, and the warning about the unsaved changes is on the same line.
+- Builder: the panel of the story has "Save" and "Save and continue", and warns about the unsaved changes.
 - Builder: the outlined buttons have a light background of their own color, and a brighter text.
 
 ### Fixed

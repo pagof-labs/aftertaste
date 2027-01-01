@@ -269,9 +269,13 @@ test("a file without the name of the main character can be loaded", async (t) =>
 
 test("only a character of the story can become the main one", async () => {
   await loadInBuilder(readStory("test.zip"));
-  await assert.rejects(page.invoke("set-story-main-character", "nobody"), /'nobody' not found/);
-  assert.equal((await page.invoke("fetch-story")).mainCharacterName, "lazlo");
-  await page.invoke("set-story-main-character", "nix");
+  const before = await page.invoke("fetch-story");
+  await assert.rejects(
+    page.invoke("update-story-descriptor", { title: "Another", mainCharacterName: "nobody" }),
+    /'nobody' not found/
+  );
+  assert.deepEqual(await page.invoke("fetch-story"), before);
+  await page.invoke("update-story-descriptor", { mainCharacterName: "nix" });
   assert.equal((await page.invoke("fetch-story")).mainCharacterName, "nix");
 });
 

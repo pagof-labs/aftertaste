@@ -211,6 +211,7 @@ $(() => {
   }
 
   $("#builderNavbar").set("saveStory", () => saveStory());
+  $("#builderEditor").set("saveStory", () => saveStory());
   $("#builderNavbar").set("saveStoryAs", () => saveStory({ isNewFile: true }));
 
   /////////////////////////////////////////////////////////////////////////////

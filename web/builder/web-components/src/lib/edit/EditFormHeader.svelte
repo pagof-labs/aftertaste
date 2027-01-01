@@ -11,6 +11,8 @@ let {
   isValid = true,
   isProtected = false,
   deletedIds = [entity?.id], // what is deleted with the button: a word can have more rows
+  modalId = "editModalCanvas",
+  actionsId = "editFormActions", // the element of the header of the modal where the buttons go
   onSave = async (close) => {} // close: whether to close the modal after saving
 } = $props();
 
@@ -57,7 +59,7 @@ const handleDelete = async () => {
       deletedIds.map((id) => ({ action: "delete", type, id })),
       `Failed to delete the ${name}`
     );
-    if (deleted) hideEditModal();
+    if (deleted) hideEditModal(modalId);
   } finally {
     isSaving = false;
   }
@@ -69,7 +71,7 @@ const canDiscardChanges = () =>
 // Every way to close the modal (its button, Escape, a click outside) triggers the first event, and opening another entity
 // in its place the second one (see openInstead in EditEntityModal). Both can be cancelled
 $effect(() => {
-  const modal = document.getElementById("editModalCanvas");
+  const modal = document.getElementById(modalId);
   const handleHide = (event) => {
     // after saving or deleting there is nothing to lose
     if (!isSaving && !canDiscardChanges()) event.preventDefault();
@@ -88,7 +90,7 @@ $effect(() => {
 
 // Moves the buttons to the header of the modal, which is outside the custom element of the form
 const inModalHeader = (node) => {
-  document.getElementById("editFormActions").append(node);
+  document.getElementById(actionsId).append(node);
   return () => node.remove();
 };
 </script>

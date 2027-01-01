@@ -58,7 +58,6 @@ export const mainAPI = Object.freeze({
   saveStoryZip: () => ipcWeb.invoke("save-story-zip"),
   reloadReservedWords: () => ipcWeb.invoke("reload-reserved-words"),
   createNewStory: () => ipcWeb.invoke("create-new-story"),
-  setStoryMainCharacter: (characterName) => ipcWeb.invoke("set-story-main-character", characterName),
   updateStoryDescriptor: (descriptorData) => ipcWeb.invoke("update-story-descriptor", descriptorData),
   // for the operations and the response see entity-writer.js in the engine
   saveChanges: (operations) => ipcWeb.invoke("save-changes", operations),

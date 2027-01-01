@@ -260,7 +260,7 @@ test("status line: the author writes it, and the game shows it", async ({ builde
   await builder.openStoryForm();
   await expect(preview).toHaveCount(0);
 
-  // the variable is written at the cursor, also if the text before it is being saved
+  // the variable is written at the cursor
   await left.fill("Tokens:  of 10");
   await left.evaluate((input) => input.setSelectionRange(8, 8));
   await field(storyForm, "Insert variable").selectOption("tokens");
@@ -268,15 +268,13 @@ test("status line: the author writes it, and the game shows it", async ({ builde
   await expect(left).toHaveValue("Tokens: {tokens} of 10");
   await field(storyForm, "Status line, center").fill("<b>Chapter 1</b>");
   await right.fill("Lives: ");
-  await field(storyForm, "Insert variable").focus();
-  await expect(builder.saveZipButton).toBeVisible();
   await field(storyForm, "Insert variable").selectOption("tokens");
   await expect(right).toHaveValue("Lives: {tokens}");
   await right.fill("Lives: {lives}");
   await expect(preview.locator("span")).toHaveText(["Tokens: 5 of 10", "<b>Chapter 1</b>", "Lives: {lives}"]);
   await expect(storyForm.getByText("No variable has this name: {lives}")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("panel.png") });
-  await builder.closeStoryForm();
+  await builder.saveStoryForm();
 
   await builder.reload(testInfo);
   await builder.openFolders();
@@ -366,7 +364,7 @@ test("automatic variables: they are in the conditions, in the status line and in
   await field(storyForm, "Status line, left").fill("Turns: ");
   await field(storyForm, "Insert variable").selectOption("turns");
   await expect(storyForm.getByRole("group", { name: "Preview of the status line" }).locator("span").first()).toHaveText("Turns: 0");
-  await builder.closeStoryForm();
+  await builder.saveStoryForm();
 
   await builder.menu("Story", "Debug");
   const opening = context.waitForEvent("page");
@@ -477,7 +475,7 @@ test("words: the author writes them for the values, and the game shows them", as
   await field(storyForm, "Insert variable").selectOption("tokens:word");
   await expect(field(storyForm, "Status line, left")).toHaveValue("Tokens: {tokens:word}");
   await expect(storyForm.getByRole("group", { name: "Preview of the status line" })).toContainText("Tokens: a few");
-  await builder.closeStoryForm();
+  await builder.saveStoryForm();
   await expect(builder.saveZipButton).toBeVisible();
 
   const file = await builder.saveZip(testInfo);

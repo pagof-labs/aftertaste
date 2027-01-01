@@ -5,7 +5,7 @@ import { liveMode } from "../live-mode.svelte.js";
 import { toast } from "../toast.svelte.js";
 import { unsavedChanges } from "../unsaved-changes.svelte.js";
 
-/** To be called after each change of the story in the worker. The navbar shows the button which saves the .zip */
+/** To be called after each change of the story in the worker. The button which saves the .zip appears next to the title */
 export function notifySaved() {
   unsavedChanges.add();
 }

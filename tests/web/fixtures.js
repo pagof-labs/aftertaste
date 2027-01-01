@@ -168,7 +168,13 @@ class BuilderPage {
     await this.waitForModal(this.storyForm);
   }
 
-  /** Closes the panel, which saves the field with the focus */
+  /** Saves the panel, which closes it */
+  async saveStoryForm() {
+    await this.storyForm.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(this.storyForm).toBeHidden();
+  }
+
+  /** Closes the panel without saving */
   async closeStoryForm() {
     await this.storyForm.getByRole("button", { name: "Close", exact: true }).click();
     await expect(this.storyForm).toBeHidden();
@@ -177,7 +183,7 @@ class BuilderPage {
   async setTitle(title) {
     await this.openStoryForm();
     await this.title.fill(title);
-    await this.closeStoryForm();
+    await this.saveStoryForm();
   }
 
   async openFolders() {

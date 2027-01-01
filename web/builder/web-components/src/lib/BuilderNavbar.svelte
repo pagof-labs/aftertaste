@@ -6,7 +6,6 @@
 <script>
 import { isLiveLinkSupported } from "../../../../common/live-link.js";
 import { liveMode } from "../../../core/live-mode.svelte.js";
-import { unsavedChanges } from "../../../core/unsaved-changes.svelte.js";
 
 let {
   loadStoryZip = () => {},
@@ -212,11 +211,5 @@ const goToGameClick = () => {
         </li>
       </ul>
     </div>
-  </div>
-  <div class="me-2 d-flex align-items-center gap-3" role="group" aria-label="Unsaved changes">
-    {#if storyLoaded && unsavedChanges.exist}
-      <small class="text-info text-nowrap">You have unsaved changes</small>
-      <button type="button" class="me-3 btn btn-sm btn-primary text-nowrap" onclick={saveClick}>Save</button>
-    {/if}
   </div>
 </nav>

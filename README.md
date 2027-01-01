@@ -93,7 +93,7 @@ If the author changes the story too much, older saved games are refused.
 1. Open the builder and choose "Story" > "New story". It contains a location with a can of beer,
    a main character and an introduction.
 2. Edit the story in the two tabs on the left: the map of the locations, and the folders with everything in the story. The
-   "Edit story" button at the top opens the title, author, language, introduction and main character.
+   "Edit" button next to the title opens the title, author, language, introduction and main character.
    Ctrl+Z undoes the last change, and Ctrl+Shift+Z does it again (Cmd on macOS). While a form is open, or in a text field,
    they work on the text you are typing. Loading a story forgets the changes which could be undone.
 3. Choose "Story" > "Play" to try it in another tab, or "Debug" to see [what happens inside it](#debugging-a-story).
