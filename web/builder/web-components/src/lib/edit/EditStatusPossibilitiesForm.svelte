@@ -104,7 +104,6 @@ const getActionText = (actionId) => {
                     id="action-{statusId}"
                     value={editing.ActionId ? String(editing.ActionId) : ''}
                     emptyLabel="Select an action"
-                    error={editing.ActionId ? '' : 'Action is required'}
                     onSelect={(id) => updateEditing({ ActionId: Number(id) || null })}>
                     {#each actionWords as word (word.id)}
                         <option value={String(word.id)}>{word.text}</option>
@@ -148,6 +147,9 @@ const getActionText = (actionId) => {
               placeholder="Optional feedback text"></textarea>
             <label for="feedback-{statusId}">Feedback</label>
           </div>
+          {#if !editing.ActionId}
+            <div class="small text-danger mb-2">Select an action to be able to save</div>
+          {/if}
           <div>
             <button 
               type="button" 
