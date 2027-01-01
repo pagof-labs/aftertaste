@@ -366,7 +366,7 @@ const handleRemoveImage = () => {
                 {openEntity}
             />
         </FormSection>
-        <FormSection title="Actions">
+        <FormSection title="Consequences">
             <EditStatusConsequencesForm
                 entityType="location"
                 {status}

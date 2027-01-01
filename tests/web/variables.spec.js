@@ -39,9 +39,9 @@ test("variables: one is created, renamed and deleted from the folders", async ({
   await field(modal, "Unique name *").fill("coins");
   await builder.save();
   await builder.edit("bell");
-  const actions = await builder.openStatus("initial", "Actions");
-  await expect(actions.getByText("Otherwise: It costs 10 tokens, and you have {coins}.")).toBeVisible();
-  await expect(actions.getByText("only if coins >= 10")).toBeVisible();
+  const actions = await builder.openStatus("initial", "Consequences");
+  await expect(actions.getByText("otherwise It costs 10 tokens, and you have {coins}.")).toBeVisible();
+  await expect(actions.getByText("if coins >= 10")).toBeVisible();
   await builder.close();
 
   await builder.edit("coins", "variable");
@@ -55,7 +55,7 @@ test("variables: one is created, renamed and deleted from the folders", async ({
 
 test("variables: one is created from a consequence, and the game uses it", async ({ builder, page }, testInfo) => {
   await builder.edit("chest");
-  const actions = await builder.openStatus("initial", "Actions");
+  const actions = await builder.openStatus("initial", "Consequences");
   await button(actions, "Add Consequence").last().click();
   await field(actions, "Action").selectOption({ label: "push" });
   await field(actions, "Target").selectOption({ label: "variable" });
@@ -86,7 +86,7 @@ test("variables: one is created from a consequence, and the game uses it", async
   await field(actions, "Feedback").fill("Pushed.");
   await done.click();
   await expect(actions.getByText("variable pushes: add 1")).toBeVisible();
-  await expect(actions.getByText("only if pushes < 1")).toBeVisible();
+  await expect(actions.getByText("if pushes < 1")).toBeVisible();
 
   // another consequence of the same action, without the conditions or with them
   await button(actions, "Add Consequence to push this").click();
@@ -107,7 +107,7 @@ test("variables: one is created from a consequence, and the game uses it", async
   await done.click();
   await expect(actions.getByText("variable tokens: set to 7")).toBeVisible();
   // they are together, under the same conditions
-  await expect(actions.getByText("only if pushes < 1")).toHaveCount(1);
+  await expect(actions.getByText("if pushes < 1")).toHaveCount(1);
   await expect(button(actions, "Add with same conditions")).toHaveCount(1);
   await builder.save();
   await expect(builder.entity("pushes", "variable")).toHaveCount(1);
@@ -117,7 +117,7 @@ test("variables: one is created from a consequence, and the game uses it", async
   await users.getByRole("button", { name: "chest" }).click();
 
   // the conditions can be edited and removed, and two make a range
-  const again = await builder.openStatus("initial", "Actions");
+  const again = await builder.openStatus("initial", "Consequences");
   for (const text of ["variable pushes: add 1", "variable tokens: set to 7"]) {
     await button(again.locator(".list-group-item").filter({ hasText: text }), "Edit").click();
     await field(again.getByRole("group", { name: "only if 1" }), "Value").fill("2");
@@ -128,9 +128,9 @@ test("variables: one is created from a consequence, and the game uses it", async
     await button(again, "Add condition on a variable").click();
     await button(again.getByRole("group", { name: "only if 3" }), "Remove").click();
     await button(again, "Done").click();
-    await expect(again.getByText("only if pushes < 1")).toHaveCount(text.includes("tokens") ? 0 : 1);
+    await expect(again.getByText("if pushes < 1")).toHaveCount(text.includes("tokens") ? 0 : 1);
   }
-  await expect(again.getByText("only if pushes < 2 and pushes >= 0")).toHaveCount(1);
+  await expect(again.getByText("if pushes < 2 and pushes >= 0")).toHaveCount(1);
 
   // the conditions of both are changed together
   const first = field(again.getByRole("group", { name: "only if 1" }), "Value");
@@ -141,7 +141,7 @@ test("variables: one is created from a consequence, and the game uses it", async
   await expect(button(again, "Done")).toBeDisabled();
   await expect(builder.saveButton()).toBeDisabled();
   await button(again, "Cancel").click();
-  await expect(again.getByText("only if pushes < 2 and pushes >= 0")).toHaveCount(1);
+  await expect(again.getByText("if pushes < 2 and pushes >= 0")).toHaveCount(1);
 
   await button(again, "Edit conditions").click();
   for (let i = 0; i < 2; i++) await button(again, "Remove").first().click();
@@ -150,9 +150,9 @@ test("variables: one is created from a consequence, and the game uses it", async
   await field(again, "Operation").selectOption({ label: "< less than" });
   await first.fill("3");
   await button(again, "Done").click();
-  await expect(again.getByText("only if pushes < 3")).toHaveCount(1);
+  await expect(again.getByText("if pushes < 3")).toHaveCount(1);
   await expect(button(again, "Edit conditions")).toHaveCount(1);
-  await expect(again.getByText("Otherwise: Enough: {pushes}.")).toBeVisible();
+  await expect(again.getByText("otherwise Enough: {pushes}.")).toBeVisible();
   await builder.save();
 
   const file = await builder.saveZip(testInfo);
@@ -169,7 +169,7 @@ test("variables: one is created from a consequence, and the game uses it", async
 test("variables: those in the list of the consequences open their forms, also while debugging", async ({ builder, context }, testInfo) => {
   const { page, modal } = builder;
   await builder.edit("chest");
-  let actions = await builder.openStatus("initial", "Actions");
+  let actions = await builder.openStatus("initial", "Consequences");
   await button(actions, "Add Consequence").last().click();
   await field(actions, "Action").selectOption({ label: "push" });
   await field(actions, "Target").selectOption({ label: "variable" });
@@ -190,8 +190,8 @@ test("variables: those in the list of the consequences open their forms, also wh
   await builder.save();
 
   await builder.edit("chest");
-  actions = await builder.openStatus("initial", "Actions");
-  await expect(actions.getByText("only if turns >= 1")).toBeVisible();
+  actions = await builder.openStatus("initial", "Consequences");
+  await expect(actions.getByText("if turns >= 1")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("links.png") });
   // in an open form they are only names
   await button(actions, "Edit conditions").last().click();
@@ -201,7 +201,7 @@ test("variables: those in the list of the consequences open their forms, also wh
   await button(actions, "pushes").click();
   await expect(field(modal, "Unique name *")).toHaveValue("pushes");
   await modal.getByRole("button", { name: "chest" }).click();
-  actions = await builder.openStatus("initial", "Actions");
+  actions = await builder.openStatus("initial", "Consequences");
   await button(actions, "turns").click();
   await expect(modal.locator(".offcanvas-title").first()).toHaveText("turns");
   await builder.close();
@@ -212,7 +212,7 @@ test("variables: those in the list of the consequences open their forms, also wh
   await new GamePage(await opening).waitForPrompt();
   await builder.openFolders();
   await builder.edit("chest");
-  actions = await builder.openStatus("initial", "Actions");
+  actions = await builder.openStatus("initial", "Consequences");
   for (const name of ["Edit", "Delete", "Edit conditions", "Add Consequence"]) {
     await expect(button(actions, name).last()).toBeDisabled();
   }
@@ -224,7 +224,7 @@ test("consequences: the entities in the list open their forms, and the inventori
   const { page, modal } = builder;
   const open = async () => {
     await builder.edit("chest");
-    return builder.openStatus("initial", "Actions");
+    return builder.openStatus("initial", "Consequences");
   };
   let actions = await open();
   await button(actions, "Add Consequence").last().click();
@@ -246,7 +246,7 @@ test("consequences: the entities in the list open their forms, and the inventori
 
   actions = await open();
   const pushed = actions.locator(".list-group").filter({ hasText: "push this" });
-  await expect(pushed.getByText("only if key is not in hero inventory and key is not in start")).toBeVisible();
+  await expect(pushed.getByText("if key is not in hero inventory and key is not in start")).toBeVisible();
   await expect(pushed.getByText("key (any status): moves to chest contents")).toBeVisible();
   for (const name of ["hero inventory", "chest contents"]) await expect(button(pushed, name)).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("entities.png") });
@@ -272,7 +272,7 @@ test("conditions: a consequence depends on where a thing is", async ({ builder, 
   await builder.save();
 
   await builder.edit("chest");
-  const actions = await builder.openStatus("initial", "Actions");
+  const actions = await builder.openStatus("initial", "Consequences");
   await button(actions, "Add Consequence").last().click();
   await field(actions, "Action").selectOption({ label: "push" });
   await field(actions, "Target").selectOption({ label: "this" });
@@ -297,7 +297,7 @@ test("conditions: a consequence depends on where a thing is", async ({ builder, 
   await field(actions, "Otherwise, answer").fill("Take the key first.");
   await page.screenshot({ path: testInfo.outputPath("condition.png") });
   await done.click();
-  await expect(actions.getByText("only if key is in hero inventory")).toBeVisible();
+  await expect(actions.getByText("if key is in hero inventory")).toBeVisible();
   await builder.save();
 
   await builder.edit("key");
@@ -421,7 +421,7 @@ test("automatic variables: they are in the conditions, in the status line and in
   await builder.save();
 
   await builder.edit("chest");
-  const actions = await builder.openStatus("initial", "Actions");
+  const actions = await builder.openStatus("initial", "Consequences");
   await button(actions, "Add Consequence").last().click();
   await field(actions, "Action").selectOption({ label: "push" });
   await field(actions, "Target").selectOption({ label: "variable" });
@@ -460,7 +460,7 @@ test("automatic variables: they are in the conditions, in the status line and in
   await field(actions, "Otherwise, answer").fill("Too early: {turns}.");
   await page.screenshot({ path: testInfo.outputPath("automatic.png") });
   await done.click();
-  await expect(actions.getByText(`only if location = ${place} and turns >= 1`)).toBeVisible();
+  await expect(actions.getByText(`if location = ${place} and turns >= 1`)).toBeVisible();
   await builder.save();
 
   await builder.openStoryForm();
@@ -488,7 +488,7 @@ test("automatic variables: they are in the conditions, in the status line and in
 
 test("random numbers: they are in the conditions and in the values, and the chance is in the debugger", async ({ builder, page, context }, testInfo) => {
   await builder.edit("chest");
-  const actions = await builder.openStatus("initial", "Actions");
+  const actions = await builder.openStatus("initial", "Consequences");
   await button(actions, "Add Consequence").last().click();
   await field(actions, "Action").selectOption({ label: "push" });
   await field(actions, "Target").selectOption({ label: "variable" });
@@ -523,7 +523,7 @@ test("random numbers: they are in the conditions and in the values, and the chan
   await page.screenshot({ path: testInfo.outputPath("random.png") });
   await done.click();
   await expect(actions.getByText("variable tokens: set to random(71, 72)")).toBeVisible();
-  await expect(actions.getByText("only if random(1, 3) <= 3 and chance <= 60")).toBeVisible();
+  await expect(actions.getByText("if random(1, 3) <= 3 and chance <= 60")).toBeVisible();
   await builder.save();
 
   await builder.menu("Story", "Debug");
@@ -720,7 +720,7 @@ test("variables: one can be taken, and a character has a consequence when it rec
   await builder.save();
 
   await builder.edit("goblin", "character");
-  const actions = await builder.openStatus("initial", "Actions");
+  const actions = await builder.openStatus("initial", "Consequences");
   await button(actions, "Add Consequence").last().click();
   await field(actions, "Action").selectOption("receive");
   await expect(field(actions, "Given variable").locator("option:checked")).toHaveText("tokens");
@@ -737,7 +737,7 @@ test("variables: one can be taken, and a character has a consequence when it rec
   await button(actions, "Done").click();
   const expectConsequence = async (scope) => {
     await expect(scope.getByText("give tokens to this")).toBeVisible();
-    await expect(scope.getByText("only if amount received >= 5")).toBeVisible();
+    await expect(scope.getByText("if amount received >= 5")).toBeVisible();
     await expect(scope.getByText("variable tokens in start: add 2")).toBeVisible();
   };
   await expectConsequence(actions);
@@ -745,7 +745,7 @@ test("variables: one can be taken, and a character has a consequence when it rec
 
   const zip = await builder.saveZip(testInfo);
   await builder.edit("goblin", "character");
-  await expectConsequence(await builder.openStatus("initial", "Actions"));
+  await expectConsequence(await builder.openStatus("initial", "Consequences"));
   await builder.close();
 
   const game = new GamePage(page);
@@ -809,7 +809,7 @@ test("change texts: the author writes them, and the game prints them", async ({ 
   await builder.close();
 
   await builder.edit("chest");
-  const actions = await builder.openStatus("initial", "Actions");
+  const actions = await builder.openStatus("initial", "Consequences");
   await button(actions, "Add Consequence").last().click();
   await field(actions, "Action").selectOption({ label: "push" });
   await field(actions, "Target").selectOption({ label: "variable" });
@@ -857,6 +857,6 @@ test("statuses: the closed section of the label shows what is wrong with it", as
   const section = builder.status().locator(".accordion-button").filter({ hasText: "Basic status information" });
   await expect(section).toHaveAttribute("aria-expanded", "true");
   await expect(section.locator(".badge")).toBeHidden();
-  await builder.openSection("Actions", builder.status());
+  await builder.openSection("Consequences", builder.status());
   await expect(section.locator(".badge")).toHaveText("Label is required");
 });

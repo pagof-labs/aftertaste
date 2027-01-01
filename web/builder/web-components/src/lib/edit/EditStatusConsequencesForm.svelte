@@ -643,7 +643,7 @@ const plain = (list) => list.map(value => ({ value, label: value }));
 
         {#if areConditionsFixed}
           <div class="mb-2">
-            {#if !isOnConditions(editing.moment)}<span class="small text-muted me-1">only if</span>{/if}
+            {#if !isOnConditions(editing.moment)}<span class="text-muted me-1"><i class="bi bi-question-diamond-fill h5 align-middle me-2 ms-1"></i>if</span>{/if}
             {@render conditionsSummary(editing.conditions)}
           </div>
         {:else}
@@ -799,6 +799,9 @@ const plain = (list) => list.map(value => ({ value, label: value }));
     </div>
     </ReadOnlyWhileLive>
   {:else}
+    {#if groups.length === 0}
+      <div class="small text-muted mb-2">What happens when the player does something, or when time passes</div>
+    {/if}
     {#each groups as group (group.key)}
       <div class="list-group mb-2">
         <div class="list-group-item px-2 py-1 d-flex justify-content-between align-items-center">
@@ -848,8 +851,8 @@ const plain = (list) => list.map(value => ({ value, label: value }));
         {#each getBlocks(group.items) as block (block.key)}
           {#if block.conditions}
             <div class="list-group-item px-2 py-1 d-flex justify-content-between align-items-center">
-              <div class={['small', !group.isOwn && 'opacity-50']}>
-                {isOnConditions(block.items[0].moment) ? '' : 'only if'}
+              <div class={{ 'opacity-50': !group.isOwn }}>
+                {#if !isOnConditions(block.items[0].moment)}<i class="bi bi-question-diamond-fill h5 align-middle me-2 ms-1"></i>if{/if}
                 {@render conditionsSummary(block.conditions, true)}
               </div>
               {#if group.isOwn}
@@ -891,10 +894,13 @@ const plain = (list) => list.map(value => ({ value, label: value }));
                     {/if}
                   </div>
                   {#if consequence.afterText}
-                    <div class="small text-muted mt-1">{consequence.afterText}</div>
+                    <div class="small text-muted ms-4">{consequence.afterText}</div>
                   {/if}
                   {#if consequence.otherwiseText}
-                    <div class="small text-muted mt-1">Otherwise: {consequence.otherwiseText}</div>
+                    <div>
+                      otherwise
+                      <div class="small text-muted ms-4">{consequence.otherwiseText}</div>
+                    </div>
                   {/if}
                 </div>
                 {#if group.isOwn}

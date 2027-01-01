@@ -293,7 +293,7 @@ class BuilderPage {
     await expect(scope.locator(".collapsing")).toHaveCount(0);
   }
 
-  /** Expands a status, and one of its sections: "Basic status information", "Actions", "Possibilities"... */
+  /** Expands a status, and one of its sections: "Basic status information", "Consequences", "Possibilities"... */
   async openStatus(label, section = "Basic status information") {
     const status = this.status(label);
     const expand = status.getByRole("button", { name: "Expand status" });

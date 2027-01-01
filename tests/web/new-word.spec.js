@@ -23,7 +23,7 @@ test.beforeEach(async ({ builder }) => {
 
 test("a word is created from a consequence, and used also in a possibility", async ({ builder }) => {
   await builder.edit("chest");
-  let status = await builder.openStatus("initial", "Actions");
+  let status = await builder.openStatus("initial", "Consequences");
   await button(status, "Add Consequence").click();
   await (await typeWord(status, "2 complements", "polish")).press("Enter");
   await expect(chosen(status, "Action")).toHaveText("polish");
@@ -45,7 +45,7 @@ test("a word is created from a consequence, and used also in a possibility", asy
 
   await expect(builder.entity("polish", "word")).toHaveCount(1);
   await builder.edit("chest");
-  await expect((await builder.openStatus("initial", "Actions")).getByText("polish this", { exact: true })).toBeVisible();
+  await expect((await builder.openStatus("initial", "Consequences")).getByText("polish this", { exact: true })).toBeVisible();
   await expect(
     (await builder.openStatus("initial", "Possibilities")).getByText("polish", { exact: true }),
   ).toBeVisible();
@@ -57,7 +57,7 @@ test("a word is created from a consequence, and used also in a possibility", asy
 test("a location can only have a word used alone, and the game understands it", async ({ builder, game }, testInfo) => {
   await builder.edit("start");
   // only the open section, because the directions have a feedback too
-  const actions = (await builder.openStatus("initial", "Actions")).locator(".accordion-collapse.show");
+  const actions = (await builder.openStatus("initial", "Consequences")).locator(".accordion-collapse.show");
   await button(actions, "Add Consequence").click();
   await expect(field(actions, "Action").getByRole("option", { name: /^New verb/ })).toHaveText(["New verb, no complement…"]);
   await (await typeWord(actions, "no complement", "meditate")).press("Enter");
@@ -92,7 +92,7 @@ test("a word which already exists is refused, and can be corrected", async ({ bu
 
 test("Escape restores the previous action, and the word is not created", async ({ builder }) => {
   await builder.edit("chest");
-  const actions = await builder.openStatus("initial", "Actions");
+  const actions = await builder.openStatus("initial", "Consequences");
   await button(actions, "Add Consequence").click();
   await field(actions, "Action").selectOption({ label: "push" });
   await chooseThis(actions);
@@ -101,5 +101,5 @@ test("Escape restores the previous action, and the word is not created", async (
   await builder.save();
   await expect(builder.entity("wrong", "word")).toHaveCount(0);
   await builder.edit("chest");
-  await expect((await builder.openStatus("initial", "Actions")).getByText("push this", { exact: true })).toBeVisible();
+  await expect((await builder.openStatus("initial", "Consequences")).getByText("push this", { exact: true })).toBeVisible();
 });

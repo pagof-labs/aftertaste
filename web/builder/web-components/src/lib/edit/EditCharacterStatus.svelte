@@ -97,7 +97,7 @@ const handleStatusChange = () => {
                 />
             </ReadOnlyWhileLive>
         </FormSection>
-        <FormSection title="Actions">
+        <FormSection title="Consequences">
             <EditStatusConsequencesForm
                 entityType="character"
                 {status}

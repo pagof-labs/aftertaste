@@ -13,6 +13,11 @@ are summarized.
 - A consequence can happen as soon as its conditions are true: for example, a finale when the health is 0.
 - What happens without a command can depend on the turns passed in the current status, for example for a bomb.
 
+### Changed
+
+- Builder: in the list of the consequences, the conditions begin with an icon and "if", instead of "only if".
+- Builder: the section "Actions" of a status is now called "Consequences".
+
 ### Fixed
 
 - Builder: changing the language of a story no longer breaks a word of the author which is also a predefined synonym.

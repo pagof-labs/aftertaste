@@ -12,7 +12,7 @@ async function openActions(builder, name, status = "initial") {
 }
 
 async function showActions(builder, status = "initial") {
-  return (await builder.openStatus(status, "Actions")).locator(".accordion-collapse.show");
+  return (await builder.openStatus(status, "Consequences")).locator(".accordion-collapse.show");
 }
 
 /** The consequences of an action, e.g. "pull this" */
@@ -385,4 +385,17 @@ test("a consequence can be added only to the actions which the status has itself
   await expect(actions.getByText("wait", { exact: true })).toBeVisible();
   await expect(field(actions, "Action")).toHaveCount(0);
   await expect(actions.getByText("while being here")).toBeVisible();
+});
+
+test("a hint says what the consequences are, until there is one", async ({ builder }) => {
+  const actions = await openActions(builder, "pearl");
+  const hint = actions.getByText("What happens when the player does something, or when time passes");
+  await expect(hint).toBeVisible();
+  await button(actions, "Add Consequence").click();
+  await field(actions, "Action").selectOption({ label: "a turn passes" });
+  await field(actions, "Target").selectOption({ label: "this" });
+  await field(actions, "Feedback").fill("It ticks.");
+  await button(actions, "Done").click();
+  await expect(actions.getByText("a turn passes", { exact: true })).toBeVisible();
+  await expect(hint).toHaveCount(0);
 });

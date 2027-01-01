@@ -104,10 +104,10 @@ test("a compass of arrows is in the title of the directions", async ({ builder, 
   await expect(compass("initial")).toBeHidden();
   // and the title is as high as the others
   const getHeight = async (title) => (await status.getByRole("button", { name: title, exact: true }).boundingBox()).height;
-  await expect.poll(() => getHeight("Directions")).toBeCloseTo(await getHeight("Actions"), 0);
+  await expect.poll(() => getHeight("Directions")).toBeCloseTo(await getHeight("Consequences"), 0);
   await status.locator("#directionLocation_NW").selectOption({ label: "toolshed" });
   await status.locator("#directionLocation_N").selectOption({ index: 0 });
-  await builder.openStatus("initial", "Actions"); // closes the other section
+  await builder.openStatus("initial", "Consequences"); // closes the other section
   await expect(button("Northwest: toolshed")).toBeEnabled();
   await expect(button("North")).toBeDisabled();
   dialogs.expect(UNSAVED, false);

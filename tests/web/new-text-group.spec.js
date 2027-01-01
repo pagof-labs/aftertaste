@@ -73,7 +73,7 @@ test("a text group is created from the status of a character", async ({ builder 
 
 test("a text group is created from a consequence", async ({ builder }) => {
   await builder.edit("chest");
-  const actions = await builder.openStatus("initial", "Actions");
+  const actions = await builder.openStatus("initial", "Consequences");
   await actions.getByRole("button", { name: "Add Consequence", exact: true }).click();
   await field(actions, "Action").selectOption({ label: "push" });
   await field(actions, "Target").selectOption({ label: "this" });
@@ -93,7 +93,7 @@ test("a text group is created from a consequence", async ({ builder }) => {
   await expect(builder.entity("avalanche", "text-group")).toHaveCount(1);
   await expect(builder.entity("wrong", "text-group")).toHaveCount(0);
   await builder.edit("chest");
-  await expect((await builder.openStatus("initial", "Actions")).getByText("Transition: avalanche")).toBeVisible();
+  await expect((await builder.openStatus("initial", "Consequences")).getByText("Transition: avalanche")).toBeVisible();
 });
 
 test("a text group which is not used any more is not created", async ({ builder }) => {

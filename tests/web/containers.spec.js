@@ -204,7 +204,7 @@ test("only the things can be moved in a container, and not in themselves", async
     ["chest", 0],
   ]) {
     await builder.edit(name);
-    const status = await builder.openStatus("initial", "Actions");
+    const status = await builder.openStatus("initial", "Consequences");
     await status.getByRole("button", { name: "Add Consequence", exact: true }).click();
     await field(status, "Action").selectOption({ index: 1 });
     await field(status, "Target").selectOption({ label: "this" });

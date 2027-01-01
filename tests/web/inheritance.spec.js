@@ -138,7 +138,7 @@ test.describe("in test.zip", () => {
 
   test("an action is overridden, negated and restored as a whole", async ({ builder, dialogs }, testInfo) => {
     await builder.edit("toolshed door");
-    let section = await openSection(builder, "open", "Actions");
+    let section = await openSection(builder, "open", "Consequences");
     const open = () => section.locator(".list-group").filter({ hasText: "open this" });
     const items = () => open().locator(".list-group-item");
     await expect(badge(open(), "Negated")).toBeVisible();
@@ -159,7 +159,7 @@ test.describe("in test.zip", () => {
     await builder.save();
 
     await builder.reopen("toolshed door", testInfo);
-    section = await openSection(builder, "open", "Actions");
+    section = await openSection(builder, "open", "Consequences");
     await expect(badge(open(), "Overrides initial")).toBeVisible();
     await expect(items()).toHaveCount(count - 1);
     await button(open(), "Restore inherited").click();
@@ -169,19 +169,19 @@ test.describe("in test.zip", () => {
     // it was saved with an override
     await builder.save();
     await builder.edit("toolshed door");
-    section = await openSection(builder, "open", "Actions");
+    section = await openSection(builder, "open", "Consequences");
     await expect(badge(open(), "Negated")).toBeVisible();
   });
 
   test("a clone copies the negations", async ({ builder }) => {
     await builder.edit("toolshed door");
-    const saved = await openSection(builder, "open", "Actions");
+    const saved = await openSection(builder, "open", "Consequences");
     const restore = button(saved, "Restore inherited");
     await expect(restore).toHaveCount(1);
     await expect(builder.saveButton()).toBeDisabled();
     await builder.addStatus("open");
     await builder.status().getByLabel("Label", { exact: true }).fill("ajar");
-    const section = await openSection(builder, "ajar", "Actions");
+    const section = await openSection(builder, "ajar", "Consequences");
     await expect(badge(section, "Negated")).toHaveCount(1);
   });
 });

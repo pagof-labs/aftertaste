@@ -246,8 +246,8 @@ location or to edit it. The story `test-map.zip` has an example of each kind of 
 
 ## Actions and consequences
 
-In the "Actions" section of a status you decide what happens when the player does something with that thing or character, or
-uses a verb alone, such as `sleep`. Each consequence has:
+In the "Consequences" section of a status you decide what happens when the player does something with that thing or
+character, or uses a verb alone, such as `sleep`. Each consequence has:
 
 - the **action**: a verb, alone or used with that thing or character, and for the verbs with two names also the
   preposition and the other thing or character, with its status
@@ -262,7 +262,7 @@ and also the location to a status which has an exit.
 
 A verb used **alone** has the consequences of what surrounds the main character, in the current statuses:
 
-- those of the current location, whose "Actions" can only be verbs used alone
+- those of the current location, whose "Consequences" can only be verbs used alone
 - those of the things in the inventory of the main character, also inside a thing which is there
 - those of the main character. The other characters do not count.
 
@@ -457,7 +457,7 @@ and for `take lamp` the lamp is still where it was.
 
 ## Time
 
-A consequence can also happen without a command. In the "Actions" of a status, choose one of these as the action:
+A consequence can also happen without a command. In the "Consequences" of a status, choose one of these as the action:
 
 - "a turn passes": it happens after each turn, if its [conditions](#conditions) are true.
 - "as soon as": it happens once, after the turn in which its conditions become true, and again only if they were false in the
