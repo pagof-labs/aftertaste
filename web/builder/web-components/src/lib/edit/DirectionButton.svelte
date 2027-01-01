@@ -92,6 +92,8 @@ const open = () => {
 ></span>
 {:else}
 <span class="d-inline-block" {@attach tooltip(title, { delay: TOOLTIP_DELAY })}>
+<!-- aria-description is allowed on every element since ARIA 1.3, which Svelte does not know yet -->
+<!-- svelte-ignore a11y_role_supports_aria_props_implicit -->
 <button
   type="button"
   class="direction-button btn {target ? 'btn-info' : 'btn-outline-secondary'}"

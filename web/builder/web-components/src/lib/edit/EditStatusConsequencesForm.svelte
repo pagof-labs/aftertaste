@@ -486,9 +486,11 @@ const plain = (list) => list.map(value => ({ value, label: value }));
 {#snippet summary(parts, isLink = false)}
   {#each expandLocations(parts) as part, index (index)}
     {#if part.type}
-      {@const isAutomatic = part.type === 'automatic'}
-      {@const type = isAutomatic ? 'automatic-variable' : part.type}
-      {@const entity = isAutomatic ? getAutomaticVariables().find(({ name }) => name === part.name) : findEntity(type, part.id)}
+      {const isAutomatic = $derived(part.type === 'automatic')}
+      {const type = $derived(isAutomatic ? 'automatic-variable' : part.type)}
+      {const entity = $derived(
+        isAutomatic ? getAutomaticVariables().find(({ name }) => name === part.name) : findEntity(type, part.id)
+      )}
       {#if isLink && entity}
         <EntityButton
           {entity}

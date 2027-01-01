@@ -3,7 +3,7 @@ import DirectionButton from "./DirectionButton.svelte";
 
 // The buttons of the directions as small arrows, placed as in EditLocationStatusDirectionsForm. It is over the title of that
 // section. The properties are those of the buttons
-let props = $props();
+let { statusId, locationId, locations, words, openEntity } = $props();
 
 // Each one has also a "-fill" version, for the mouse
 const ICONS = {
@@ -36,7 +36,7 @@ const ICONS = {
 <div class="compass" role="group" aria-label="Connected locations">
   {#each Object.entries(ICONS) as [name, icon] (name)}
     <div class="d-flex" style:grid-area={name}>
-      <DirectionButton {...props} {name} {icon} />
+      <DirectionButton {name} {icon} {statusId} {locationId} {locations} {words} {openEntity} />
     </div>
   {/each}
 </div>

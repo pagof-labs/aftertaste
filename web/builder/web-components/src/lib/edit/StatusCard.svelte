@@ -91,11 +91,9 @@ const watchSections = (node) => {
   const handleHidden = () => (hasOpenSection = findOpenSection(node));
   node.addEventListener("show.bs.collapse", handleShow);
   node.addEventListener("hidden.bs.collapse", handleHidden);
-  return {
-    destroy() {
-      node.removeEventListener("show.bs.collapse", handleShow);
-      node.removeEventListener("hidden.bs.collapse", handleHidden);
-    }
+  return () => {
+    node.removeEventListener("show.bs.collapse", handleShow);
+    node.removeEventListener("hidden.bs.collapse", handleHidden);
   };
 };
 
@@ -133,7 +131,7 @@ const handlePointerEnter = (event) => {
             onclick={toggle}
             aria-expanded={isOpen}
             aria-label={staysOpen ? 'Collapse status' : 'Expand status'}>
-            <i class="chevron mx-1 bi bi-chevron-right" class:open={isOpen} style:--duration="{SLIDE_DURATION}ms"></i>
+            <i class={['chevron mx-1 bi bi-chevron-right', { open: isOpen }]} style:--duration="{SLIDE_DURATION}ms"></i>
             <h6 class="mb-0">{label || '(No label)'}</h6>
             {#if isCurrent}
                 <span class="badge text-bg-info ms-2">Current</span>
@@ -154,7 +152,7 @@ const handlePointerEnter = (event) => {
     {#if isOpen}
     <div
         class="mt-2"
-        use:watchSections
+        {@attach watchSections}
         transition:slide={{ duration: prefersReducedMotion.current ? 0 : SLIDE_DURATION, easing: cubicInOut }}
         onintrostart={handleIntroStart}
         onoutroend={() => onClose()}>
