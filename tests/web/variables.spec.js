@@ -436,3 +436,57 @@ test("random numbers: they are in the conditions and in the values, and the chan
   await expect(list.filter({ hasText: "chance" })).toHaveText(new RegExp(`^chance\\s*${chance}$`));
   await expect(list.filter({ hasText: "tokens" })).toHaveText(/7[12]/);
 });
+
+test("words: the author writes them for the values, and the game shows them", async ({ builder, page }, testInfo) => {
+  const { storyForm, modal } = builder;
+  const row = (index) => modal.getByRole("group", { name: `Words ${index}`, exact: true });
+  const fill = async (index, from, to, text) => {
+    await field(row(index), "From").fill(from);
+    await field(row(index), "To").fill(to);
+    await field(row(index), "Words").fill(text);
+  };
+  await builder.edit("tokens", "variable");
+  await button(modal, "Add words").click();
+  await expect(builder.saveButton()).toBeDisabled();
+  await fill(1, "0", "5", "a few");
+  await button(modal, "Add words").click();
+  await expect(field(row(2), "From")).toHaveValue("6");
+  await fill(2, "5", "", "many");
+  await expect(modal.getByText("Two ranges overlap: 0 to 5, and from 5")).toBeVisible();
+  await expect(builder.saveButton()).toBeDisabled();
+  await field(row(2), "From").fill("-");
+  await expect(modal.getByText("The ends of a range must be whole numbers, or empty")).toBeVisible();
+  await field(row(2), "From").fill("8");
+  await expect(modal.getByText("No words for 6 to 7: the number is shown")).toBeVisible();
+  await expect(modal.getByText("{tokens:word}")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("form.png") });
+  await builder.save();
+
+  await builder.edit("tokens", "variable");
+  await expect(field(row(1), "Words")).toHaveValue("a few");
+  await expect(field(row(2), "From")).toHaveValue("8");
+  await expect(field(row(2), "To")).toHaveValue("");
+  await button(modal, "Add words").click();
+  await button(row(3), "Remove").click();
+  await expect(row(3)).toHaveCount(0);
+  await expect(builder.saveButton()).toBeDisabled();
+  await builder.close();
+
+  await builder.openStoryForm();
+  await field(storyForm, "Status line, left").fill("Tokens: ");
+  await field(storyForm, "Insert variable").selectOption("tokens:word");
+  await expect(field(storyForm, "Status line, left")).toHaveValue("Tokens: {tokens:word}");
+  await expect(storyForm.getByRole("group", { name: "Preview of the status line" })).toContainText("Tokens: a few");
+  await builder.closeStoryForm();
+  await expect(builder.saveZipButton).toBeVisible();
+
+  const file = await builder.saveZip(testInfo);
+  const game = new GamePage(page);
+  await game.open();
+  await game.chooseStory(file);
+  await game.skipIntro();
+  const line = page.getByRole("status", { name: "Status line" });
+  await expect(line).toContainText("Tokens: a few");
+  await game.command("wipe lamp");
+  await expect(line).toContainText("Tokens: many");
+});

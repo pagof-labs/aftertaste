@@ -127,7 +127,8 @@ The statuses inherit from the one labelled `initial` of the same entity: directi
 
 ### Variables and conditions
 
-- `Variable` has only `value`: the initial one in the story, and the current one in a game. The names and the `{name}` in the texts
+- `Variable` has `value`: the initial one in the story, and the current one in a game. Its optional `words` are the texts for
+  ranges of values, which `{name:word}` shows: the rules are in `brew/engine/utils/variable-words.js`. The names and the `{name}` in the texts
   are in `brew/engine/utils/variable-names.js`.
 - The automatic variables, `location`, `turns` and `chance`, are not rows of `Variable`: `story-texts.js` computes them for the texts, and
   each one is a type of condition. The page reads them from `web/builder/core/automatic-variables.js`. A variable of the story

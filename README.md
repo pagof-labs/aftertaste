@@ -340,6 +340,9 @@ with the initial value, which is 0 if you do not choose another one.
   there are more [conditions](#conditions), all of them must be true: for a range, add "at least 5" and "at most 10".
 - **Show it**: write `{money}` in a description, in the text of a consequence or of a possibility, or in a text group. The game
   writes the value there. If you rename the variable, the texts change too.
+- **Show words instead of the number**: "Add words" in the form of the variable gives words to a range of values, such as "dying"
+  from 0 to 20 and "wounded" from 21 to 60. Write `{health:word}` to show them: "You are {health:word} ({health}/100)." An
+  empty end of a range means no limit. A value without words shows its number.
 - **Always show it**: the panel of the story has the three texts of the status line, which the player always sees above the
   picture: on the left, in the center and on the right. For example, `Score: {score}/100`. "Insert variable" writes a name at the
   cursor. If the texts are all empty, there is no status line.

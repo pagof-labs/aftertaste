@@ -40,6 +40,7 @@ const {
   isVariableName,
   renamePlaceholders,
 } = require("../../../../brew/engine/utils/variable-names");
+const { getWordsError, normalizeWords } = require("../../../../brew/engine/utils/variable-words");
 const { Word, WordType } = require("../../../../brew/engine/adb/entities/word");
 const story = require("../../../../brew/engine/game/story");
 
@@ -488,11 +489,14 @@ const TEXT_FIELDS = Object.freeze({
 });
 
 const variable = {
-  fields: { name: null, value: 0, builder_notes: null },
+  fields: { name: null, value: 0, words: null, builder_notes: null },
   beforeSave(data, row) {
     if (data.value != null && data.value !== "" && !Number.isSafeInteger(data.value)) {
       throw new Error("the value of a variable must be a whole number");
     }
+    const wordsError = getWordsError(data.words);
+    if (wordsError) throw new Error(wordsError);
+    if (data.words) data = { ...data, words: normalizeWords(data.words) };
     if (row && (data.name === undefined || data.name === row.name)) return data;
     const name = (data.name ?? "").trim();
     if (!name) throw new Error("missing name");

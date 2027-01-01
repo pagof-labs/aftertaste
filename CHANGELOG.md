@@ -9,6 +9,7 @@ are summarized.
 ### Added
 
 - Builder: "Add folder", in the menu of "other entities", adds a folder which is not inside another one.
+- A variable can have words for ranges of values, which `{name:word}` shows in the texts and in the status line.
 
 ### Changed
 

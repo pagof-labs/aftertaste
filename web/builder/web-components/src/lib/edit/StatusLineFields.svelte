@@ -118,8 +118,11 @@ const insertVariable = async (event) => {
     <div class="form-floating mb-2">
       <select class="form-select" id="statusLine-variable" onchange={insertVariable}>
         <option value=""></option>
-        {#each ownVariables as { id, name } (id)}
+        {#each ownVariables as { id, name, words } (id)}
           <option value={name}>{name}</option>
+          {#if words?.length > 0}
+            <option value="{name}:word">{name}:word</option>
+          {/if}
         {/each}
         {#if automaticVariables.length > 0}
           <optgroup label="Automatic">
@@ -144,7 +147,8 @@ const insertVariable = async (event) => {
       </div>
     {/if}
     <div class="small text-muted mb-3">
-      Always visible in the game, above the picture. Write <code>{"{name}"}</code> to show the value of a variable.
+      Always visible in the game, above the picture. Write <code>{"{name}"}</code> to show the value of a variable, and
+      <code>{"{name:word}"}</code> to show the words for its value.
     </div>
   </div>
 </div>

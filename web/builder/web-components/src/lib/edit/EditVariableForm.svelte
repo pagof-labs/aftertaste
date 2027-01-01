@@ -13,6 +13,7 @@ import {
   isScoreVariable,
   isVariableName,
 } from "../../../../../../aftertaste/brew/engine/utils/variable-names.js";
+import { getWordsError, normalizeWords } from "../../../../../../aftertaste/brew/engine/utils/variable-words.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 import { liveMode } from "../../../../core/live-mode.svelte.js";
 import ReadOnlyWhileLive from "../ReadOnlyWhileLive.svelte";
@@ -21,6 +22,7 @@ import BuilderNotesField from "./BuilderNotesField.svelte";
 import EditFormHeader from "./EditFormHeader.svelte";
 import EntityLinks from "./EntityLinks.svelte";
 import { setupModalReset } from "./form-utils.js";
+import VariableWordsFields from "./VariableWordsFields.svelte";
 
 let {
   entity = null,
@@ -32,11 +34,13 @@ let {
 const saved = $derived({
   name: entity?.name ?? "",
   value: entity?.value ?? 0,
+  words: entity?.words ?? [],
   notes: entity?.builder_notes ?? ""
 });
 
 let name = $state("");
 let value = $state(0); // null if the field is empty or wrong
+let words = $state.raw([]);
 let notes = $state("");
 
 // Discard the unsaved changes when the modal closes: the same entity can be opened again
@@ -46,10 +50,15 @@ $effect(() => setupModalReset(() => resetCount++));
 // It changes only when this variable is saved, or when the game changes it
 $effect(() => {
   resetCount;
-  ({ name, value, notes } = saved);
+  ({ name, value, words, notes } = saved);
 });
 
-const isDirty = $derived(name !== saved.name || value !== saved.value || notes !== saved.notes);
+const isDirty = $derived(
+  name !== saved.name ||
+    value !== saved.value ||
+    notes !== saved.notes ||
+    JSON.stringify(words) !== JSON.stringify(saved.words)
+);
 const nameError = $derived.by(() => {
   if (!name.trim()) return "Name is required";
   if (!isVariableName(name.trim())) return "Only letters, digits and _";
@@ -59,6 +68,8 @@ const nameError = $derived.by(() => {
   return isTaken ? "A variable with this name already exists" : "";
 });
 const isValueValid = $derived(Number.isSafeInteger(value));
+const areWordsValid = $derived(!getWordsError(words));
+const shownName = $derived(nameError ? "name" : name.trim());
 
 // The command which prints the score. An older story gets it when the variable is saved, unless it uses the word for something else
 const scoreWords = $derived((dataMap.get("word") ?? []).filter(({ text }) => text === "score"));
@@ -95,14 +106,20 @@ const isInStatusLine = $derived(
 );
 
 const handleSave = async (close) => {
-  const isSaved = await save({ id: entity?.id ?? null, name: name.trim(), value, builder_notes: notes || null });
+  const isSaved = await save({
+    id: entity?.id ?? null,
+    name: name.trim(),
+    value,
+    words: normalizeWords(words),
+    builder_notes: notes || null
+  });
   if (isSaved && close) hideEditModal();
 };
 </script>
 
 <div class="container-fluid bwc-edit-form">
   <div class="row pt-2">
-    <EditFormHeader {entity} type="variable" {isDirty} isValid={!nameError && isValueValid} onSave={handleSave} />
+    <EditFormHeader {entity} type="variable" {isDirty} isValid={!nameError && isValueValid && areWordsValid} onSave={handleSave} />
     <ReadOnlyWhileLive>
       <div class="col-12">
         <div class="form-floating mb-2">
@@ -136,8 +153,10 @@ const handleSave = async (close) => {
           <div class="small text-muted mb-2">Initial value: {initialValue}</div>
         {/if}
         <div class="small text-muted">
-          Write <code>{`{${nameError ? "name" : name.trim()}}`}</code> in a text of the story to show the value there.
+          Write <code>{`{${shownName}}`}</code> in a text of the story to show the value there{#if words.length > 0}, and
+          <code>{`{${shownName}:word}`}</code> to show its words{/if}.
         </div>
+        <VariableWordsFields {words} onChange={(changed) => (words = changed)} />
         {#if isScoreVariable(name.trim())}
           {#if isScoreTaken}
             <div class="small text-warning mt-2">

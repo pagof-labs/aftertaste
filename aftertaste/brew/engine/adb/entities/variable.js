@@ -13,6 +13,8 @@ class VariableDefinition extends ADBEntityDefinition {
 
     columns.name = DataTypes.STRING;
     columns.value = DataTypes.INTEGER;
+    // the words for ranges of values: see variable-words.js. The older stories do not have it
+    columns.words = DataTypes.ANY;
     columns.builder_notes = DataTypes.TEXT;
 
     return columns;

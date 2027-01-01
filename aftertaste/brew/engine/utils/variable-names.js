@@ -1,11 +1,12 @@
-// The names of the variables, and their values in the texts of the story: "You have {money} coins". Shared by the worker and
-// the page
+// The names of the variables, and their values in the texts of the story: "You have {money} coins", or "You are {health:word}"
+// for the words of variable-words.js. Shared by the worker and the page
 
 const { parseRandom, readNumber } = require("./random-numbers");
+const { findWords } = require("./variable-words");
 
 const NAME = /^[\p{L}\p{M}\p{N}_]+$/u;
-// the name of a variable, or a random number
-const PLACEHOLDER = /\{([\p{L}\p{M}\p{N}_]+|random\s*\([^{}()]*\))\}/giu;
+// the name of a variable, which can have ":word" after it, or a random number
+const PLACEHOLDER = /\{(?:([\p{L}\p{M}\p{N}_]+)(:word)?|(random\s*\([^{}()]*\)))\}/giu;
 
 const isVariableName = (name) => NAME.test(name);
 
@@ -28,29 +29,33 @@ const isScoreVariable = (name) => Object.values(SCORE_VARIABLES).some((other) =>
 /**
  * Writes the values in a text, and a new number for each random one. What is not the name of a variable stays as it is
  * @param {string|null} text
- * @param {Array<{ name: string, value: number|string }>} variables - If two have the same name, the first one is used
+ * @param {Array<{ name: string, value: number|string, words?: Object[] }>} variables - If two have the same name, the first one
+ *   is used. One without words for its value shows the value
  * @param {Object} [options]
  * @param {boolean} [options.keepRandom] - Whether the random numbers stay as they are written
  */
 function fillPlaceholders(text, variables, { keepRandom = false } = {}) {
   if (!text?.includes("{")) return text;
-  return text.replace(PLACEHOLDER, (all, name) => {
-    if (parseRandom(name)) return keepRandom ? all : String(readNumber(name));
+  return text.replace(PLACEHOLDER, (all, name, asWords, random) => {
+    if (random) return keepRandom || !parseRandom(random) ? all : String(readNumber(random));
     const variable = variables.find((other) => isSameVariable(other.name, name));
-    return variable ? String(variable.value) : all;
+    if (!variable) return all;
+    return String((asWords && findWords(variable.words, variable.value)) ?? variable.value);
   });
 }
 
 const renamePlaceholders = (text, from, to) =>
-  text.replace(PLACEHOLDER, (all, name) => (isSameVariable(name, from) ? `{${to}}` : all));
+  text.replace(PLACEHOLDER, (all, name, asWords = "") =>
+    name && isSameVariable(name, from) ? `{${to}${asWords}}` : all,
+  );
 
 /** Whether a text has the value of a variable */
 const hasPlaceholder = (text, name) =>
-  [...(text ?? "").matchAll(PLACEHOLDER)].some(([, other]) => isSameVariable(other, name));
+  [...(text ?? "").matchAll(PLACEHOLDER)].some(([, other]) => other && isSameVariable(other, name));
 
 /** The names between braces which are not those of a variable, each one only once */
 function findUnknownPlaceholders(text, variables) {
-  const names = [...(text ?? "").matchAll(PLACEHOLDER)].map(([, name]) => name);
+  const names = [...(text ?? "").matchAll(PLACEHOLDER)].map(([, name, , random]) => name ?? random);
   return [...new Set(names)].filter(
     (name) => !parseRandom(name) && !variables.some((variable) => isSameVariable(variable.name, name)),
   );

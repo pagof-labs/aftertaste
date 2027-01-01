@@ -29,7 +29,9 @@ const {
   findUnknownPlaceholders,
   fillPlaceholders,
   hasPlaceholder,
+  renamePlaceholders,
 } = require("../aftertaste/brew/engine/utils/variable-names");
+const { findGaps, findWords, getWordsError, normalizeWords } = require("../aftertaste/brew/engine/utils/variable-words");
 const { parseRandom, readNumber } = require("../aftertaste/brew/engine/utils/random-numbers");
 
 const save = async (type, data) => (await saveEntity(type, data)).savedId;
@@ -687,4 +689,109 @@ test("score: an older story gets the command with the variable, unless it uses t
   await save("word", { text: "score", type: "_1_action" });
   await save("variable", { name: "score" });
   assert.deepEqual(Word.findAllByWhere({ text: "score" }).map(({ type }) => type), ["_1_action"]);
+});
+
+const range = (from, to, text) => ({ from, to, text });
+const WEALTH = [range(null, 9, "poor"), range(10, 20, "rich")];
+
+test("words: the ranges, their ends and what is between them", () => {
+  const words = normalizeWords([range(8, null, "high"), range(-5, 2, " low "), range(null, -6, "none"), range(3, 3, "three")]);
+  assert.deepEqual(
+    words.map(({ text }) => text),
+    ["none", "low", "three", "high"],
+  );
+  const found = [-100, -6, -5, 2, 3, 4, 7, 8, 999].map((value) => findWords(words, value));
+  assert.deepEqual(found, ["none", "none", "low", "low", "three", undefined, undefined, "high", "high"]);
+  assert.deepEqual(findGaps(words), [{ from: 4, to: 7 }]);
+  assert.deepEqual(findGaps(null), []);
+  assert.equal(findWords(undefined, 1), undefined);
+  assert.equal(normalizeWords([]), null);
+});
+
+test("words: the wrong ones", () => {
+  for (const right of [null, undefined, [], WEALTH, [range(null, null, "x")]]) assert.equal(getWordsError(right), "");
+  for (const [wrong, error] of [
+    ["x", /must be a list/],
+    [[null], /whole numbers/],
+    [[range(0.5, 1, "x")], /whole numbers/],
+    [[range(0, "1", "x")], /whole numbers/],
+    [[{ text: "x" }], /whole numbers/],
+    [[range(2, 1, "x")], /2 to 1 ends before/],
+    [[range(1, 2, " ")], /1 to 2 has no words/],
+    [[range(1, 2, 3)], /has no words/],
+    [[range(1, 2, "{x}")], /braces/],
+    [[range(5, 9, "x"), range(1, 5, "y")], /overlap: 1 to 5, and 5 to 9/],
+    [[range(null, 1, "x"), range(null, 5, "y")], /overlap/],
+    [[range(1, null, "x"), range(5, 6, "y")], /overlap: from 1, and 5 to 6/],
+  ]) {
+    assert.match(getWordsError(wrong), error);
+  }
+});
+
+test("words: only the names with :word show them", () => {
+  const variables = [
+    { name: "money", value: 15, words: WEALTH },
+    { name: "debt", value: 30, words: WEALTH },
+    { name: "turns", value: 2 },
+  ];
+  const text = "{money} {Money:WORD} {debt:word} {turns:word} {x:word} {money:other} {random(6):word}";
+  assert.equal(fillPlaceholders(text, variables), "15 rich 30 2 {x:word} {money:other} {random(6):word}");
+  assert.deepEqual(findUnknownPlaceholders(text, variables), ["x"]);
+  assert.equal(hasPlaceholder("{money:word}", "Money"), true);
+  assert.equal(renamePlaceholders("{money:word} {money} {random(6)}", "money", "coins"), "{coins:word} {coins} {random(6)}");
+});
+
+test("words: the game shows them in the texts and in the status line", async () => {
+  await loadInBuilder(zip);
+  await save("variable", { id: ids.money, words: WEALTH });
+  await setStatusLine({ left: "{money:word}" });
+  await save("location-status", { id: ids.room, description: "You look {money:word}." });
+  await addOnVariable(ids.buy, { ...spend(1), afterText: "{money}: {money:word}." });
+  const effects = { BeforeStatusId: ids.room, AfterStatusId: ids.room };
+  await save("thing-on-location", { ActionId: ids.buy, ComplementStatusId: ids.sword, ...effects });
+  await open(await page.invoke("save-story-zip"));
+
+  // the location is described again only when its words change
+  setMoney(12);
+  for (const [answer, description, line] of [
+    ["11: rich.", null, "rich"],
+    ["10: rich.", null, "rich"],
+    ["9: poor.", "You look poor.", "poor"],
+    ["8: poor.", null, "poor"],
+  ]) {
+    let printed;
+    const sent = await watchStatusLine(async () => (printed = await play("buy sword")));
+    assert.ok(printed.includes(answer), answer);
+    const described = printed.find((text) => text.startsWith("You look"));
+    assert.equal(described?.split("\n")[0] ?? null, description, answer);
+    assert.equal(sent.at(-1).left, line);
+  }
+  setMoney(21);
+  assert.ok((await play("look")).some((text) => text.startsWith("You look 21.")));
+});
+
+test("words: they are saved in order, in the zip and in the steps of undo", async () => {
+  await loadInBuilder(zip);
+  await save("variable", { id: ids.money, words: WEALTH.toReversed() });
+  const words = async () => (await findEntity("variable", ids.money)).words ?? null;
+  assert.deepEqual(await words(), WEALTH);
+  await assert.rejects(save("variable", { id: ids.money, words: [range(2, 1, "x")] }), /ends before/);
+  await save("variable", { id: ids.money, value: 3 });
+  assert.deepEqual(await words(), WEALTH);
+
+  const data = await page.invoke("save-story-zip");
+  await save("variable", { id: ids.money, words: [] });
+  assert.equal(await words(), null);
+  await page.invoke("undo");
+  assert.deepEqual(await words(), WEALTH);
+
+  await loadInBuilder(data);
+  assert.deepEqual(await words(), WEALTH);
+  const files = await JSZip.loadAsync(data);
+  const [file] = files.file(/story.json$/);
+  const content = JSON.parse(await file.async("string"));
+  content.db.tables.Variable.by.id[ids.money].words = "wrong";
+  files.file(file.name, JSON.stringify(content));
+  await assert.rejects(loadInBuilder(await files.generateAsync({ type: "arraybuffer" })), /"money": .*must be a list/);
+  assert.deepEqual(await words(), WEALTH);
 });

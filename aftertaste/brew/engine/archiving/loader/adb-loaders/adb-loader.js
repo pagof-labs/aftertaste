@@ -9,6 +9,7 @@ const { deltas } = require("../../../../../core/deltas");
 const { consequenceTypes } = require("../../../adb/consequence-types");
 const { checkRules } = require("../../../adb/rule-types");
 const { normalizeStatusLine } = require("../../../utils/status-line");
+const { getWordsError } = require("../../../utils/variable-words");
 
 class AdbLoader {
   constructor() {
@@ -235,6 +236,10 @@ class AdbLoader {
     const { getEntityRepo } = require("../../../adb/aftertaste-adb");
     for (const { entityName, target } of consequenceTypes) {
       for (const row of getEntityRepo(entityName).findAll()) checkRules(target, row);
+    }
+    for (const { name, words } of getEntityRepo("Variable").findAll()) {
+      const error = getWordsError(words);
+      if (error) throw new Error(`Variable "${name}": ${error}`);
     }
   }
 
