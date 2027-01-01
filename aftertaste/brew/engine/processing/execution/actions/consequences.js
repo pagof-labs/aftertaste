@@ -180,30 +180,39 @@ function describeChanges(oldValues) {
 /**
  * Applies the consequences whose target is in the right status, or can be in any
  * @param {{ texts: string[], consequences: Object<string, Object[]> }} plan - From planConsequences, if it is not refused
- * @returns {{ refresh: boolean, texts: string[], transition: TextGroup|null, finale: TextGroup|null }} refresh is true if
- *   the location must be described again. The texts of the false conditions are before those of what happens, and
+ * @param {(action: Object, target: Object) => boolean} [isSeen] - Whether the player can know what a consequence does. It is asked
+ *   before and after it: if it is never true, its text is not printed
+ * @returns {{ refresh: boolean, texts: string[], transition: TextGroup|null, transitions: TextGroup[], finale: TextGroup|null }}
+ *   refresh is true if the location must be described again, and transition is the last one. The texts of the false conditions are before those of what happens, and
  *   those of the variables which have changed are the last ones
  */
-exports.applyConsequences = ({ texts, consequences }) => {
+exports.applyConsequences = ({ texts, consequences }, isSeen = () => true) => {
   const mainCharacter = story.getMainCharacter();
   const locationId = mainCharacter.LocationId;
-  const results = { refresh: false, texts: [...texts], transition: null, finale: null };
+  const results = { refresh: false, texts: [...texts], transition: null, transitions: [], finale: null };
   const oldValues = new Map();
+  const seenVariables = new Set();
 
   for (const { target, getEntity, isReady, apply } of TARGETS) {
     for (const action of consequences[target]) {
       const before = getEntity(action);
       if (!isReady(action, before)) continue;
       if (target === "variable" && !oldValues.has(before)) oldValues.set(before, before.value);
+      const wasSeen = isSeen(action, before);
       apply(action, before);
-      if (action.afterText != null) results.texts.push(action.afterText);
-      results.transition = action.getTransition() ?? results.transition;
+      if (wasSeen || isSeen(action, before)) {
+        if (action.afterText != null) results.texts.push(action.afterText);
+        if (target === "variable") seenVariables.add(before);
+      }
+      const transition = action.getTransition();
+      if (transition) results.transitions.push(transition);
+      results.transition = transition ?? results.transition;
       results.finale = action.getFinale() ?? results.finale;
       if (target === "location") results.refresh = true;
     }
   }
 
-  results.texts.push(...describeChanges(oldValues));
+  results.texts.push(...describeChanges(new Map([...oldValues].filter(([variable]) => seenVariables.has(variable)))));
   if (mainCharacter.LocationId != locationId) results.refresh = true;
   return results;
 };

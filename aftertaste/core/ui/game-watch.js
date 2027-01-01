@@ -63,9 +63,9 @@ exports.storyAnswers = (texts) => {
   if (command) command.feedback.push(...texts);
 };
 
-/** To be called when a transition starts, with the name of its text group */
+/** To be called when a transition starts, with the name of its text group. Only the first one counts */
 exports.transitionStarts = (name) => {
-  if (command) command.transition = name;
+  if (command) command.transition ??= name;
 };
 
 /** The same for a finale */

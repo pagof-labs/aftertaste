@@ -246,7 +246,9 @@ test("the action of a consequence can change from a verb with a name to one used
 test("a location has only verbs used alone, which its statuses inherit", async ({ builder }, testInfo) => {
   let actions = await openActions(builder, "start");
   await button(actions, "Add Consequence").click();
-  await expect(field(actions, "Action").locator("optgroup")).toHaveCount(1);
+  // the verbs used alone, and what happens without a command
+  await expect(field(actions, "Action").locator("optgroup")).toHaveCount(2);
+  await expect(field(actions, "Action").locator('optgroup[label="Without a command"]')).toHaveCount(1);
   await expect(field(actions, "Action").locator("option", { hasText: /^pull$/ })).toHaveCount(0);
   await choose(actions, { Action: "sleep", Target: "this", "New status": "initial" });
   await field(actions, "Feedback").fill("You dream.");

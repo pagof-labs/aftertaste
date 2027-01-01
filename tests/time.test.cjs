@@ -1,11 +1,27 @@
-// The turns, and the verb which lets them pass
+// The turns, the verb which lets them pass, and what happens when they do
 const { test, before, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { page, nextMessage, startEngine, loadInBuilder, saveEntity, play } = require("./helper.cjs");
+const JSZip = require("jszip");
+const {
+  page,
+  nextMessage,
+  startEngine,
+  loadInBuilder,
+  saveEntity,
+  deleteEntity,
+  play,
+  answerNext,
+} = require("./helper.cjs");
+const { consequenceTypes } = require("../aftertaste/brew/engine/adb/consequence-types");
 const { zeroActionConsequences } = require("../aftertaste/brew/engine/adb/entities/zero-action-consequences");
 const { CharacterStatusPossibility } = require("../aftertaste/brew/engine/adb/entities/character-status-possibility");
+const { Character } = require("../aftertaste/brew/engine/adb/entities/character");
 const { Location } = require("../aftertaste/brew/engine/adb/entities/location");
+const { Thing } = require("../aftertaste/brew/engine/adb/entities/thing");
+const { Variable } = require("../aftertaste/brew/engine/adb/entities/variable");
 const { Word } = require("../aftertaste/brew/engine/adb/entities/word");
+const { getEntityRepo } = require("../aftertaste/brew/engine/adb/aftertaste-adb");
+const SaveGame = require("../aftertaste/brew/engine/game/savegames/save-game");
 const story = require("../aftertaste/brew/engine/game/story");
 
 const save = async (type, data) => (await saveEntity(type, data)).savedId;
@@ -93,4 +109,309 @@ test("wait in Japanese, which does not change the words of an older story", asyn
   await open(await page.invoke("save-story-zip"));
   assert.deepEqual(await play("待つ"), ["時間が過ぎていきます。"]);
   assert.equal(story.turns, 1);
+});
+
+// what happens when a turn passes ////////////////////////////////////////////////////////////////
+
+const value = (name) => Variable.findByName(name).value;
+const statusIdOf = (Entity, name) => Entity.findByName(name).StatusId;
+
+let ids, timedZip;
+
+/** A story with a lamp which can be switched on, a box, a cellar under the start, a guard there and a battery with 10 */
+async function buildTimedStory() {
+  await loadInBuilder(await page.invoke("create-new-story"));
+  ids = {};
+  ids.start = Location.findByName("start").id;
+  ids.cellar = await save("location", { name: "cellar" });
+  await save("location-status", { id: statusIdOf(Location, "cellar"), description: "A damp cellar." });
+  for (const [from, direction, to] of [
+    ["start", "down", ids.cellar],
+    ["cellar", "up", ids.start],
+  ]) {
+    await save("location-x-location", {
+      FromStatusId: statusIdOf(Location, from),
+      DirectionId: Word.findByText(direction).id,
+      ToLocationId: to,
+    });
+  }
+  ids.battery = await save("variable", { name: "battery", value: 10 });
+  const isItem = { visible: true, takeable: true, droppable: true };
+  ids.lamp = await save("thing", { name: "lamp", LocationId: ids.start, ...isItem });
+  ids.off = Thing.findById(ids.lamp).StatusId;
+  ids.lit = await save("thing-status", { label: "lit", ThingId: ids.lamp });
+  await save("thing", { name: "box", LocationId: ids.start, container: "in", ...isItem });
+  ids.boxClosed = await save("thing-status", {
+    label: "closed",
+    ThingId: Thing.findByName("box").id,
+    contents: "hidden",
+  });
+  await save("character", { name: "guard", LocationId: ids.cellar, visible: true });
+  ids.switch = await save("word", { text: "switch", type: "_1_action" });
+  const change = { ActionId: ids.switch, afterText: "Click." };
+  for (const [from, to] of [
+    [ids.off, ids.lit],
+    [ids.lit, ids.off],
+  ]) {
+    await save("thing-on-thing", { ...change, ComplementStatusId: from, BeforeStatusId: from, AfterStatusId: to });
+  }
+}
+
+/** Opens the story with the consequences which `write` adds */
+async function startTimed(write) {
+  // without the delays of the header
+  page.send("set-pauses", false);
+  if (!timedZip) {
+    await buildTimedStory();
+    timedZip = await page.invoke("save-story-zip");
+  }
+  await loadInBuilder(timedZip);
+  await write();
+  await open(await page.invoke("save-story-zip"));
+}
+
+const onTurn = (type, StatusId, data) => save(type, { moment: "turn", StatusId, ...data });
+
+/** The lamp consumes its battery while it is lit */
+const burn = (data = {}) =>
+  onTurn("time-thing-on-variable", ids.lit, { VariableId: ids.battery, operator: "-", value: 1, ...data });
+
+/** Only a text, from something which does not change */
+const say = (kind, StatusId, afterText, data = {}) =>
+  onTurn(`time-${kind}-on-${kind}`, StatusId, {
+    BeforeStatusId: StatusId,
+    ...(kind === "location" ? { AfterStatusId: StatusId } : {}),
+    afterText,
+    ...data,
+  });
+
+test("a turn passes: a lamp consumes its battery only while it is lit, and not in the turn in which this happens", async () => {
+  await startTimed(() => burn({ afterText: "The light is {battery}." }));
+  assert.deepEqual(await play("wait"), ["Time passes."]);
+  assert.deepEqual(await play("switch lamp"), ["You switch the lamp.", "Click."]);
+  assert.equal(value("battery"), 10);
+  assert.deepEqual(await play("wait"), ["Time passes.", "The light is 9."]);
+  for (const input of ["look", "inventory", "fly up"]) await play(input);
+  assert.equal(value("battery"), 9);
+  await play("take all");
+  assert.equal(value("battery"), 8);
+  await play("switch lamp");
+  await play("wait");
+  assert.equal(value("battery"), 8);
+});
+
+test("a turn passes: the text is printed only if the player can see what it is about", async () => {
+  await startTimed(async () => {
+    await burn({ afterText: "It burns." });
+    await save("variable", { id: ids.battery, decreaseText: "Battery: {battery}." });
+  });
+  await play("switch lamp");
+  assert.deepEqual(await play("wait"), ["Time passes.", "It burns.", "Battery: 9."]);
+  Thing.findById(ids.lamp).update({ LocationId: Thing.findByName("box").ContentsId });
+  assert.deepEqual(await play("wait"), ["Time passes.", "It burns.", "Battery: 8."]);
+  Thing.findByName("box").update({ StatusId: ids.boxClosed });
+  assert.deepEqual(await play("wait"), ["Time passes."]);
+  assert.ok(!(await play("down")).includes("It burns."));
+  assert.equal(value("battery"), 6);
+});
+
+test("a turn passes: those of a location happen only while the main character is there, also when it enters", async () => {
+  await startTimed(() => say("location", statusIdOf(Location, "cellar"), "It drips."));
+  assert.deepEqual(await play("wait"), ["Time passes."]);
+  const printed = await play("down");
+  // after the description of the location
+  assert.equal(printed.at(-1), "It drips.");
+  assert.ok(printed.at(-2).startsWith("A damp cellar."));
+  assert.deepEqual(await play("wait"), ["Time passes.", "It drips."]);
+  assert.ok(!(await play("up")).includes("It drips."));
+});
+
+test("a turn passes: the main character is moved, and then the new location is described", async () => {
+  const hero = () => story.getMainCharacter().StatusId;
+  await startTimed(() =>
+    onTurn("time-character-on-character", hero(), {
+      BeforeStatusId: hero(),
+      ToLocationId: ids.cellar,
+      afterText: "The floor collapses.",
+      conditions: [{ type: "turns", operator: "=", value: 2 }],
+    }),
+  );
+  assert.deepEqual(await play("wait"), ["Time passes."]);
+  const printed = await play("wait");
+  assert.deepEqual(printed.slice(0, 2), ["Time passes.", "The floor collapses."]);
+  assert.ok(printed[2].startsWith("A damp cellar."));
+  assert.equal(printed.length, 3);
+});
+
+test("a turn passes: what happens elsewhere does not describe the location again", async () => {
+  await startTimed(async () => {
+    const LocationId = ids.cellar;
+    const flooded = await save("location-status", { label: "flooded", LocationId, description: "Water." });
+    const StatusId = statusIdOf(Character, "guard");
+    await onTurn("time-character-on-location", StatusId, {
+      BeforeStatusId: statusIdOf(Location, "cellar"),
+      AfterStatusId: flooded,
+      afterText: "A pipe breaks.",
+    });
+    // the guard appears in the description, but there is a text for it
+    await say("character", StatusId, "A guard walks in.", { ToLocationId: ids.start });
+  });
+  assert.deepEqual(await play("wait"), ["Time passes.", "A guard walks in."]);
+  assert.equal(Location.findByName("cellar").getStatus().label, "flooded");
+});
+
+test("a turn passes: all the conditions are checked before the changes", async () => {
+  const when = (operator, number) => ({
+    conditions: [{ type: "variable", VariableId: ids.battery, operator, value: number }],
+  });
+  await startTimed(async () => {
+    await burn({ ...when("=", 10), afterText: "First." });
+    await burn({ ...when("=", 9), afterText: "Second." });
+  });
+  await play("switch lamp");
+  assert.deepEqual(await play("wait"), ["Time passes.", "First."]);
+  assert.deepEqual(await play("wait"), ["Time passes.", "Second."]);
+  assert.deepEqual(await play("wait"), ["Time passes."]);
+});
+
+test("a turn passes: a status inherits what happens, also in the turn in which it begins, or negates it", async () => {
+  await startTimed(async () => {
+    await say("thing", ids.off, "Tick.");
+  });
+  assert.deepEqual(await play("switch lamp"), ["You switch the lamp.", "Click.", "Tick."]);
+  assert.deepEqual(await play("wait"), ["Time passes.", "Tick."]);
+
+  await startTimed(async () => {
+    await say("thing", ids.off, "Tick.");
+    await say("thing", ids.lit, null, { negated: true });
+  });
+  assert.deepEqual(await play("wait"), ["Time passes.", "Tick."]);
+  await play("switch lamp");
+  assert.deepEqual(await play("wait"), ["Time passes."]);
+});
+
+test("a turn passes: the transitions of a command and of what happens after it are all shown, each one once", async () => {
+  const addGroup = (name) => save("text-group", { name, texts: [{ text: `Page of ${name}.`, position: 0 }] });
+  await startTimed(async () => {
+    const TransitionId = await addGroup("switched");
+    const { id } = getEntityRepo("thing-on-thing").findByWhere({ ComplementStatusId: ids.off });
+    await save("thing-on-thing", { id, TransitionId });
+    await say("thing", ids.off, null, { TransitionId: await addGroup("first") });
+    await say("character", statusIdOf(Character, "guard"), null, { TransitionId: await addGroup("second") });
+  });
+  const pagesOf = async (input) => (await play(input)).filter((text) => text.startsWith("Page"));
+  assert.deepEqual(await pagesOf("switch lamp"), ["Page of switched.", "Page of first.", "Page of second."]);
+  assert.deepEqual(await pagesOf("wait"), []);
+});
+
+test("a turn passes: a finale ends the game", async () => {
+  await startTimed(async () => {
+    const FinaleId = await save("text-group", { name: "late", texts: [{ text: "Too late.", position: 0 }] });
+    const conditions = [{ type: "turns", operator: ">=", value: 2 }];
+    await say("character", story.getMainCharacter().StatusId, "The bell tolls.", { FinaleId, conditions });
+  });
+  assert.deepEqual(await play("wait"), ["Time passes."]);
+  const printed = [];
+  const listener = (text) => printed.push(text);
+  page.on("terminal-print", listener);
+  const end = nextMessage("terminal-print", (text) => text.includes("Too late."));
+  page.send("terminal-input", "wait");
+  await end;
+  page.off("terminal-print", listener);
+  assert.ok(printed.includes("The bell tolls."));
+});
+
+test("a turn passes: the changes are in the saved games, and a restart forgets them", async () => {
+  await startTimed(() => burn());
+  await play("switch lamp");
+  await play("wait");
+  const saved = SaveGame.saveFileContents();
+  await play("wait");
+  assert.equal(value("battery"), 8);
+  answerNext(true);
+  await play("restart");
+  assert.equal(value("battery"), 10);
+  await play("wait");
+  assert.equal(value("battery"), 10);
+  SaveGame.loadFromFile(saved);
+  assert.equal(value("battery"), 9);
+  await play("wait");
+  assert.equal(value("battery"), 8);
+});
+
+for (const { type, owner, target } of consequenceTypes.filter(({ isTimed }) => isTimed)) {
+  test(`${type} happens in the game`, async () => {
+    const hero = () => story.getMainCharacter();
+    const find = {
+      thing: () => Thing.findById(ids.lamp),
+      location: () => Location.findById(ids.start),
+      character: hero,
+    };
+    await startTimed(async () => {
+      if (target === "variable") {
+        await onTurn(type, find[owner]().StatusId, {
+          VariableId: ids.battery,
+          operator: "+",
+          value: 5,
+          afterText: "Now.",
+        });
+        return;
+      }
+      const ownerColumn = { thing: "ThingId", location: "LocationId", character: "CharacterId" }[target];
+      const data = { [ownerColumn]: find[target]().id, label: "changed" };
+      await onTurn(type, find[owner]().StatusId, {
+        BeforeStatusId: find[target]().StatusId,
+        AfterStatusId: await save(`${target}-status`, data),
+        afterText: "Now.",
+      });
+    });
+    assert.deepEqual((await play("wait")).slice(0, 2), ["Time passes.", "Now."]);
+    if (target === "variable") assert.equal(value("battery"), 15);
+    else assert.equal(find[target]().getStatus().label, "changed");
+  });
+}
+
+test("a turn passes: what is wrong is refused, and the author can undo", async () => {
+  await startTimed(() => burn());
+  await loadInBuilder(timedZip);
+  await assert.rejects(burn({ moment: "sometimes" }), /is not a moment/);
+  await assert.rejects(burn({ moment: null }), /is not a moment/);
+  await assert.rejects(burn({ negated: false, value: "many" }), /wrong change/);
+  const initial = { BeforeStatusId: ids.off, negated: true };
+  await assert.rejects(onTurn("time-thing-on-thing", ids.off, initial), /does not inherit/);
+
+  const id = await burn();
+  await assert.rejects(deleteEntity("variable", ids.battery), /is used by a consequence of "lamp"/);
+  await page.invoke("undo");
+  assert.equal(getEntityRepo("time-thing-on-variable").findById(id), null);
+});
+
+test("a turn passes: a story with a moment of a newer version is refused", async () => {
+  await loadInBuilder(timedZip);
+  await burn();
+  const archive = await JSZip.loadAsync(await page.invoke("save-story-zip"));
+  const [entry] = archive.file(/story.json$/);
+  const content = JSON.parse(await entry.async("string"));
+  for (const row of Object.values(content.db.tables.TimeThingOnVariable.by.id)) row.moment = "midnight";
+  archive.file(entry.name, JSON.stringify(content));
+  await assert.rejects(loadInBuilder(await archive.generateAsync({ type: "arraybuffer" })), /midnight/);
+});
+
+test("a turn passes: an older story gets wait, and keeps its own word z", async () => {
+  await loadInBuilder(timedZip);
+  for (const text of ["z", "wait"]) Word.findByText(text).destroy();
+  const zap = await save("word", { text: "zap", type: "_1_action" });
+  await save("word", { text: "z", type: "_1_action", CanonicalId: zap });
+  const { changed } = await saveEntity("time-thing-on-variable", {
+    moment: "turn",
+    StatusId: ids.lit,
+    VariableId: ids.battery,
+    operator: "-",
+    value: 1,
+  });
+  assert.deepEqual(
+    changed.find(({ type }) => type === "word").rows.map(({ text }) => text),
+    ["wait"],
+  );
+  assert.equal(Word.findByText("z").CanonicalId, zap);
 });

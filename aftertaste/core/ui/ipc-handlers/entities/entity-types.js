@@ -19,11 +19,11 @@
  */
 const { getEntityRepo } = require("../../../../brew/engine/adb/aftertaste-adb");
 const { findAmountsIn, getMainInventoryId } = require("../../../../brew/engine/adb/amounts");
-const { AMOUNT_WORDS, CONTAINER_WORDS, SCORE_WORDS } = require("../../../../brew/engine/archiving/loader/engine-words");
+const { AMOUNT_WORDS, CONTAINER_WORDS, SCORE_WORDS, TIME_WORDS } = require("../../../../brew/engine/archiving/loader/engine-words");
 const reservedWords = require("../../../../brew/engine/archiving/loader/reserved-words");
 const { CONTAINERS, isAccess, isInside } = require("../../../../brew/engine/adb/containers");
 const { INITIAL_STATUS, isInitial } = require("../../../../brew/engine/adb/inheritance");
-const { consequenceTypes } = require("../../../../brew/engine/adb/consequence-types");
+const { checkMoment, consequenceTypes } = require("../../../../brew/engine/adb/consequence-types");
 const { changesAmountIn, checkRules, conditionTypes, hasConditionOn, usesVariable } = require("../../../../brew/engine/adb/rule-types");
 const { Character } = require("../../../../brew/engine/adb/entities/character");
 const { EntityFolder, normalizePath } = require("../../../../brew/engine/adb/entities/entity-folder");
@@ -441,7 +441,7 @@ function getEffects(target) {
   };
 }
 
-function createConsequenceType({ owner, ownerColumn, supplement, target, isReceive }) {
+function createConsequenceType({ owner, ownerColumn, supplement, target, isReceive, isTimed }) {
   const effects = getEffects(target);
   return {
     fields: {
@@ -450,12 +450,16 @@ function createConsequenceType({ owner, ownerColumn, supplement, target, isRecei
       negated: false,
       // see rule-types.js
       conditions: null,
-      otherwiseText: null,
+      // nobody asked for what happens without a command, so there is no answer
+      ...(isTimed ? { moment: null } : { otherwiseText: null }),
       ...effects.fields,
     },
-    beforeSave: (data, row) => checkConsequence(target)(checkNegated(`${owner}-status`, ownerColumn)(data, row), row),
+    beforeSave(data, row) {
+      if (isTimed) checkMoment({ ...row, ...data });
+      return checkConsequence(target)(checkNegated(`${owner}-status`, ownerColumn)(data, row), row);
+    },
     relations: [
-      { name: "Action", type: "word", required: true },
+      ...(isTimed ? [] : [{ name: "Action", type: "word", required: true }]),
       { name: ownerColumn.replace(/Id$/, ""), type: `${owner}-status`, required: true },
       ...(isReceive ? [{ name: "GivenVariable", type: "variable", required: true }] : []),
       ...effects.relations,
@@ -468,6 +472,7 @@ function createConsequenceType({ owner, ownerColumn, supplement, target, isRecei
         : []),
     ],
     afterSave({ row, changed }) {
+      if (isTimed) addReservedWords(TIME_WORDS, { changed });
       // an older story does not have the command which prints the score
       const variable = target === "variable" && Variable.findById(row.VariableId);
       if (variable && isScoreVariable(variable.name)) addReservedWords(SCORE_WORDS, { changed });

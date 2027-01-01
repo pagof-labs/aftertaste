@@ -1,6 +1,6 @@
 # Time: what happens without a command
 
-Status: step 1 done on 2027-01-01. Each of the other steps waits for a decision.
+Status: steps 1 and 2 done on 2027-01-01. Each of the other steps waits for a decision.
 
 ## Context
 
@@ -66,16 +66,15 @@ forbid it; Japanese.
 - `consequence-types.js`: 12 types `time-{owner}-on-{target}` (`isTimed`, 56 in all), with the columns of the 0-actions, but `moment`
   (`"turn"`) instead of `ActionId`, and no `otherwiseText`. Created in `zero-action-consequences.js` and `variable-consequences.js`, registered in
   `aftertaste-adb.js`, saved by `entity-types.js`, which refuses an unknown `moment`. `moment` is the key for the inheritance.
-- `statusTurn` on `Thing`, `Location`, `Character`: when the status last changed, null is 0. Only the consequences set it, if the status really
-  changes: `story.turns + 1` during an action, `story.turns` in the events. `toDelta` copies it already, `applyDelta` must read it.
 - `actions/consequences.js`: reuse `findConsequences`, `planConsequences`, `applyConsequences`; the last one must also tell whose each text is, without
-  changing what the verbs print. New `processing/execution/time.js` with `passTurn()` → `{ texts, refresh, transitions, finale }`.
+  changing what the verbs print. New `processing/execution/time.js` with `takeSnapshot()`, called before the command,
+  and `passTurn(snapshot)` → `{ texts, refresh, transitions, finale }`. Only what was active before the command applies.
 - `brew/ui/terminal.js`: call it in `executeInput`, print in `consumeResults`, outside `steps`; `fillValues`, `knowledge.read`, `storyAnswers`.
 - Older stories get `wait` with their first timed consequence: `TIME_WORDS` and `addReservedWords`.
 
 **Builder**
 
-- `EditStatusConsequencesForm.svelte`: group "When time passes" in the list of the actions, without "Otherwise, answer"; summaries.
+- `EditStatusConsequencesForm.svelte`: group "Without a command" in the list of the actions, without "Otherwise, answer"; summaries.
 - `pending-changes.svelte.js`: `moment` in the key, in `getConsequenceType`, in `toConsequenceRow` and in the negated rows.
 - `EditAutomaticVariableForm.svelte`: the note on `turns` mentions `wait`.
 
@@ -87,10 +86,12 @@ texts; two transitions; inheritance and negation; save, load, restart, undo; an 
 
 - `moment: "change"`: after the events of the turn, applies the rows which are active now and were not before the command. Active means: in the
   effective status of the owner, with all the conditions true. Repeats while new ones become active, each row at most once per command, and
-  stops at a finale. `time.js` takes a snapshot before the command, so nothing new is saved.
+  stops at a finale. The snapshot of `time.js` has it too, so nothing new is saved.
 - It needs at least one condition, and `checkRules` refuses `random`, `chance` and random values in its conditions, which would become true by
   chance. Random effects are allowed.
 - A status with its own "as soon as" replaces all the inherited ones: say it in `README.md`, because of the health of the hero.
+- `statusTurn` on `Thing`, `Location`, `Character`: when the status last changed, null is 0. Only the consequences set it, if the status really
+  changes: `story.turns + 1` during an action, `story.turns` in the events. `toDelta` copies it already, `applyDelta` must read it.
 - Condition `status-turns`, "turns in this status", only for the timed consequences (`isOnlyTimed`, as `isOnlyReceived`): = 20 for a bomb.
 - Builder: the second choice in the group, incomplete without conditions; `ConditionList.svelte` shows only what is allowed.
 

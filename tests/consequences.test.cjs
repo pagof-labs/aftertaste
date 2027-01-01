@@ -207,7 +207,7 @@ const STEPS = [
   {
     type: "zero-location-on-location",
     input: "wait",
-    reply: "Done.",
+    reply: "Time passes.",
     text: "[C23] Consequence 23 happened.",
     changes: { "start": { status: "loc5" } },
   },
@@ -330,8 +330,8 @@ before(async () => {
 
 test("all the types are played", () => {
   const played = [...STEPS, FINALE].map(({ type }) => type);
-  // those of what is received are in amounts.test.cjs
-  const types = consequenceTypes.filter(({ isReceive }) => !isReceive);
+  // those of what is received are in amounts.test.cjs, and those without a command in time.test.cjs
+  const types = consequenceTypes.filter(({ isReceive, isTimed }) => !isReceive && !isTimed);
   assert.deepEqual(played.toSorted(), types.map(({ type }) => type).toSorted());
 });
 

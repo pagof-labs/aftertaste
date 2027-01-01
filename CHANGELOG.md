@@ -8,7 +8,8 @@ are summarized.
 
 ### Added
 
-- `wait`, or `z`, lets a turn pass, in the new stories. It can have consequences, as the other verbs.
+- `wait`, or `z`, lets a turn pass. It can have consequences, as the other verbs.
+- A consequence can happen each time a turn passes, without a command: for example, a lamp which consumes its battery.
 
 ### Fixed
 

@@ -6,7 +6,7 @@ const story = require("../../../game/story");
 const { StoryDescriptor, StoryRefId } = require("../../../game/story-descriptor");
 const { i18n, DEFAULT_LOCALE } = require("../../../../../core/i18n");
 const { deltas } = require("../../../../../core/deltas");
-const { consequenceTypes } = require("../../../adb/consequence-types");
+const { checkMoment, consequenceTypes } = require("../../../adb/consequence-types");
 const { checkRules } = require("../../../adb/rule-types");
 const { normalizeStatusLine } = require("../../../utils/status-line");
 const { SCORE_VARIABLES, isSameVariable } = require("../../../utils/variable-names");
@@ -237,8 +237,11 @@ class AdbLoader {
   /** A story of a newer version can have conditions which this one would ignore: it is refused instead */
   _checkRules() {
     const { getEntityRepo } = require("../../../adb/aftertaste-adb");
-    for (const { entityName, target } of consequenceTypes) {
-      for (const row of getEntityRepo(entityName).findAll()) checkRules(target, row);
+    for (const { entityName, target, isTimed } of consequenceTypes) {
+      for (const row of getEntityRepo(entityName).findAll()) {
+        checkRules(target, row);
+        if (isTimed) checkMoment(row);
+      }
     }
     for (const { name, words } of getEntityRepo("Variable").findAll()) {
       const error = getWordsError(words);

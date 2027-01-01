@@ -180,11 +180,11 @@ test("directions", async () => {
   await remove("location-x-location", id);
 });
 
-for (const { type, owner, ownerColumn, supplement, target, isReceive } of consequenceTypes) {
+for (const { type, owner, ownerColumn, supplement, target, isReceive, isTimed } of consequenceTypes) {
   test(`${type} consequences`, async () => {
     const statusOf = async (kind) => (await byId(kind, OWNERS[kind]().id)).StatusId;
     const data = {
-      ActionId: action.id,
+      ...(isTimed ? { moment: "turn" } : { ActionId: action.id }),
       [ownerColumn]: await statusOf(owner),
       afterText: "Done.",
     };

@@ -35,7 +35,11 @@ const { ThingStatusPossibility } = require("./entities/thing-status-possibility"
 const { Variable } = require("./entities/variable");
 const { variableConsequences } = require("./entities/variable-consequences");
 const { Word } = require("./entities/word");
-const { receiveConsequences, zeroActionConsequences } = require("./entities/zero-action-consequences");
+const {
+  receiveConsequences,
+  timedConsequences,
+  zeroActionConsequences,
+} = require("./entities/zero-action-consequences");
 const story = require("../game/story");
 const { i18n } = require("../../../core/i18n");
 const { mainLog } = require("../utils/log");
@@ -77,6 +81,7 @@ const entities = {
   Word: Word,
   ...zeroActionConsequences,
   ...receiveConsequences,
+  ...timedConsequences,
   ...variableConsequences,
 };
 

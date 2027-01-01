@@ -53,7 +53,7 @@ A story to try is [test.zip](resources/brew/stories/test.zip).
   `down`, or `n`, `ne`, `e`, `se`, `s`, `sw`, `w`, `nw`, `u` and `d`.
 - Every story understands `examine` (`x`, `ex`), `take` (`get`, `pick`, `pick up`), `drop`, `open`, `close` (`shut`),
   `go` (`walk`, `run`, `move`) and `fly`. Each story adds its own verbs.
-- `wait`, or `z`, lets a turn pass without doing anything. The older stories may not have it.
+- `wait`, or `z`, lets a turn pass without doing anything. An older story gets it with its first consequence [of time](#time).
 - `take lamp` also takes the lamp from an open chest, and `drop` and `put` also work with what is in a bag that you carry. To
   put a thing somewhere you must have it.
 - `take coins` takes all those which are here, and `take coin` only one. With `drop coins`, `put` and `give` the game asks how many:
@@ -454,6 +454,28 @@ describes the thing, and then adds those texts.
 
 The conditions are checked before any consequence of the action happens: they do not see the money which the action spends,
 and for `take lamp` the lamp is still where it was.
+
+## Time
+
+A consequence can also happen without a command: in the "Actions" of a status, choose "a turn passes" as the action. It
+then happens after each turn, if its [conditions](#conditions) are true.
+
+A **turn** is an action which succeeded, and `wait` is one which does nothing else. An action which fails, a question of the game and
+commands such as `look` and `inventory` take no turn, and `take all` takes only one.
+
+For example, for a lamp with a battery create the variable `battery`. In the status `lit` of the lamp, when a turn passes, subtract 1
+from it. Then, in the same status, when a turn passes and only if `battery` is at most 0, change the status to `off`, with the text
+"The lamp goes out.".
+
+- What happens to a **thing** or to a **character** happens wherever it is, also if it is not visible. For a **location**, only
+  while the hero is there, and from the turn in which the hero enters. For what concerns the whole story, use the hero.
+- The player reads the text only if they can see that thing or character, or what it changes: nobody reads that a lamp goes out in
+  another room, or in a closed chest. Transitions and finales are always shown.
+- It starts from the turn after the one in which the status begins: a lamp does not burn in the turn in which it is lit.
+- All the conditions are checked before anything changes. So the lamp above goes out in the turn after its battery ends.
+- The statuses [inherit](#what-a-status-inherits) it, as the other actions. A status with something of its own when a turn passes has only
+  that: "Override" copies what it would inherit, and "Negate" removes it.
+- The texts come after the answer to the command. There is no "Otherwise, answer", because there is no question.
 
 ## Possibilities
 

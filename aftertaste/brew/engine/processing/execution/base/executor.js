@@ -14,6 +14,8 @@ class ExecutionResults {
   texts;
   // the results of each part of a command such as "take all", to be printed instead of these ones
   steps = null;
+  // what happened by itself after the command: see passTurn in time.js. It is printed after the answer
+  events = null;
   // what the player must choose before the command is done: see askWhichOne in names.js
   question = null;
   // the feedback repeats words which the player does not know: reading them there does not make them known

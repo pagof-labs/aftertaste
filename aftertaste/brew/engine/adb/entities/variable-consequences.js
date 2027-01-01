@@ -3,6 +3,7 @@ const { ADBEntityDefinition } = require("../../../../adb/adb-entity-definition")
 const {
   ADBOneActionConsequenceEntityDecorator,
   ADBReceiveConsequenceEntityDecorator,
+  ADBTimedConsequenceEntityDecorator,
   ADBTwoActionConsequenceEntityDecorator,
   ADBZeroActionConsequenceEntityDecorator,
 } = require("../abstractions/adb-action-consequence-entity-decorators");
@@ -18,7 +19,8 @@ const { Word } = require("./word");
 
 const STATUSES = { thing: ThingStatus, location: LocationStatus, character: CharacterStatus };
 
-function getDecorator({ isZeroAction, isReceive, supplement }) {
+function getDecorator({ isZeroAction, isReceive, isTimed, supplement }) {
+  if (isTimed) return ADBTimedConsequenceEntityDecorator;
   if (isReceive) return ADBReceiveConsequenceEntityDecorator;
   if (isZeroAction) return ADBZeroActionConsequenceEntityDecorator;
   return supplement ? ADBTwoActionConsequenceEntityDecorator : ADBOneActionConsequenceEntityDecorator;
@@ -43,6 +45,7 @@ class VariableConsequenceDefinition extends ADBEntityDefinition {
     columns.value = DataTypes.ANY;
     columns.afterText = DataTypes.TEXT;
     columns.negated = DataTypes.BOOLEAN;
+    if (this.type.isTimed) columns.moment = DataTypes.STRING;
     addConditionColumns(columns);
 
     return columns;
@@ -60,7 +63,7 @@ class VariableConsequenceDefinition extends ADBEntityDefinition {
 function createEntity(type) {
   const Entity = new VariableConsequenceDefinition(type).createTable();
 
-  Entity.belongsTo(Word, { as: "Action" });
+  if (!type.isTimed) Entity.belongsTo(Word, { as: "Action" });
   Entity.belongsTo(STATUSES[type.owner], { as: type.ownerColumn.replace(/Id$/, "") });
   if (type.supplement) {
     Entity.belongsTo(Word, { as: "Preposition" });

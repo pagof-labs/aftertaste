@@ -170,6 +170,15 @@ The statuses inherit from the one labelled `initial` of the same entity: directi
   feedback of the engine, which can repeat what the player typed. If a new field can have `{name}`, add it to `TEXT_FIELDS` of
   `entity-types.js`, for the renames.
 
+### Time
+
+- The types `time-{owner}-on-{target}` are what happens without a command. They have a `moment`, one of `MOMENTS`
+  (`consequence-types.js`), instead of `ActionId`: it is their key for the inheritance. They have no `otherwiseText`.
+- `processing/execution/time.js` applies them: `executeInput` calls `takeSnapshot` before a command and `passTurn` after it, if it took a turn. Only what was
+  already active before the command applies. A turn is an action which succeeded: see `story.incActions`.
+- `applyConsequences` prints only the texts for which `isSeen` is true. The results of a command have them in `events`, never in
+  `texts` or `steps`, and `consumeResults` prints them after the answer.
+
 ### Command processing
 
 In `brew/engine/processing/`, `parsing/` maps input to typed words. `execution/base/executor-factory.js` then picks an executor by matching the exact sequence of word types, with separate tables for ASCII and Japanese word order. A new sentence shape needs an entry in both tables.
@@ -198,7 +207,7 @@ What can be saved is in the table `core/ui/ipc-handlers/entities/entity-types.js
 
 To make a new entity type editable, add it to that table: this also loads it into `dataMap`. Types are in kebab-case: `thing-status` is the `ThingStatus` entity.
 
-The 44 consequence types come from `brew/engine/adb/consequence-types.js`, which drives their part of the table (`ownerColumn` is the column with the status which has the consequence); `EditStatusConsequencesForm.svelte` edits all of them. Their `afterVisibility` has three values: `true`, `false` (becomes invisible) and `null` (no change).
+The 56 consequence types come from `brew/engine/adb/consequence-types.js`, which drives their part of the table (`ownerColumn` is the column with the status which has the consequence); `EditStatusConsequencesForm.svelte` edits all of them. Their `afterVisibility` has three values: `true`, `false` (becomes invisible) and `null` (no change).
 
 ### Live mode and game scripts
 

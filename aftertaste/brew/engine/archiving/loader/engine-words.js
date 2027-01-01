@@ -35,6 +35,9 @@ const CONTAINER_WORDS = Object.freeze(["put", "in", "on", "from", "に", "から
 /** The same for the variables which can be taken and dropped */
 const AMOUNT_WORDS = Object.freeze(["take", "drop", "give", "to", "に"]);
 
+/** The same for what happens when a turn passes */
+const TIME_WORDS = Object.freeze(["wait"]);
+
 /** The same for its score */
 const SCORE_WORDS = Object.freeze(["score"]);
 
@@ -45,5 +48,6 @@ exports.RESERVED_WORDS_URL = RESERVED_WORDS_URL;
 exports.ENGINE_WORDS = ENGINE_WORDS;
 exports.CONTAINER_WORDS = CONTAINER_WORDS;
 exports.AMOUNT_WORDS = AMOUNT_WORDS;
+exports.TIME_WORDS = TIME_WORDS;
 exports.SCORE_WORDS = SCORE_WORDS;
 exports.CLOSED_SECTIONS = CLOSED_SECTIONS;

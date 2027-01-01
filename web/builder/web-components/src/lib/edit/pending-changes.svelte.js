@@ -24,12 +24,13 @@ const OWNER_ID = { thing: "ThingId", location: "LocationId", character: "Charact
  */
 
 /** The type of a consequence, or undefined if it is not complete */
-export const getConsequenceType = (owner, isZeroAction, supplement, target, isReceive = false) =>
+export const getConsequenceType = (owner, isZeroAction, supplement, target, { isReceive = false, isTimed = false } = {}) =>
   consequenceTypes.find(
     (type) =>
       type.owner === owner &&
       type.isZeroAction === isZeroAction &&
       Boolean(type.isReceive) === isReceive &&
+      Boolean(type.isTimed) === isTimed &&
       type.supplement === supplement &&
       type.target === target
   )?.type;
@@ -50,6 +51,9 @@ export const toConsequenceRow = (c) => ({
   // when the owner receives an amount of a variable
   isReceive: c.isReceive ?? false,
   GivenVariableId: c.GivenVariableId ?? null,
+  // when it happens without a command, instead of an action
+  isTimed: c.isTimed ?? false,
+  moment: c.moment ?? null,
   supplement: c.supplement ?? null,
   target: c.target,
   ActionId: c.ActionId ?? null,
@@ -226,15 +230,25 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
     getSaved: (statusId) =>
       consequenceTypes
         .filter(({ owner }) => owner === entityType)
-        .flatMap(({ type, ownerColumn, isZeroAction, isReceive, supplement, target }) =>
+        .flatMap(({ type, ownerColumn, isZeroAction, isReceive, isTimed, supplement, target }) =>
           (dataMap.get(type) || [])
             .filter((c) => c[ownerColumn] === statusId)
             .map((c) =>
-              toConsequenceRow({ ...c, key: `${type}-${c.id}`, savedType: type, type, isZeroAction, isReceive, supplement, target })
+              toConsequenceRow({
+                ...c,
+                key: `${type}-${c.id}`,
+                savedType: type,
+                type,
+                isZeroAction,
+                isReceive,
+                isTimed,
+                supplement,
+                target
+              })
             )
         ),
     isRowValid: (row) => !row.form,
-    toSaveOperation: ({ key, savedType, type, isZeroAction, isReceive, supplement, target, form, afterText, otherwiseText, ...data }, statusId) => ({
+    toSaveOperation: ({ key, savedType, type, isZeroAction, isReceive, isTimed, supplement, target, form, afterText, otherwiseText, ...data }, statusId) => ({
       action: "save",
       type,
       data: {
@@ -330,7 +344,14 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
 
   const getPossibilityKey = (row) => toCanonicalId(row.ActionId);
   const getConsequenceKey = (c) =>
-    [toCanonicalId(c.ActionId), toCanonicalId(c.PrepositionId), c.supplement, c.SupplementStatusId, c.GivenVariableId].join("|");
+    [
+      toCanonicalId(c.ActionId),
+      toCanonicalId(c.PrepositionId),
+      c.supplement,
+      c.SupplementStatusId,
+      c.GivenVariableId,
+      c.moment
+    ].join("|");
 
   /** The new status of a consequence on "this" which does not change it: that of a location is required */
   const getUnchangedStatusId = (statusId) => (entityType === "location" ? statusId : null);
@@ -568,12 +589,15 @@ export function createPendingChanges(entityType, getStatuses = () => dataMap.get
       consequences.set(statusId, [...consequences.get(statusId), ...copies]);
     },
     negateConsequences(statusId, { items: [item] }) {
-      const { ActionId, PrepositionId, isZeroAction, isReceive, GivenVariableId, supplement, SupplementStatusId } = item;
+      const { ActionId, PrepositionId, isZeroAction, isReceive, GivenVariableId, isTimed, moment, supplement, SupplementStatusId } =
+        item;
       const negation = toConsequenceRow({
         key: createKey(),
-        type: getConsequenceType(entityType, isZeroAction, supplement, entityType, isReceive),
+        type: getConsequenceType(entityType, isZeroAction, supplement, entityType, { isReceive, isTimed }),
         isZeroAction,
         isReceive,
+        isTimed,
+        moment,
         GivenVariableId,
         supplement,
         target: entityType,

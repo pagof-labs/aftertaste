@@ -9,6 +9,18 @@ class ADBZeroActionConsequenceEntityDecorator {
   }
 }
 
+/** What happens without a command */
+class ADBTimedConsequenceEntityDecorator {
+  static decorate(EntityClass, table, definition) {
+    EntityClass.findAllByParts = function (moment, status) {
+      return EntityClass.findAllByWhere({
+        moment,
+        StatusId: status.id,
+      });
+    };
+  }
+}
+
 /** What something does when it receives an amount of a variable */
 class ADBReceiveConsequenceEntityDecorator {
   static decorate(EntityClass, table, definition) {
@@ -47,6 +59,7 @@ class ADBTwoActionConsequenceEntityDecorator {
 }
 
 exports.ADBZeroActionConsequenceEntityDecorator = ADBZeroActionConsequenceEntityDecorator;
+exports.ADBTimedConsequenceEntityDecorator = ADBTimedConsequenceEntityDecorator;
 exports.ADBReceiveConsequenceEntityDecorator = ADBReceiveConsequenceEntityDecorator;
 exports.ADBOneActionConsequenceEntityDecorator = ADBOneActionConsequenceEntityDecorator;
 exports.ADBTwoActionConsequenceEntityDecorator = ADBTwoActionConsequenceEntityDecorator;

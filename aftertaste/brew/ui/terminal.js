@@ -5,6 +5,7 @@ const { Word } = require("../engine/adb/entities/word");
 const story = require("../engine/game/story");
 const { fillValues, fillStableValues } = require("../engine/game/story-texts");
 const { ExecutionResults } = require("../engine/processing/execution/base/executor");
+const { passTurn, takeSnapshot } = require("../engine/processing/execution/time");
 const conversation = require("../engine/processing/parsing/conversation");
 const knowledge = require("../engine/processing/parsing/knowledge");
 const InputParser = require("../engine/processing/parsing/input-parser");
@@ -181,7 +182,8 @@ class Terminal extends TerminalBase {
     await player.start();
   }
 
-  async transition(transition) {
+  /** @param {TextGroup[]} [others] - To be shown after it, unless the player has already read them */
+  async transition(transition, others = []) {
     story.getMainCharacter().remember(transition.id);
     transitionStarts(transition.name);
     await this.showStatusLine();
@@ -191,7 +193,9 @@ class Terminal extends TerminalBase {
     player.pages.push(...texts);
     player.onFinish = async () => {
       // await terminal.skip();
-      await terminal.openInput();
+      const [next, ...rest] = others.filter((other) => !story.getMainCharacter().remembers(other));
+      if (next) await terminal.transition(next, rest);
+      else await terminal.openInput();
     };
     player.finishAction = "continue";
     await this.closeInput();
@@ -243,12 +247,15 @@ class Terminal extends TerminalBase {
       if (executor.prefix === "Command") {
         commandIsBuiltIn(Word.findByText(executor.wordMap.getVerb().text).getCanonical().text);
       }
+      const snapshot = takeSnapshot();
       results = await executor.execute();
       if (results?.question) {
         // nothing has been done yet: the answer runs the same command again
         conversation.question = { ...results.question, executor };
       } else if (executor.prefix != "Command" && results.success) {
         story.incActions();
+        // not after the end of the story
+        if (!this.findFinale(results)) results.events = passTurn(snapshot);
       }
     } else {
       await this.error(i18n.__("cant_understand_sentence"));
@@ -288,11 +295,25 @@ class Terminal extends TerminalBase {
     for (const text of texts) await this.primary(text);
   }
 
+  /** Prints what happened by itself after a command */
+  async printEvents({ texts: storyTexts }) {
+    const texts = storyTexts.map(fillValues);
+    storyAnswers(texts);
+    for (const text of texts) {
+      knowledge.read(text);
+      await this.primary(text);
+    }
+  }
+
   async consumeResults(results) {
     if (results != null) {
       // with a closed prompt these are not the last ones: e.g. a restart waits for the confirmation
       if (results.openInput) commandDone(results.success);
       for (const step of results.steps ?? [results]) await this.printResults(step);
+
+      const { events } = results;
+      // what changes the location comes before its description, and the rest happens in it
+      if (events?.refresh) await this.printEvents(events);
 
       let lastLineSkipped = false;
       const location = story.getMainCharacter().getLocation();
@@ -300,10 +321,14 @@ class Terminal extends TerminalBase {
       const isChanged =
         location.id !== this.lastLocationId ||
         fillStableValues(location.getDescription()) != this.lastLocationDescription;
-      if (results.refresh && isChanged) {
+      if ((results.refresh || events?.refresh) && isChanged) {
         // await this.skip();
         await this.showLocation();
         lastLineSkipped = true;
+      }
+      if (events && !events.refresh && events.texts.length > 0) {
+        await this.printEvents(events);
+        lastLineSkipped = false;
       }
       // also before the pages of a transition or of a finale
       await this.removeOldImage();
@@ -333,9 +358,13 @@ class Terminal extends TerminalBase {
   }
 
   async checkForTransition(results) {
-    const transition = this.findTransition(results);
-    if (!transition) return false;
-    await this.transition(transition);
+    const mainCharacter = story.getMainCharacter();
+    const { transition, events } = results;
+    // the events can have others, which must not replace the one of the command
+    const transitions = [this.findTransition(results), ...(events ? [transition, ...events.transitions] : [])];
+    const [first, ...others] = new Set(transitions.filter((item) => item && !mainCharacter.remembers(item)));
+    if (!first) return false;
+    await this.transition(first, others);
     return true;
   }
 
@@ -345,6 +374,7 @@ class Terminal extends TerminalBase {
     return (
       mainCharacter.getStatus().getFinale() ??
       results.finale ??
+      results.events?.finale ??
       mainCharacter.getLocation().getStatus().getFinale() ??
       null
     );

@@ -9,7 +9,7 @@ import ConditionList from './ConditionList.svelte';
 import InheritanceBadge from './InheritanceBadge.svelte';
 import { isMainCharacter } from '../utils.js';
 import { isUnsavedStatusId } from './form-utils.js';
-import { RECEIVE_VERBS } from "../../../../../../aftertaste/brew/engine/adb/consequence-types.js";
+import { MOMENTS, RECEIVE_VERBS } from "../../../../../../aftertaste/brew/engine/adb/consequence-types.js";
 import { getHiddenLocationIds, isInside } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
 import { isInitial } from "../../../../../../aftertaste/brew/engine/adb/inheritance.js";
 import TextGroupSelect from './TextGroupSelect.svelte';
@@ -43,6 +43,14 @@ const ZERO_ACTION_NOTES = {
   character: 'if this is the main character'
 };
 
+// What is instead of the verb in a consequence which happens without a command
+const MOMENT_LABELS = { turn: 'a turn passes' };
+const MOMENT_NOTES = {
+  thing: 'wherever this thing is',
+  location: 'while the main character is here',
+  character: 'wherever this character is'
+};
+
 // Foreign key from a status to its thing / location / character
 const OWNER_ID = { thing: 'ThingId', location: 'LocationId', character: 'CharacterId' };
 
@@ -50,6 +58,7 @@ const emptyForm = () => ({
   ActionId: '',
   isReceive: false,
   GivenVariableId: '',
+  moment: '',
   PrepositionId: '',
   supplementType: '',
   supplementId: '',
@@ -154,7 +163,7 @@ let beforeStatusId = $derived.by(() => {
 });
 
 let isComplete = $derived(Boolean(
-  form.ActionId &&
+  (form.ActionId || form.moment) &&
   (!form.isReceive || form.GivenVariableId) &&
   (!isTwoAction || (form.PrepositionId && form.SupplementStatusId)) &&
   (target === 'variable' ? form.VariableId && isOperationValid(form) : beforeStatusId) &&
@@ -231,6 +240,7 @@ const toForm = (c) => {
     ActionId: toValue(toCanonicalId(c.ActionId)),
     isReceive: c.isReceive,
     GivenVariableId: toValue(c.GivenVariableId),
+    moment: c.moment ?? '',
     PrepositionId: toValue(toCanonicalId(c.PrepositionId)),
     supplementType: c.supplement ?? '',
     supplementId: c.supplement ? toValue(ownerOf(c.supplement, c.SupplementStatusId)) : '',
@@ -261,7 +271,8 @@ const handleEdit = (c) => {
 
 const handleActionSelect = (id) => {
   form.isReceive = id === RECEIVE;
-  form.ActionId = form.isReceive ? String(receiveWord.id) : id;
+  form.moment = MOMENTS.includes(id) ? id : '';
+  form.ActionId = form.isReceive ? String(receiveWord.id) : form.moment ? '' : id;
   if (form.isReceive) {
     if (items.length === 1) form.GivenVariableId = String(items[0].id);
   } else {
@@ -280,10 +291,12 @@ const handleFormChange = () => {
     key: editing.key,
     id: editing.id,
     savedType: editing.savedType,
-    type: getConsequenceType(entityType, isZeroAction, supplement, target, form.isReceive),
+    type: getConsequenceType(entityType, isZeroAction, supplement, target, { isReceive: form.isReceive, isTimed: Boolean(form.moment) }),
     isZeroAction,
     isReceive: form.isReceive,
     GivenVariableId: toId(form.GivenVariableId),
+    isTimed: Boolean(form.moment),
+    moment: form.moment || null,
     supplement,
     target,
     ActionId: toId(form.ActionId),
@@ -304,16 +317,18 @@ const handleFormChange = () => {
       value: form.value
     } : {}),
     conditions: $state.snapshot(form.conditions),
-    otherwiseText: form.otherwiseText,
+    // nobody asked for what happens without a command
+    otherwiseText: form.moment ? '' : form.otherwiseText,
     form: isComplete ? undefined : $state.snapshot(form)
   }));
 };
 
 /** Adds a consequence with the same action as another one */
 const addToActionOf = (c, data = {}) => {
-  const { ActionId, isReceive, GivenVariableId, PrepositionId, supplementType, supplementId, SupplementStatusId } = toForm(c);
+  const { ActionId, isReceive, GivenVariableId, moment, PrepositionId, supplementType, supplementId, SupplementStatusId } = toForm(c);
+  const action = { ActionId, isReceive, GivenVariableId, moment, PrepositionId, supplementType, supplementId, SupplementStatusId };
   handleAdd();
-  Object.assign(form, { ActionId, isReceive, GivenVariableId, PrepositionId, supplementType, supplementId, SupplementStatusId, ...data });
+  Object.assign(form, { ...action, ...data });
   handleFormChange();
   // what is wrong or missing must be changed here
   isActionFixed = !c.form && !pendingChanges.getWordError(c.ActionId);
@@ -379,6 +394,7 @@ const getOwnerParts = (type, id, statusLabel = getStatusLabel(type, id)) => {
 };
 
 function getActionParts(c) {
+  if (c.moment) return [MOMENT_LABELS[c.moment]];
   if (!c.ActionId) return ['(No action)'];
   const verb = findWord(c.ActionId)?.text ?? `Action ${c.ActionId}`;
   if (c.isReceive) return [`${verb} `, { type: 'variable', id: c.GivenVariableId }, ` ${receivePreposition} this`];
@@ -477,9 +493,10 @@ const plain = (list) => list.map(value => ({ value, label: value }));
 {/snippet}
 
 {#snippet actionSummary(consequence)}
-  <span class="small text-muted me-1">When the player does</span>
+  <span class="small text-muted me-1">{consequence.moment ? 'When' : 'When the player does'}</span>
   <span class="fw-bold">{@render summary(getActionParts(consequence))}</span>
   {#if consequence.isZeroAction}{ZERO_ACTION_NOTES[entityType]}{/if}
+  {#if consequence.moment}{MOMENT_NOTES[entityType]}{/if}
 {/snippet}
 
 <!-- `isLink` is for the list: a click on an entity would close an open form. An entity which is not saved yet has no form -->
@@ -546,12 +563,12 @@ const plain = (list) => list.map(value => ({ value, label: value }));
             {@render actionSummary(editing)}
           </div>
         {:else}
-          <div class="small text-muted mb-1">When the player does</div>
+          <div class="small text-muted mb-1">{form.moment ? 'When' : 'When the player does'}</div>
           <div class="row gx-2">
             <div class="col-4">
               <ActionSelect
                 id="consequence-ActionId-{statusId}"
-                value={form.isReceive ? RECEIVE : form.ActionId}
+                value={form.isReceive ? RECEIVE : form.moment || form.ActionId}
                 types={entityType === 'location' ? ['_0_action'] : undefined}
                 onSelect={handleActionSelect}>
                 {#if entityType !== 'location'}
@@ -576,6 +593,11 @@ const plain = (list) => list.map(value => ({ value, label: value }));
                     <option value={String(word.id)}>{word.text}</option>
                   {/each}
                 </optgroup>
+                <optgroup label="Without a command">
+                  {#each MOMENTS as moment (moment)}
+                    <option value={moment}>{MOMENT_LABELS[moment]}</option>
+                  {/each}
+                </optgroup>
               </ActionSelect>
             </div>
             {#if form.isReceive}
@@ -583,6 +605,8 @@ const plain = (list) => list.map(value => ({ value, label: value }));
                 {@render select('GivenVariableId', 'Given variable', byName(items))}
               </div>
               <div class="col-4 d-flex align-items-center mb-2">{receivePreposition} this</div>
+            {:else if form.moment}
+              <div class="col-8 d-flex align-items-center mb-2">{MOMENT_NOTES[entityType]}</div>
             {:else if isZeroAction}
               <div class="col-8 d-flex align-items-center mb-2">{ZERO_ACTION_NOTES[entityType]}</div>
             {:else if entityType !== 'location'}
@@ -623,7 +647,7 @@ const plain = (list) => list.map(value => ({ value, label: value }));
               form.conditions = conditions;
               handleFormChange();
             }} />
-          {#if form.conditions.length > 0}
+          {#if form.conditions.length > 0 && !form.moment}
             <div class="form-floating mb-2">
               <textarea
                 id="consequence-otherwiseText-{statusId}"
@@ -705,6 +729,9 @@ const plain = (list) => list.map(value => ({ value, label: value }));
                   placeholder="Optional feedback text"></textarea>
                 <label for="consequence-afterText-{statusId}">Feedback</label>
               </div>
+              {#if form.moment && entityType !== 'location'}
+                <div class="small text-muted mb-2">The player reads it only if they can see this {entityType}, or what changes</div>
+              {/if}
             </div>
             <div class="col-6">
               {@render textGroupSelect('TransitionId', 'Transition')}
@@ -794,7 +821,7 @@ const plain = (list) => list.map(value => ({ value, label: value }));
                 Restore inherited
               </button>
             {/if}
-            {#if group.isOwn && group.items[0]?.ActionId}
+            {#if group.isOwn && (group.items[0]?.ActionId || group.items[0]?.moment)}
               <button
                 type="button"
                 class="btn btn-sm btn-outline-primary ms-1"

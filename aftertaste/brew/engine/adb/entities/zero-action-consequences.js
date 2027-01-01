@@ -2,6 +2,7 @@ const { DataTypes } = require("../../../../adb/adb");
 const { ADBEntityDefinition } = require("../../../../adb/adb-entity-definition");
 const {
   ADBReceiveConsequenceEntityDecorator,
+  ADBTimedConsequenceEntityDecorator,
   ADBZeroActionConsequenceEntityDecorator,
 } = require("../abstractions/adb-action-consequence-entity-decorators");
 const { addConditionColumns } = require("../abstractions/adb-condition-columns");
@@ -14,27 +15,31 @@ const { ThingStatus } = require("./thing-status");
 const { Variable } = require("./variable");
 const { Word } = require("./word");
 
+function getDecorator({ isReceive, isTimed }) {
+  if (isTimed) return ADBTimedConsequenceEntityDecorator;
+  return isReceive ? ADBReceiveConsequenceEntityDecorator : ADBZeroActionConsequenceEntityDecorator;
+}
+
 const STATUSES = { thing: ThingStatus, location: LocationStatus, character: CharacterStatus };
 
 class ZeroActionConsequenceDefinition extends ADBEntityDefinition {
-  constructor({ entityName, target, isReceive }) {
+  constructor(type) {
     super();
-    this.isReceive = isReceive;
-    this.entityName = entityName;
-    this.target = target;
+    this.type = type;
   }
 
   tableName() {
-    return this.entityName;
+    return this.type.entityName;
   }
 
   definition() {
     let columns = super.definition();
 
-    if (this.target !== "location") columns.afterVisibility = DataTypes.BOOLEAN;
+    if (this.type.target !== "location") columns.afterVisibility = DataTypes.BOOLEAN;
     columns.afterText = DataTypes.TEXT;
     columns.negated = DataTypes.BOOLEAN;
     columns.anyStatus = DataTypes.BOOLEAN;
+    if (this.type.isTimed) columns.moment = DataTypes.STRING;
     addConditionColumns(columns);
 
     return columns;
@@ -43,7 +48,7 @@ class ZeroActionConsequenceDefinition extends ADBEntityDefinition {
   decorators() {
     let decorators = super.decorators();
 
-    decorators.push(this.isReceive ? ADBReceiveConsequenceEntityDecorator : ADBZeroActionConsequenceEntityDecorator);
+    decorators.push(getDecorator(this.type));
 
     return decorators;
   }
@@ -52,7 +57,7 @@ class ZeroActionConsequenceDefinition extends ADBEntityDefinition {
 function createEntity(type) {
   const Entity = new ZeroActionConsequenceDefinition(type).createTable();
 
-  Entity.belongsTo(Word, { as: "Action" });
+  if (!type.isTimed) Entity.belongsTo(Word, { as: "Action" });
   Entity.belongsTo(STATUSES[type.owner], { as: "Status" });
   if (type.isReceive) Entity.belongsTo(Variable, { as: "GivenVariable" });
   Entity.belongsTo(STATUSES[type.target], { as: "BeforeStatus" });
@@ -79,3 +84,6 @@ exports.zeroActionConsequences = createEntities(({ isZeroAction }) => isZeroActi
 
 /** The same for what happens when an amount of a variable is received, e.g. ReceiveCharacterOnThing */
 exports.receiveConsequences = createEntities(({ isReceive }) => isReceive);
+
+/** The same for what happens without a command, e.g. TimeThingOnThing */
+exports.timedConsequences = createEntities(({ isTimed }) => isTimed);

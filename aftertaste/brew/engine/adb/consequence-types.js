@@ -8,6 +8,8 @@
  * - two-action, e.g. thing-character-on-thing: "give key to goblin" affects a thing
  * - receive-{owner}-on-{target}, e.g. receive-character-on-thing: "give 5 coins to merchant" affects a thing. The character, or the
  *   container with "put", has the consequence, because a variable has no statuses. `GivenVariableId` is what it receives
+ * - time-{owner}-on-{target}, e.g. time-thing-on-variable: what happens without a command, for example to a burning lamp at each
+ *   turn. `moment` says when, instead of a verb: see MOMENTS
  *
  * `owner` is what has the consequence in its statuses, and `ownerColumn` refers to the status. It is the complement or,
  * for a zero-action, what gives the action to the main character, as for the possibilities.
@@ -76,6 +78,31 @@ for (const owner of ACTORS) {
   }
 }
 
+for (const owner of OWNERS) {
+  for (const target of TARGETS) {
+    consequenceTypes.push(
+      createType(["time", owner, "on", target], {
+        isZeroAction: false,
+        isTimed: true,
+        owner,
+        ownerColumn: "StatusId",
+        complement: null,
+        supplement: null,
+        target,
+      }),
+    );
+  }
+}
+
+/** When something happens without a command. "turn": after each turn, which is an action which succeeded */
+const MOMENTS = Object.freeze(["turn"]);
+
+/** Throws if a consequence happens in a moment which this version does not know */
+exports.checkMoment = ({ moment }) => {
+  if (!MOMENTS.includes(moment)) throw new Error(`"${moment}" is not a moment which this version of Aftertaste knows`);
+};
+
+exports.MOMENTS = MOMENTS;
 /** The verbs with which something is received, by owner */
 exports.RECEIVE_VERBS = Object.freeze({ thing: "put", character: "give" });
 exports.consequenceTypes = Object.freeze(consequenceTypes);
