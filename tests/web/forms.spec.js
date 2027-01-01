@@ -57,20 +57,47 @@ test("the builder notes of a protected entity can be edited", async ({ builder }
   }
 });
 
-test("the statuses are expanded, with their sections closed", async ({ builder }) => {
-  for (const name of ["garden", "pencil", "nix"]) {
+for (const name of ["garden", "pencil", "nix"]) {
+  test(`the statuses of ${name} are closed, and open while the mouse is over them`, async ({ builder }) => {
+    const { mouse } = builder.page;
     await builder.edit(name);
     const status = builder.status("initial");
     const sections = status.locator(".accordion-button");
+    const title = status.getByRole("heading", { name: "initial", exact: true, level: 6 });
+    const leave = async () => {
+      await mouse.move(0, 0);
+      await builder.page.waitForTimeout(600); // more than the delay before closing
+    };
+    await leave();
+    await expect(sections).toHaveCount(0);
+
+    await title.hover();
     await expect(sections.first()).toBeVisible();
     await expect(status.locator('.accordion-button[aria-expanded="true"], .accordion-collapse.show')).toHaveCount(0);
+    await leave();
+    await expect(sections).toHaveCount(0);
+
+    // an open section keeps it open, also after changing section, until it is closed
+    await title.hover();
+    await sections.first().click();
+    await sections.last().click();
+    await expect(status.locator(".collapsing")).toHaveCount(0);
+    await leave();
+    await expect(status.locator(".accordion-collapse.show")).toHaveCount(1);
+    await sections.last().click();
+    await expect(status.locator(".accordion-collapse.show, .collapsing")).toHaveCount(0);
+    await leave();
+    await expect(sections).toHaveCount(0);
+
+    // so does a click on the title, until the next one
+    await status.getByRole("button", { name: "Expand status" }).click();
+    await leave();
+    await expect(sections.first()).toBeVisible();
     await status.getByRole("button", { name: "Collapse status" }).click();
     await expect(sections).toHaveCount(0);
-    await status.getByRole("button", { name: "Expand status" }).click();
-    await expect(sections.first()).toBeVisible();
     await builder.close();
-  }
-});
+  });
+}
 
 test("the words of an entity are listed in its form, and open", async ({ builder }) => {
   const words = (type) => builder.modal.getByRole("group", { name: `Words of this ${type}`, exact: true });

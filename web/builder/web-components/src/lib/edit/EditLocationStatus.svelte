@@ -4,7 +4,6 @@
 }}" />
 
 <script>
-import { liveMode } from "../../../../core/live-mode.svelte.js";
 import ReadOnlyWhileLive from "../ReadOnlyWhileLive.svelte";
 import { mainAPI } from "../../../../../main/main-worker.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
@@ -16,6 +15,7 @@ import EditStatusConsequencesForm from './EditStatusConsequencesForm.svelte';
 import InheritanceBadge from './InheritanceBadge.svelte';
 import EditStatusPossibilitiesForm from './EditStatusPossibilitiesForm.svelte';
 import { getStatusImageName } from "../../../../../../aftertaste/brew/engine/utils/image-names.js";
+import StatusCard from './StatusCard.svelte';
 import { isUnsavedStatusId } from './form-utils.js';
 import { PENDING_CHANGES } from './pending-changes.svelte.js';
 
@@ -40,9 +40,8 @@ let statusId = $state(null);
 let transitionId = $state("");
 let finaleId = $state("");
 // An unsaved status was just added by the user: start with its basic information open and the label focused.
-// The others start expanded, with all their sections closed
+// The others start closed, and so do their sections
 let openBasicInfo = $state(untrack(() => isUnsavedStatusId(status?.id)));
-let isCollapsed = $state(false);
 
 // Track the last statusId we processed to prevent unnecessary reloads
 let lastProcessedStatusId = $state(null);
@@ -228,11 +227,6 @@ const handleRemoveImage = () => {
     pendingChanges.setImage(statusId, null, savedImageUrl);
   }
 };
-
-const toggleCollapsed = () => {
-  isCollapsed = !isCollapsed;
-  openBasicInfo = false;
-};
 </script>
 
 <style>
@@ -244,35 +238,13 @@ const toggleCollapsed = () => {
 
 <svelte:window onkeydowncapture={handleWindowKeydown} />
 
-<div class="mb-3 border rounded p-2">
-    <input type="hidden" value={statusId} />
-    <div class="d-flex justify-content-between align-items-center">
-        <button 
-            type="button"
-            class="me-2 d-flex align-items-center btn btn-link p-0 border-0 text-decoration-none text-light" 
-            style="cursor: pointer; background: none; color: inherit;"
-            onclick={toggleCollapsed}
-            aria-label={isCollapsed ? 'Expand status' : 'Collapse status'}>
-            <i class="mx-1 bi {isCollapsed ? 'bi-chevron-right' : 'bi-chevron-down'}"></i>
-            <h6 class="mb-0">{statusLabel || '(No label)'}</h6>
-            {#if isCurrent}
-                <span class="badge text-bg-info ms-2">Current</span>
-            {/if}
-            {#if labelError && isCollapsed}
-                <span class="badge bg-danger ms-2">{labelError}</span>
-            {/if}
-        </button>
-        {#if !liveMode.isOn && (statusLabel != "initial" || isUnsavedStatusId(statusId))}
-        <button 
-            type="button" 
-            class="btn btn-sm btn-outline-danger"
-            onclick={() => onDelete()}>
-            Delete
-        </button>
-        {/if}
-    </div>
-        {#if !isCollapsed}
-        <div class="mt-2">
+<StatusCard
+    statusId={status?.id ?? null}
+    label={statusLabel}
+    {labelError}
+    {isCurrent}
+    onClose={() => (openBasicInfo = false)}
+    {onDelete}>
             <div class="flex-grow-1">
                 <div class="accordion accordion-flush" id="location-status-{statusId}-accordion">
                     <div class="accordion-item">
@@ -480,9 +452,7 @@ const toggleCollapsed = () => {
                     </div>
                 </div>
             </div>
-        </div>
-        {/if}
-</div>
+</StatusCard>
 
 <!-- Image Modal -->
 {#if imageModalOpen}

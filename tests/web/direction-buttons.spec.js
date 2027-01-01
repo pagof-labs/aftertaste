@@ -78,6 +78,7 @@ test("a compass replaces the directions while their section is closed", async ({
   const compass = (label) => builder.status(label).getByRole("group", { name: "Connected locations" });
   const button = (label, scope = compass("initial")) => scope.getByRole("button", { name: label, exact: true });
 
+  await builder.status("initial").getByRole("button", { name: "Expand status" }).click();
   await expect(compass("initial").getByRole("button")).toHaveText(["NW", "N", "NE", "W", "UP", "DOWN", "E", "SW", "S", "SE"]);
   await expect(button("N")).toBeEnabled();
   await expect(button("NW")).toBeDisabled();

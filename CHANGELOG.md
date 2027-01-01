@@ -16,6 +16,7 @@ are summarized.
 - Builder: "This word is a synonym of" replaces "Canonical" in the form of a word, and can have more names.
 - Builder: each preference has a note which explains it.
 - Builder: the folders of a new story are no longer inside a folder called "story".
+- Builder: the statuses in the forms are closed, and slide open while the mouse is over them or a section is open.
 
 ## [2.6.1] - 2026-12-31
 

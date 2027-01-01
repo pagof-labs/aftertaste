@@ -4,12 +4,12 @@
 }}" />
 
 <script>
-import { liveMode } from "../../../../core/live-mode.svelte.js";
 import ReadOnlyWhileLive from "../ReadOnlyWhileLive.svelte";
 import { untrack } from "svelte";
 import EditCharacterStatusBasicForm from './EditCharacterStatusBasicForm.svelte';
 import EditStatusConsequencesForm from './EditStatusConsequencesForm.svelte';
 import EditStatusPossibilitiesForm from './EditStatusPossibilitiesForm.svelte';
+import StatusCard from './StatusCard.svelte';
 import { isUnsavedStatusId } from './form-utils.js';
 
 let {
@@ -31,9 +31,8 @@ let statusId = $state(null);
 let transitionId = $state("");
 let finaleId = $state("");
 // An unsaved status was just added by the user: start with its basic information open and the label focused.
-// The others start expanded, with all their sections closed
+// The others start closed, and so do their sections
 let openBasicInfo = $state(untrack(() => isUnsavedStatusId(status?.id)));
-let isCollapsed = $state(false);
 
 // Always reset from prop (same pattern as EditTextForm)
 // The parent (EditCharacterForm) maintains localCharacterStatuses and updates it when user edits
@@ -67,42 +66,15 @@ const handleStatusChange = () => {
     CharacterId: status?.CharacterId ?? null
   });
 };
-
-const toggleCollapsed = () => {
-  isCollapsed = !isCollapsed;
-  openBasicInfo = false;
-};
 </script>
 
-<div class="mb-3 border rounded p-2">
-    <input type="hidden" value={statusId} />
-    <div class="d-flex justify-content-between align-items-center">
-        <button 
-            type="button"
-            class="me-2 d-flex align-items-center btn btn-link p-0 border-0 text-decoration-none text-light" 
-            style="cursor: pointer; background: none; color: inherit;"
-            onclick={toggleCollapsed}
-            aria-label={isCollapsed ? 'Expand status' : 'Collapse status'}>
-            <i class="mx-1 bi {isCollapsed ? 'bi-chevron-right' : 'bi-chevron-down'}"></i>
-            <h6 class="mb-0">{statusLabel || '(No label)'}</h6>
-            {#if isCurrent}
-                <span class="badge text-bg-info ms-2">Current</span>
-            {/if}
-            {#if labelError && isCollapsed}
-                <span class="badge bg-danger ms-2">{labelError}</span>
-            {/if}
-        </button>
-        {#if !liveMode.isOn && (statusLabel != "initial" || isUnsavedStatusId(statusId))}
-        <button 
-            type="button" 
-            class="btn btn-sm btn-outline-danger"
-            onclick={() => onDelete()}>
-            Delete
-        </button>
-        {/if}
-    </div>
-        {#if !isCollapsed}
-        <div class="mt-2">
+<StatusCard
+    statusId={status?.id ?? null}
+    label={statusLabel}
+    {labelError}
+    {isCurrent}
+    onClose={() => (openBasicInfo = false)}
+    {onDelete}>
             <div class="flex-grow-1">
                 <div class="accordion accordion-flush" id="character-status-{statusId}-accordion">
                     <div class="accordion-item">
@@ -179,7 +151,5 @@ const toggleCollapsed = () => {
                     </div>
                 </div>
             </div>
-        </div>
-        {/if}
-</div>
+</StatusCard>
 

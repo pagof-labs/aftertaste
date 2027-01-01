@@ -109,6 +109,7 @@ test("an incomplete consequence cannot be saved", async ({ builder }) => {
 
   // collapsing the status does not lose it
   await button(builder.status("initial"), "Collapse status").click();
+  await expect(builder.status("initial").locator(".accordion")).toHaveCount(0); // the end of the animation
   await expect(builder.saveButton()).toBeDisabled();
   actions = await showActions(builder);
   const incomplete = group(actions, "push this");
