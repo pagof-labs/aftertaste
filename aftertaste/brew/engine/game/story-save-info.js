@@ -12,6 +12,7 @@ class StorySaveInfo {
    * @param {Object<number, Object>} [locationPositions] - Where the locations are on the map of the builder, by id
    * @param {{ left?: string, center?: string, right?: string }} [statusLine] - The texts which are always visible in the game
    * @param {{ turns?: Object[], chance?: Object[] }} [automaticWords] - The words of the automatic variables
+   * @param {number} [chanceMax] - The maximum of the automatic variable `chance`, if it is not the default one
    */
   constructor(
     descriptor,
@@ -22,7 +23,8 @@ class StorySaveInfo {
     folderExpansion,
     locationPositions,
     statusLine,
-    automaticWords
+    automaticWords,
+    chanceMax
   ) {
     this.descriptor = descriptor;
     this.introId = introId;
@@ -33,6 +35,7 @@ class StorySaveInfo {
     this.locationPositions = locationPositions;
     this.statusLine = statusLine;
     this.automaticWords = automaticWords;
+    this.chanceMax = chanceMax;
   }
 
   /**
@@ -52,6 +55,7 @@ class StorySaveInfo {
       locationPositions: this.locationPositions,
       statusLine: this.statusLine,
       automaticWords: this.automaticWords,
+      chanceMax: this.chanceMax,
     };
   }
 
@@ -70,7 +74,8 @@ class StorySaveInfo {
       json.folderExpansion,
       json.locationPositions,
       json.statusLine,
-      json.automaticWords
+      json.automaticWords,
+      json.chanceMax
     );
   }
 }

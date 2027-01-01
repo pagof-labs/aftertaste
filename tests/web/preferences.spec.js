@@ -136,6 +136,36 @@ test("the panel stays open if the preferences cannot be saved", async ({ builder
   await expectShown(builder, { inventories: false, reservedWords: false });
 });
 
+test("chance maximum: the preference is for the new stories, and not for the open one", async ({ builder, page }, testInfo) => {
+  const panel = preferences(builder);
+  const max = panel.getByRole("textbox", { name: "Maximum of the variable chance in the new stories" });
+  const save = panel.getByRole("button", { name: "Save", exact: true });
+  const expectInStory = async (value) => {
+    await builder.edit("chance", "automatic-variable");
+    await expect(builder.modal.getByRole("textbox", { name: "Maximum" })).toHaveValue(value);
+    await builder.close();
+  };
+  await openPreferences(builder);
+  await expect(max).toHaveValue("60");
+  await max.fill("1");
+  await expect(panel.getByText("A whole number is required, at least 2")).toBeVisible();
+  await expect(save).toBeDisabled();
+  await page.screenshot({ path: testInfo.outputPath("wrong.png") });
+  await max.fill("100");
+  await closePreferences(builder, "Save");
+  await expectInStory("60");
+
+  await builder.menu("Story", "New story");
+  await expect(builder.entity("can of beer")).toBeVisible();
+  await expectInStory("100");
+
+  // a wrong number is replaced by the default one
+  await page.evaluate(() => localStorage.setItem("aftertaste-preferences", JSON.stringify({ "builder.chance-max": "x" })));
+  await builder.start("test.zip");
+  await openPreferences(builder);
+  await expect(max).toHaveValue("60");
+});
+
 test("damaged preferences are replaced by the default ones", async ({ builder }) => {
   const store = (text) => builder.page.evaluate((value) => localStorage.setItem("aftertaste-preferences", value), text);
   await store("{ not JSON");
@@ -148,7 +178,7 @@ test("damaged preferences are replaced by the default ones", async ({ builder })
   await store(JSON.stringify({ "builder.show-inventory-locations": { a: 1 }, "builder.unknown": 5 }));
   await builder.start("test.zip");
   await openPreferences(builder);
-  await expect(preferences(builder).locator(".preference-item")).toHaveCount(5);
+  await expect(preferences(builder).locator(".preference-item")).toHaveCount(6);
   await expect(preference(builder, INVENTORIES)).not.toBeChecked();
 });
 

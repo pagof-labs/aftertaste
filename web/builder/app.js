@@ -15,6 +15,7 @@ import {
   ENGINE_WORDS,
   CLOSED_SECTIONS,
 } from "../../aftertaste/brew/engine/archiving/loader/engine-words.js";
+import * as preferences from "../common/preferences.js";
 import { chooseFile, download, isAllowed, saveToFile, writeFile } from "../common/file-save.js";
 import { GAME_TAB, getBuilderTab } from "../common/live-link.js";
 import { putStory } from "../common/play-transfer.js";
@@ -234,7 +235,7 @@ $(() => {
   $("#builderNavbar").set("newStory", async () => {
     try {
       if (!canDiscardChanges()) return;
-      await loadStory(await mainAPI.createNewStory());
+      await loadStory(await mainAPI.createNewStory({ chanceMax: preferences.get("builder.chance-max") }));
     } catch (error) {
       webLog(LogLevel.ERROR, "Failed to create new story:", error);
       alert(`Failed to create new story: ${error.message}`);

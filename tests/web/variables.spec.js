@@ -661,6 +661,31 @@ test("automatic variables: they are in the folders, and the numbers can have wor
   await expect(line).toContainText("evening");
 });
 
+test("chance maximum: the author changes it in the form of the variable", async ({ builder, page }, testInfo) => {
+  const { modal } = builder;
+  const max = field(modal, "Maximum");
+  await builder.edit("turns", "automatic-variable");
+  await expect(max).toHaveCount(0);
+  await builder.close();
+
+  await builder.edit("chance", "automatic-variable");
+  await expect(max).toHaveValue("60");
+  await expect(builder.saveButton()).toBeDisabled();
+  for (const wrong of ["", "1", "2.5", "many"]) {
+    await max.fill(wrong);
+    await expect(modal.getByText("A whole number is required, at least 2")).toBeVisible();
+    await expect(builder.saveButton()).toBeDisabled();
+  }
+  await max.fill("100");
+  await page.screenshot({ path: testInfo.outputPath("form.png") });
+  await builder.save();
+
+  await builder.edit("chance", "automatic-variable");
+  await expect(max).toHaveValue("100");
+  await expect(modal.getByText("A random number from 1 to 100, new for each command.")).toBeVisible();
+  await builder.close();
+});
+
 test("inventory text: the author writes it, and the inventory lists it", async ({ builder, page }, testInfo) => {
   const { modal } = builder;
   const text = field(modal, "Text in the inventory");

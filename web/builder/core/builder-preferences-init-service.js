@@ -1,6 +1,8 @@
+import { DEFAULT_CHANCE_MAX, isChanceMaxValid } from "../../../aftertaste/brew/engine/utils/random-numbers.js";
 import * as preferences from "../../common/preferences.js";
 
-// The hints are shown under the descriptions, to explain what is not evident
+// The hints are shown under the descriptions, to explain what is not evident.
+// A preference is a switch, unless it has `isValid` and `error`: then it is a whole number
 const INITIAL_PREFERENCES = Object.freeze({
   "builder.show-distant-layers": {
     value: false,
@@ -27,12 +29,19 @@ const INITIAL_PREFERENCES = Object.freeze({
     description: "Always show protected words in the builder",
     hint: "The names of the locations, things and characters are protected. Those which you also added as synonyms of other names are shown in any case.",
   },
+  "builder.chance-max": {
+    value: DEFAULT_CHANCE_MAX,
+    description: "Maximum of the variable chance in the new stories",
+    hint: "It is a random number from 1 to this maximum. To change it in the open story, edit its variable chance.",
+    isValid: isChanceMaxValid,
+    error: "A whole number is required, at least 2",
+  },
 });
 
-// Export the texts for use in UI components: { [key]: { description, hint } }
+// Export the texts for use in UI components: { [key]: { description, hint, isValid?, error? } }
 export const PREFERENCE_TEXTS = Object.freeze(
   Object.fromEntries(
-    Object.entries(INITIAL_PREFERENCES).map(([key, {description, hint}]) => [key, {description, hint}])
+    Object.entries(INITIAL_PREFERENCES).map(([key, { value, ...texts }]) => [key, texts])
   )
 );
 
@@ -42,12 +51,12 @@ export const PREFERENCE_TEXTS = Object.freeze(
  */
 class BuilderPreferencesInitService {
   /**
-   * Initialize builder-specific preferences with default values if they don't exist
+   * Initialize builder-specific preferences with default values if they don't exist, or if they are wrong numbers
    */
   init() {
     // Initialize builder preferences with default values
-    for (const [key, {value}] of Object.entries(INITIAL_PREFERENCES)) {
-      if (!preferences.has(key)) {
+    for (const [key, { value, isValid }] of Object.entries(INITIAL_PREFERENCES)) {
+      if (!preferences.has(key) || (isValid && !isValid(preferences.get(key)))) {
         preferences.set(key, value);
       }
     }

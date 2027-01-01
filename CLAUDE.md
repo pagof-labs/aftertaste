@@ -90,6 +90,10 @@ with `normalizeStatusLine` (`brew/engine/utils/status-line.js`), and replace it,
 `normalizeAutomaticWords` (`brew/engine/utils/variable-words.js`), and replace it, never change it. The `set-automatic-words`
 operation of `save-changes` changes it.
 
+`chanceMax` is another optional node: the maximum of the automatic variable `chance`, missing if it is `DEFAULT_CHANCE_MAX`
+(`brew/engine/utils/random-numbers.js`). The `set-chance-max` operation of `save-changes` changes it. The preference
+`builder.chance-max` is only for the new stories: the page passes it to `create-new-story`.
+
 The bundled stories in `resources/brew/stories/` are edited and saved in the builder. Zips are gitignored except the `test*` ones of that folder.
 
 The reserved words shared by all stories are in `resources/brew/reserved.json`, fetched when the engine starts and loaded by `archiving/loader/reserved-words.js`. In the `japanese` part, `aliases` are additional synonyms of an English word. A saved story contains its own copy of the reserved words: `create-new-story` adds them, and changing the locale adds the missing ones.

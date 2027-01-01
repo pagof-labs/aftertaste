@@ -406,7 +406,9 @@ change them:
 - `location` is the place where the hero is. A condition chooses it from a list, and `{location}` writes its name.
 - `turns` is the number of actions which succeeded, as in `stats`. Commands such as `look` and `inventory` do not count, and
   `wait` does. A condition does not count the action which is being done, but the texts printed after it do.
-- `chance` is a random number from 1 to 60, new for each command: see [Random numbers](#random-numbers).
+- `chance` is a random number from 1 to 60, new for each command: see [Random numbers](#random-numbers). Its form can change
+  the maximum, for example to 100 for percentages. The conditions and the words which use it stay as they are.
+  "Preferences" has the maximum for the new stories.
 
 In the builder they are in "other entities", after the other variables. `turns` and `chance` can have words for ranges of values,
 as the other variables: for example, with "morning" from 0 to 20 and "evening" from 21, `{turns:word}` shows the time of the day.
@@ -424,7 +426,7 @@ You cannot give these names to a variable. An older story which already has one 
 Each use is a new number, also in the same command and in consequences with the same conditions. To show a number which you also
 use elsewhere, save it in a variable with a consequence, and write the name of the variable in the text.
 
-If more consequences must depend on the same number, use the automatic variable `chance`, from 1 to 60. For example, for three
+If more consequences must depend on the same number, use the automatic variable `chance`, from 1 to 60 by default. For example, for three
 results with the same probability, use the conditions "at most 20", "at least 21" and "at most 40", and "at least 41".
 
 ### Score

@@ -1,7 +1,7 @@
 <script>
 import { conditionTypes, isByChance, isConditionValid } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
 import { parseRandom } from "../../../../../../aftertaste/brew/engine/utils/random-numbers.js";
-import { getAutomaticNames } from "../../../../core/automatic-variables.js";
+import { getAutomaticNames, getChanceMax } from "../../../../core/automatic-variables.js";
 import PlaceFields from "./PlaceFields.svelte";
 import VariableFields from "./VariableFields.svelte";
 
@@ -120,7 +120,7 @@ const addOnCharacter = () =>
   {:else if conditions.some(isRandom)}
     <div class="small text-muted mb-2">
       Each consequence has its own random number, also with the same conditions. To use the same one, choose
-      <code>chance</code>: from 1 to 60, new for each command.
+      <code>chance</code>: from 1 to {getChanceMax()}, new for each command.
     </div>
   {/if}
 </div>

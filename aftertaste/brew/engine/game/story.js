@@ -7,7 +7,7 @@ const { Location } = require("../adb/entities/location");
 const { Thing } = require("../adb/entities/thing");
 const { Variable } = require("../adb/entities/variable");
 const { mainLog } = require("../utils/log");
-const { rollChance } = require("../utils/random-numbers");
+const { DEFAULT_CHANCE_MAX, rollChance } = require("../utils/random-numbers");
 const { StorySaveInfo } = require("./story-save-info");
 
 const entityMap = Object.freeze({
@@ -108,7 +108,9 @@ class Story {
   // The words of the automatic variables, by name: see variable-words.js. Replace it, never change it
   automaticWords = {};
   // The automatic variable: a new number for each command. It is not saved, because loading a game is a command too
-  chance = rollChance();
+  chance = rollChance(DEFAULT_CHANCE_MAX);
+  // The maximum of `chance`, which the author can change
+  chanceMax = DEFAULT_CHANCE_MAX;
   _stats;
 
   constructor() {
@@ -124,6 +126,7 @@ class Story {
     this.locationPositions = {};
     this.statusLine = {};
     this.automaticWords = {};
+    this.chanceMax = DEFAULT_CHANCE_MAX;
     this._stats = new StoryStats();
   }
 
@@ -162,7 +165,7 @@ class Story {
   }
 
   rollChance() {
-    this.chance = rollChance();
+    this.chance = rollChance(this.chanceMax);
   }
 
   loadStats(stats) {
@@ -204,7 +207,7 @@ class Story {
   /** What the builder shows of the story, besides its entities */
   getInfo() {
     const { descriptor, introId, intro, locale, mainCharacterName } = this;
-    const { folderExpansion, locationPositions, statusLine, automaticWords } = this;
+    const { folderExpansion, locationPositions, statusLine, automaticWords, chanceMax } = this;
     return {
       descriptor,
       introId,
@@ -215,6 +218,7 @@ class Story {
       locationPositions,
       statusLine,
       automaticWords,
+      chanceMax,
     };
   }
 
@@ -230,7 +234,8 @@ class Story {
       optional(this.folderExpansion),
       optional(this.locationPositions),
       optional(this.statusLine),
-      optional(this.automaticWords)
+      optional(this.automaticWords),
+      this.chanceMax === DEFAULT_CHANCE_MAX ? undefined : this.chanceMax
     );
   }
 }

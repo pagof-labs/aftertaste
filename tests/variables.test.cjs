@@ -890,6 +890,45 @@ test("automatic words: they are in the zip and in the steps of undo, and wrong o
   assert.deepEqual(loaded.story.automaticWords, { chance: WEALTH });
 });
 
+test("chance maximum: the game uses it, also before the first command", async () => {
+  await openTwoRooms(async () => {
+    await saveChanges({ action: "set-chance-max", max: 2 });
+    await add(ids.buy, { afterText: "rolled {chance}" });
+  });
+  assert.ok(story.chance <= 2);
+  const seen = new Set();
+  for (let i = 0; i < 40; i++) seen.add((await play("buy sword")).at(-1));
+  assert.deepEqual([...seen].sort(), ["rolled 1", "rolled 2"]);
+});
+
+test("chance maximum: it is in the zip and in the steps of undo, and wrong ones are refused", async () => {
+  assert.equal((await loadInBuilder(zip)).story.chanceMax, 60);
+  const set = (max) => saveChanges({ action: "set-chance-max", max });
+  assert.equal((await set(100)).story.chanceMax, 100);
+  for (const wrong of [1, 0, -5, 1.5, "20", null]) await assert.rejects(set(wrong), /whole number, at least 2/);
+  const data = await page.invoke("save-story-zip");
+  const undone = await page.invoke("undo");
+  assert.equal(undone.label, "variable chance");
+  assert.equal(undone.story.chanceMax, 60);
+  assert.equal((await page.invoke("redo")).story.chanceMax, 100);
+  assert.equal((await loadInBuilder(data)).story.chanceMax, 100);
+
+  const files = await JSZip.loadAsync(data);
+  const [file] = files.file(/story.json$/);
+  const content = JSON.parse(await file.async("string"));
+  assert.equal(content.chanceMax, 100);
+  files.file(file.name, JSON.stringify({ ...content, chanceMax: "wrong" }));
+  const loaded = await loadInBuilder(await files.generateAsync({ type: "arraybuffer" }));
+  assert.equal(loaded.story.chanceMax, 60);
+});
+
+test("chance maximum: a new story can have another one", async () => {
+  const create = async (options) => (await loadInBuilder(await page.invoke("create-new-story", options))).story.chanceMax;
+  assert.equal(await create({ chanceMax: 100 }), 100);
+  assert.equal(await create({ chanceMax: "wrong" }), 60);
+  assert.equal(await create(), 60);
+});
+
 /** What "inventory" lists */
 const listInventory = async () => (await play("inventory"))[0].replace(/^You currently own:\s*/, "");
 

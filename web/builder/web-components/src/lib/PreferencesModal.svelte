@@ -57,6 +57,12 @@ function handleChange(key, value) {
   editedPreferences = { ...editedPreferences, [key]: value };
 }
 
+// A wrong number stays as the text which the user is writing
+const parseNumber = (text) => (/^\s*\d+\s*$/.test(text) ? Number(text) : text);
+
+const isWrong = (key) => PREFERENCE_TEXTS[key].isValid?.(editedPreferences[key]) === false;
+const canSave = $derived(!Object.keys(PREFERENCE_TEXTS).some(isWrong));
+
 // Save all preferences
 function savePreferences() {
   errorMessage = "";
@@ -124,6 +130,10 @@ function savePreferences() {
   min-width: 0;
 }
 
+.preference-number {
+  flex: 0 0 8rem;
+}
+
 .error-message {
   color: #dc3545;
   font-size: 0.875rem;
@@ -142,13 +152,31 @@ function savePreferences() {
   </div>
   <div class="offcanvas-body pt-0 px-1">
     <div class="bwc-edit-form">
-      {#each Object.entries(PREFERENCE_TEXTS) as [key, { description, hint }]}
+      {#each Object.entries(PREFERENCE_TEXTS) as [key, { description, hint, isValid, error }]}
         {const value = $derived(editedPreferences[key] === true)}
         <div class="preference-item">
           <div class="preference-key-container">
             <div class="preference-key">{description}</div>
             <small class="text-muted" id="pref-hint-{key}">{hint}</small>
           </div>
+          {#if isValid}
+            <div class="preference-number">
+              <input
+                class={["form-control", { "is-invalid": isWrong(key) }]}
+                type="text"
+                inputmode="numeric"
+                autocomplete="off"
+                id="pref-{key}"
+                aria-label={description}
+                aria-describedby="pref-hint-{key}"
+                value={editedPreferences[key]}
+                oninput={(e) => handleChange(key, parseNumber(e.currentTarget.value))}
+              />
+              {#if isWrong(key)}
+                <div class="invalid-feedback">{error}</div>
+              {/if}
+            </div>
+          {:else}
           <div class="form-check form-switch">
             <input
               class="form-check-input"
@@ -162,6 +190,7 @@ function savePreferences() {
               {value ? "Enabled" : "Disabled"}
             </label>
           </div>
+          {/if}
         </div>
       {/each}
 
@@ -180,6 +209,7 @@ function savePreferences() {
         <button
           type="button"
           class="btn btn-primary"
+          disabled={!canSave}
           onclick={savePreferences}
         >
           Save

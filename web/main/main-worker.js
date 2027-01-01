@@ -57,7 +57,7 @@ export const mainAPI = Object.freeze({
   fetchImageFile: (imagePath) => ipcWeb.invoke("fetch-image-file", imagePath),
   saveStoryZip: () => ipcWeb.invoke("save-story-zip"),
   reloadReservedWords: () => ipcWeb.invoke("reload-reserved-words"),
-  createNewStory: () => ipcWeb.invoke("create-new-story"),
+  createNewStory: (options) => ipcWeb.invoke("create-new-story", options),
   updateStoryDescriptor: (descriptorData) => ipcWeb.invoke("update-story-descriptor", descriptorData),
   // for the operations and the response see entity-writer.js in the engine
   saveChanges: (operations) => ipcWeb.invoke("save-changes", operations),

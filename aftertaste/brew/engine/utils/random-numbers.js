@@ -27,8 +27,16 @@ const isNumberValid = (value) => Number.isSafeInteger(value) || parseRandom(valu
 /** The number to use now: a new one each time, if it is random */
 const readNumber = (value) => (typeof value === "string" ? roll(parseRandom(value)) : value);
 
-/** The automatic variable `chance`. 60 can be divided exactly in 2, 3, 4, 5 and 6 parts */
-const rollChance = () => roll({ min: 1, max: 60 });
+/** The maximum of the automatic variable `chance`, if the story has no other. 60 can be divided exactly in 2, 3, 4, 5 and 6 parts */
+const DEFAULT_CHANCE_MAX = 60;
+
+const isChanceMaxValid = (max) => Number.isSafeInteger(max) && max >= 2;
+
+/** The maximum of `chance` in a story. A wrong one is the same as a missing one */
+const normalizeChanceMax = (max) => (isChanceMaxValid(max) ? max : DEFAULT_CHANCE_MAX);
+
+/** The automatic variable `chance`, from 1 to the maximum */
+const rollChance = (max) => roll({ min: 1, max });
 
 /** A whole number from 0 to count - 1 */
 const chooseIndex = (count) => roll({ min: 0, max: count - 1 });
@@ -38,4 +46,7 @@ exports.parseRandom = parseRandom;
 exports.normalizeRandom = normalizeRandom;
 exports.isNumberValid = isNumberValid;
 exports.readNumber = readNumber;
+exports.DEFAULT_CHANCE_MAX = DEFAULT_CHANCE_MAX;
+exports.isChanceMaxValid = isChanceMaxValid;
+exports.normalizeChanceMax = normalizeChanceMax;
 exports.rollChance = rollChance;

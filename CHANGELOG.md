@@ -14,6 +14,7 @@ are summarized.
 - What happens without a command can depend on the turns passed in the current status, for example for a bomb.
 - A consequence can have a condition on where a character is: for example, to make a guard follow a route.
 - A character can wander through the exits, or follow the main character, also only in some locations.
+- The maximum of the automatic variable `chance`, 60, can be changed in its form, and in "Preferences" for new stories.
 - Game: the player reads when a character who moves without a command leaves or arrives.
 
 ### Changed

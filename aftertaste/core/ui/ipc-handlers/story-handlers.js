@@ -20,6 +20,7 @@ const { Word, WordType } = require("../../../brew/engine/adb/entities/word");
 const { EntityFolder } = require("../../../brew/engine/adb/entities/entity-folder");
 const { StoryDescriptor, StoryRefId } = require("../../../brew/engine/game/story-descriptor");
 const reservedWords = require("../../../brew/engine/archiving/loader/reserved-words");
+const { normalizeChanceMax } = require("../../../brew/engine/utils/random-numbers");
 const { normalizeStatusLine } = require("../../../brew/engine/utils/status-line");
 const { updateLocationPositions } = require("./entities/location-positions");
 
@@ -69,7 +70,8 @@ function registerStoryHandlers(services) {
 
   // from builder view
   // Returns the zip of the new story, which the page must load. The open story does not change.
-  onStory("create-new-story", async () => {
+  // `chanceMax` is the maximum of the variable `chance`, and the default one if it is missing
+  onStory("create-new-story", async ({ chanceMax } = {}) => {
     const previousData = ADB._d;
     const previousStory = { ...story };
     let saveInfo;
@@ -172,6 +174,7 @@ function registerStoryHandlers(services) {
       story.introId = introTextGroup.id;
       story.intro = [introText.text];
       story.mainCharacterName = heroCharacter.name;
+      story.chanceMax = normalizeChanceMax(chanceMax);
 
       saveInfo = story.saveInfo();
     } finally {

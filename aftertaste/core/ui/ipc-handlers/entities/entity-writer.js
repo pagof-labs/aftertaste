@@ -12,6 +12,7 @@ const {
   getWordsError,
   normalizeAutomaticWords,
 } = require("../../../../brew/engine/utils/variable-words");
+const { isChanceMaxValid } = require("../../../../brew/engine/utils/random-numbers");
 const { getStatusImageName } = require("../../../../brew/engine/utils/image-names");
 const { changeImages } = require("../../story-zip");
 const { runChange } = require("../history");
@@ -227,6 +228,10 @@ const ACTIONS = {
     if (error) throw new Error(error);
     story.automaticWords = normalizeAutomaticWords({ ...story.automaticWords, [name]: words });
   },
+  "set-chance-max"({ max }) {
+    if (!isChanceMaxValid(max)) throw new Error("The maximum of chance must be a whole number, at least 2");
+    story.chanceMax = max;
+  },
   "set-location-positions"({ positions }) {
     moveLocations(positions);
   },
@@ -272,6 +277,8 @@ function describe(operations) {
       return `exit of ${describeRow("location", LocationStatus.findById(statusId)?.LocationId)}`;
     case "set-automatic-words":
       return `variable ${variableName}`;
+    case "set-chance-max":
+      return "variable chance";
     case "move-location-to-layer":
       return `layer of ${describeRow("location", id)}`;
     case "set-location-positions": {
@@ -297,6 +304,7 @@ function describe(operations) {
  *   false or null }. Null forgets the status of a folder, and those which are missing do not change
  * - `{ action: "set-automatic-words", name, words }`: changes the words of an automatic variable, or deletes them if they are
  *   null. See variable-words.js
+ * - `{ action: "set-chance-max", max }`: changes the maximum of the automatic variable `chance`
  * - `{ action: "set-location-positions", positions }`: moves some locations on the map: { [id]: { x, y } }
  * - `{ action: "move-location-to-layer", id, layers }`: moves a location to a layer above on the map, or below if `layers`
  *   is negative, in the nearest free place
@@ -315,7 +323,7 @@ function saveChanges(operations) {
 }
 
 async function runOperations(operations) {
-  const { mainCharacterName, folderExpansion, locationPositions, statusLine, automaticWords } = story;
+  const { mainCharacterName, folderExpansion, locationPositions, statusLine, automaticWords, chanceMax } = story;
   const context = { changes: new Changes(), temporaryIds: new TemporaryIds(), images: [] };
   const oldNames = getImageNames();
   const savedIds = operations.map((operation) => {
@@ -348,7 +356,8 @@ async function runOperations(operations) {
     story.folderExpansion !== folderExpansion ||
     story.locationPositions !== locationPositions ||
     story.statusLine !== statusLine ||
-    story.automaticWords !== automaticWords;
+    story.automaticWords !== automaticWords ||
+    story.chanceMax !== chanceMax;
   return isStoryChanged ? { ...response, story: story.getInfo() } : response;
 }
 

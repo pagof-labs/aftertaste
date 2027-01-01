@@ -9,6 +9,7 @@ const { deltas } = require("../../../../../core/deltas");
 const { checkMoment, consequenceTypes } = require("../../../adb/consequence-types");
 const { checkMovement } = require("../../../adb/movement");
 const { checkRules } = require("../../../adb/rule-types");
+const { normalizeChanceMax } = require("../../../utils/random-numbers");
 const { normalizeStatusLine } = require("../../../utils/status-line");
 const { SCORE_VARIABLES, isSameVariable } = require("../../../utils/variable-names");
 const { getWordsError, normalizeAutomaticWords } = require("../../../utils/variable-words");
@@ -78,6 +79,9 @@ class AdbLoader {
       );
       story.statusLine = normalizeStatusLine(saveInfo.statusLine);
       story.automaticWords = normalizeAutomaticWords(saveInfo.automaticWords);
+      story.chanceMax = normalizeChanceMax(saveInfo.chanceMax);
+      // the texts before the first command can show it too
+      story.rollChance();
       
       // Set introId if present
       if (saveInfo.introId != null) {
