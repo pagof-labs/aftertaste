@@ -380,6 +380,7 @@ const handleStatusAdd = (sourceId) => {
                                 status={status}
                                 textGroups={textGroups}
                                 {words}
+                                {openEntity}
                                 onUpdate={(updatedStatus) => handleStatusUpdate(index, updatedStatus)}
                                 isCurrent={String(status.id) === characterStatusId}
                                 labelError={getStatusLabelError(status, characterStatusesForCharacter)}

@@ -450,14 +450,13 @@ const handleCompassClick = (event) => {
                         <div id="flush-collapse-location-status-{statusId}-actions" class="accordion-collapse collapse"
                              data-bs-parent="#location-status-{statusId}-accordion">
                             <div class="accordion-body p-2">
-                                <ReadOnlyWhileLive>
                                 <EditStatusConsequencesForm
                                     entityType="location"
                                     {status}
                                     {statusId}
                                     {words}
+                                    {openEntity}
                                 />
-                                </ReadOnlyWhileLive>
                             </div>
                         </div>
                     </div>

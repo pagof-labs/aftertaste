@@ -1,6 +1,9 @@
 <script>
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 import { getContext } from "svelte";
+import { getAutomaticVariables } from "../../../../core/automatic-variables.js";
+import EntityButton from '../EntityButton.svelte';
+import ReadOnlyWhileLive from '../ReadOnlyWhileLive.svelte';
 import ActionSelect from './ActionSelect.svelte';
 import ConditionList from './ConditionList.svelte';
 import InheritanceBadge from './InheritanceBadge.svelte';
@@ -17,7 +20,8 @@ let {
   status = null,
   statusId = null,
   words = [],
-  entityType = 'thing' // 'thing' | 'location' | 'character'
+  entityType = 'thing', // 'thing' | 'location' | 'character'
+  openEntity = (type, entity) => {} // opens another entity in place of the one with this status
 } = $props();
 
 // Provided by the entity form that contains the status, which saves the changes
@@ -142,7 +146,7 @@ let hasError = $derived(
 let groups = $derived(
   (statusId ? pendingChanges.getConsequenceGroups(statusId) : []).map(group => ({
     ...group,
-    label: getActionLabel(group.items[0]),
+    label: getActionParts(group.items[0]),
     isOwn: group.state === 'own' || group.state === 'overrides',
     // all that is known of a negated action, if the initial status does not have it any more
     items: group.items.filter(c => !c.negated)
@@ -320,28 +324,48 @@ const handleDelete = (c, { state, items }) => {
 
 const getStatusLabel = (type, id) => findEntity(`${type}-status`, id)?.label || '(No label)';
 
-const getOwnerLabel = (type, id, statusLabel = getStatusLabel(type, id)) => {
+// The summaries are lists of texts and of entities, `{ type, id }` or `{ type: "automatic", name }`, as those of `describe` in
+// rule-types.js: the list of the consequences shows the entities as buttons
+const getOwnerParts = (type, id, statusLabel = getStatusLabel(type, id)) => {
   const status = findEntity(`${type}-status`, id);
   const owner = status && findEntity(type, status[OWNER_ID[type]]);
-  return `${owner?.name ?? type} (${statusLabel})`;
+  return [owner ? { type, id: owner.id } : type, ` (${statusLabel})`];
 };
 
-function getActionLabel(c) {
-  if (!c.ActionId) return '(No action)';
-  let label = findWord(c.ActionId)?.text ?? `Action ${c.ActionId}`;
-  if (!c.isZeroAction) label += ' this';
+function getActionParts(c) {
+  if (!c.ActionId) return ['(No action)'];
+  const verb = findWord(c.ActionId)?.text ?? `Action ${c.ActionId}`;
+  const parts = [c.isZeroAction ? verb : `${verb} this`];
   if (c.supplement) {
-    label += ` ${findWord(c.PrepositionId)?.text ?? ''} ${getOwnerLabel(c.supplement, c.SupplementStatusId)}`;
+    parts.push(` ${findWord(c.PrepositionId)?.text ?? ''} `, ...getOwnerParts(c.supplement, c.SupplementStatusId));
   }
-  return label;
+  return parts;
 }
 
-const getVariableName = (id) =>
-  (pendingChanges.newVariables.find(variable => variable.id === id) ?? findEntity('variable', id))?.name ?? `variable ${id}`;
-
-const getTargetLabel = (c) => {
-  return isOnThis(c) ? 'this' : getOwnerLabel(c.target, c.BeforeStatusId, c.anyStatus ? 'any status' : undefined);
+const getTargetParts = (c) => {
+  if (c.target === 'variable') return ['variable ', { type: 'variable', id: c.VariableId }];
+  return isOnThis(c) ? ['this'] : getOwnerParts(c.target, c.BeforeStatusId, c.anyStatus ? 'any status' : undefined);
 };
+
+/** An inventory and the contents of a thing are not places: they have no form, and what is shown is who or what has them */
+const getLocationParts = (id) => {
+  const character = getEntities('character').find(({ InventoryId }) => InventoryId === id);
+  if (character) return [{ type: 'character', id: character.id }, ' inventory'];
+  const thing = getEntities('thing').find(({ ContentsId }) => ContentsId === id);
+  if (thing) return [{ type: 'thing', id: thing.id }, ' contents'];
+  return [{ type: 'location', id }];
+};
+
+const expandLocations = (parts) => parts.flatMap(part => (part.type === 'location' ? getLocationParts(part.id) : [part]));
+
+// The new entities are not in dataMap until they are saved
+const getPartName = ({ type, id, name }) => {
+  if (type === 'automatic') return name;
+  const unsaved = { variable: pendingChanges.newVariables, 'text-group': pendingChanges.newTextGroups }[type] ?? [];
+  return (unsaved.find(entity => entity.id === id) ?? findEntity(type, id))?.name ?? `${type.replace('-', ' ')} ${id}`;
+};
+
+const toText = (parts) => parts.map(part => (part.type ? getPartName(part) : part)).join('');
 
 /**
  * The consequences of an action with the same conditions, in any order, are shown together. Those without conditions are the
@@ -360,25 +384,24 @@ const getBlocks = (items) => {
   return [...blocks.values()].toSorted((a, b) => Boolean(a.conditions) - Boolean(b.conditions));
 };
 
-const getEffects = (c) => {
-  if (c.target === 'variable') return `${OPERATION_LABELS[c.operator]} ${c.value}`;
+const getEffectParts = (c) => {
+  if (c.target === 'variable') return [`${OPERATION_LABELS[c.operator]} ${c.value}`];
   const effects = [];
   if (c.AfterStatusId && (c.anyStatus || c.AfterStatusId !== c.BeforeStatusId)) {
-    effects.push(`status changes to ${getStatusLabel(c.target, c.AfterStatusId)}`);
+    effects.push([`status changes to ${getStatusLabel(c.target, c.AfterStatusId)}`]);
   }
-  if (c.afterVisibility === true) effects.push('becomes visible');
-  if (c.afterVisibility === false) effects.push('becomes invisible');
-  if (c.ToLocationId) {
-    effects.push(`moves to ${findEntity('location', c.ToLocationId)?.name ?? `location ${c.ToLocationId}`}`);
-  }
+  if (c.afterVisibility === true) effects.push(['becomes visible']);
+  if (c.afterVisibility === false) effects.push(['becomes invisible']);
+  if (c.ToLocationId) effects.push(['moves to ', { type: 'location', id: c.ToLocationId }]);
   if (effects.length === 0) {
-    effects.push(c.afterText ? 'feedback only' : 'no change');
+    effects.push([c.afterText ? 'feedback only' : 'no change']);
   }
-  return effects.join(', ');
+  return effects.flatMap((parts, index) => (index > 0 ? [', ', ...parts] : parts));
 };
 
-const getTextGroupName = (id) =>
-  (pendingChanges.newTextGroups.find(group => group.id === id) ?? findEntity('text-group', id))?.name ?? `text group ${id}`;
+const openPart = (type, entity) => {
+  if (type !== entityType || entity.id !== thisOwnerId) openEntity(type, entity); // the one of this form is already open
+};
 
 // Options for the select snippet
 const byName = (entities) => entities.map(e => ({ value: String(e.id), label: e.name }));
@@ -405,18 +428,43 @@ const plain = (list) => list.map(value => ({ value, label: value }));
 
 {#snippet actionSummary(consequence)}
   <span class="small text-muted me-1">When the player does</span>
-  <span class="fw-bold">{getActionLabel(consequence)}</span>
+  <span class="fw-bold">{@render summary(getActionParts(consequence))}</span>
   {#if consequence.isZeroAction}{ZERO_ACTION_NOTES[entityType]}{/if}
 {/snippet}
 
-{#snippet effectsSummary(consequence)}
-  {#if consequence.target === 'variable'}variable <VariableName name={getVariableName(consequence.VariableId)} />{:else}{getTargetLabel(consequence)}{/if}: {getEffects(consequence)}
+<!-- `isLink` is for the list: a click on an entity would close an open form. An entity which is not saved yet has no form -->
+{#snippet summary(parts, isLink = false)}
+  {#each expandLocations(parts) as part, index (index)}
+    {#if part.type}
+      {@const isAutomatic = part.type === 'automatic'}
+      {@const type = isAutomatic ? 'automatic-variable' : part.type}
+      {@const entity = isAutomatic ? getAutomaticVariables().find(({ name }) => name === part.name) : findEntity(type, part.id)}
+      {#if isLink && entity}
+        <EntityButton
+          {entity}
+          entityType={type}
+          title={isAutomatic ? 'automatic variable' : undefined}
+          onclick={() => openPart(type, entity)} />
+      {:else if isAutomatic || type === 'variable'}
+        <VariableName name={getPartName(part)} />
+      {:else}
+        {getPartName(part)}
+      {/if}
+    {:else}
+      {part}
+    {/if}
+  {/each}
 {/snippet}
 
-{#snippet conditionsSummary(conditions)}
-  {#each conditions as condition, index (index)}
-    {index > 0 ? ' and ' : ''}{#each conditionTypes[condition.type].describe(condition) as part, i (i)}{#if part.type === 'variable'}<VariableName name={getVariableName(part.id)} />{:else if part.type === 'automatic'}<VariableName name={part.name} />{:else if part.type}{findEntity(part.type, part.id)?.name ?? `${part.type} ${part.id}`}{:else}{part}{/if}{/each}
-  {/each}
+{#snippet effectsSummary(consequence, isLink = false)}
+  {@render summary([...getTargetParts(consequence), ': ', ...getEffectParts(consequence)], isLink)}
+{/snippet}
+
+{#snippet conditionsSummary(conditions, isLink = false)}
+  {@render summary(
+    conditions.flatMap((condition, index) => [...(index > 0 ? [' and '] : []), ...conditionTypes[condition.type].describe(condition)]),
+    isLink
+  )}
 {/snippet}
 
 {#snippet textGroupSelect(field, label)}
@@ -437,6 +485,7 @@ const plain = (list) => list.map(value => ({ value, label: value }));
 
 <div class="container-fluid px-0">
   {#if editing}
+    <ReadOnlyWhileLive>
     <!-- The events bubble up to here after the form has been updated -->
     <div class="card" onchange={handleFormChange} oninput={handleFormChange}>
       <div class="card-body p-2">
@@ -614,7 +663,9 @@ const plain = (list) => list.map(value => ({ value, label: value }));
         </button>
       </div>
     </div>
+    </ReadOnlyWhileLive>
   {:else if sharedEdit}
+    <ReadOnlyWhileLive>
     <div class="card">
       <div class="card-body p-2">
         <div class="mb-2">{@render actionSummary(sharedEdit.originals[0])}</div>
@@ -643,19 +694,21 @@ const plain = (list) => list.map(value => ({ value, label: value }));
         </button>
       </div>
     </div>
+    </ReadOnlyWhileLive>
   {:else}
     {#each groups as group (group.key)}
       <div class="list-group mb-2">
         <div class="list-group-item px-2 py-1 d-flex justify-content-between align-items-center">
           <div>
             <span
-              class={['fw-bold me-1', { 'opacity-50': !group.isOwn, 'text-decoration-line-through': group.state === 'negated' }]}>{group.label}</span>
+              class={['fw-bold me-1', { 'opacity-50': !group.isOwn, 'text-decoration-line-through': group.state === 'negated' }]}>{@render summary(group.label, true)}</span>
             <InheritanceBadge state={group.state} />
             {#if pendingChanges.getWordError(group.items[0]?.ActionId)}
               <span class="badge bg-danger">{pendingChanges.getWordError(group.items[0].ActionId)}</span>
             {/if}
           </div>
           <div class="text-nowrap ms-2">
+            <ReadOnlyWhileLive>
             {#if group.state === 'inherited'}
               <button
                 type="button"
@@ -681,19 +734,21 @@ const plain = (list) => list.map(value => ({ value, label: value }));
               <button
                 type="button"
                 class="btn btn-sm btn-outline-primary ms-1"
-                aria-label="Add Consequence to {group.label}"
+                aria-label="Add Consequence to {toText(group.label)}"
                 onclick={() => addToActionOf(group.items[0])}>
                 Add Consequence
               </button>
             {/if}
+            </ReadOnlyWhileLive>
           </div>
         </div>
         {#each getBlocks(group.items) as block (block.key)}
           {#if block.conditions}
             <div class="list-group-item px-2 py-1 d-flex justify-content-between align-items-center">
-              <div class={['small', !group.isOwn && 'opacity-50']}>only if {@render conditionsSummary(block.conditions)}</div>
+              <div class={['small', !group.isOwn && 'opacity-50']}>only if {@render conditionsSummary(block.conditions, true)}</div>
               {#if group.isOwn}
                 <div class="text-nowrap ms-2">
+                  <ReadOnlyWhileLive>
                   <button
                     type="button"
                     class="btn btn-sm btn-outline-primary me-1"
@@ -706,6 +761,7 @@ const plain = (list) => list.map(value => ({ value, label: value }));
                     onclick={() => handleAddWithSameConditions(block.items[0])}>
                     Add with same conditions
                   </button>
+                  </ReadOnlyWhileLive>
                 </div>
               {/if}
             </div>
@@ -719,13 +775,13 @@ const plain = (list) => list.map(value => ({ value, label: value }));
                     {#if consequence.form}
                       <span class="badge bg-danger">Incomplete</span>
                     {:else}
-                      {@render effectsSummary(consequence)}
+                      {@render effectsSummary(consequence, true)}
                     {/if}
                     {#if consequence.TransitionId}
-                      <span class="badge bg-info ms-1">Transition: {getTextGroupName(consequence.TransitionId)}</span>
+                      <span class="ms-2">Transition: {@render summary([{ type: 'text-group', id: consequence.TransitionId }], true)}</span>
                     {/if}
                     {#if consequence.FinaleId}
-                      <span class="badge bg-warning ms-1">Finale: {getTextGroupName(consequence.FinaleId)}</span>
+                      <span class="ms-2">Finale: {@render summary([{ type: 'text-group', id: consequence.FinaleId }], true)}</span>
                     {/if}
                   </div>
                   {#if consequence.afterText}
@@ -737,12 +793,14 @@ const plain = (list) => list.map(value => ({ value, label: value }));
                 </div>
                 {#if group.isOwn}
                   <div class="text-nowrap ms-2">
+                    <ReadOnlyWhileLive>
                     <button type="button" class="btn btn-sm btn-outline-primary me-1" onclick={() => handleEdit(consequence)}>
                       Edit
                     </button>
                     <button type="button" class="btn btn-sm btn-outline-danger" onclick={() => handleDelete(consequence, group)}>
                       Delete
                     </button>
+                    </ReadOnlyWhileLive>
                   </div>
                 {/if}
               </div>
@@ -751,8 +809,10 @@ const plain = (list) => list.map(value => ({ value, label: value }));
         {/each}
       </div>
     {/each}
+    <ReadOnlyWhileLive>
     <button type="button" class="btn btn-sm btn-outline-primary" onclick={handleAdd}>
       Add Consequence
     </button>
+    </ReadOnlyWhileLive>
   {/if}
 </div>

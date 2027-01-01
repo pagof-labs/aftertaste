@@ -16,6 +16,7 @@ let {
   status = null,
   textGroups = [],
   words = [],
+  openEntity = (type, entity) => {}, // opens another entity in place of the character
   labelError = "", // what is wrong with the label, if anything
   isCurrent = false, // whether it is the one selected in the form
   onUpdate = () => {},
@@ -118,14 +119,13 @@ const handleStatusChange = () => {
                         <div id="flush-collapse-character-status-{statusId}-actions" class="accordion-collapse collapse"
                              data-bs-parent="#character-status-{statusId}-accordion">
                             <div class="accordion-body p-2">
-                                <ReadOnlyWhileLive>
                                 <EditStatusConsequencesForm
                                     entityType="character"
                                     {status}
                                     {statusId}
                                     {words}
+                                    {openEntity}
                                 />
-                                </ReadOnlyWhileLive>
                             </div>
                         </div>
                     </div>

@@ -17,6 +17,7 @@ let {
   container = "", // of the thing, also if it is not saved yet: see containers.js
   initialStatus = null, // of the same thing
   words = [],
+  openEntity = (type, entity) => {}, // opens another entity in place of the thing
   labelError = "", // what is wrong with the label, if anything
   isCurrent = false, // whether it is the one selected in the form
   onUpdate = () => {},
@@ -104,14 +105,13 @@ const handleStatusChange = () => {
                         <div id="flush-collapse-thing-status-{statusId}-actions" class="accordion-collapse collapse"
                              data-bs-parent="#thing-status-{statusId}-accordion">
                             <div class="accordion-body p-2">
-                                <ReadOnlyWhileLive>
                                 <EditStatusConsequencesForm
                                     entityType="thing"
                                     {status}
                                     {statusId}
                                     {words}
+                                    {openEntity}
                                 />
-                                </ReadOnlyWhileLive>
                             </div>
                         </div>
                     </div>

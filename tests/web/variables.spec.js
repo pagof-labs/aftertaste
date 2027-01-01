@@ -166,6 +166,106 @@ test("variables: one is created from a consequence, and the game uses it", async
   expect(await game.command("push chest")).toBe("Enough: 3.");
 });
 
+test("variables: those in the list of the consequences open their forms, also while debugging", async ({ builder, context }, testInfo) => {
+  const { page, modal } = builder;
+  await builder.edit("chest");
+  let actions = await builder.openStatus("initial", "Actions");
+  await button(actions, "Add Consequence").last().click();
+  await field(actions, "Action").selectOption({ label: "push" });
+  await field(actions, "Target").selectOption({ label: "variable" });
+  await field(actions, "Variable").selectOption({ label: "New variable…" });
+  await field(actions, "New variable").fill("pushes");
+  await field(actions, "New variable").press("Enter");
+  await field(actions, "Value").fill("1");
+  await button(actions, "Add condition on a variable").click();
+  const condition = actions.getByRole("group", { name: "only if 1" });
+  await field(condition, "Variable").selectOption("turns");
+  await field(condition, "Operation").selectOption(">=");
+  await field(condition, "Value").fill("1");
+  await button(actions, "Done").click();
+  // a variable which is not saved yet has no form
+  await expect(actions.getByText("variable pushes: add 1")).toBeVisible();
+  await expect(button(actions, "pushes")).toHaveCount(0);
+  await expect(button(actions, "turns")).toBeVisible();
+  await builder.save();
+
+  await builder.edit("chest");
+  actions = await builder.openStatus("initial", "Actions");
+  await expect(actions.getByText("only if turns >= 1")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("links.png") });
+  // in an open form they are only names
+  await button(actions, "Edit conditions").last().click();
+  await expect(actions.getByText("variable pushes: add 1")).toBeVisible();
+  await expect(button(actions, "pushes")).toHaveCount(0);
+  await button(actions, "Cancel").click();
+  await button(actions, "pushes").click();
+  await expect(field(modal, "Unique name *")).toHaveValue("pushes");
+  await modal.getByRole("button", { name: "chest" }).click();
+  actions = await builder.openStatus("initial", "Actions");
+  await button(actions, "turns").click();
+  await expect(modal.locator(".offcanvas-title").first()).toHaveText("turns");
+  await builder.close();
+
+  await builder.menu("Story", "Debug");
+  const opening = context.waitForEvent("page");
+  await button(page, "Start debugging").click();
+  await new GamePage(await opening).waitForPrompt();
+  await builder.openFolders();
+  await builder.edit("chest");
+  actions = await builder.openStatus("initial", "Actions");
+  for (const name of ["Edit", "Delete", "Edit conditions", "Add Consequence"]) {
+    await expect(button(actions, name).last()).toBeDisabled();
+  }
+  await button(actions, "pushes").click();
+  await expect(field(modal, "Value in the game")).toHaveValue("0");
+});
+
+test("consequences: the entities in the list open their forms, and the inventories those of their owners", async ({ builder }, testInfo) => {
+  const { page, modal } = builder;
+  const open = async () => {
+    await builder.edit("chest");
+    return builder.openStatus("initial", "Actions");
+  };
+  let actions = await open();
+  await button(actions, "Add Consequence").last().click();
+  await field(actions, "Action").selectOption({ label: "push" });
+  await field(actions, "Target").selectOption({ label: "thing" });
+  await field(actions, "thing").selectOption({ label: "key" });
+  await field(actions, "if in status").selectOption({ label: "Any status" });
+  await field(actions, "Moves to").selectOption({ label: "chest contents" });
+  await field(actions, "Transition").selectOption({ label: "transition" });
+  for (const [index, place] of ["hero inventory", "start"].entries()) {
+    await button(actions, "Add condition on a thing").click();
+    const condition = actions.getByRole("group", { name: `only if ${index + 1}` });
+    await field(condition, "Thing").selectOption({ label: "key" });
+    await field(condition, "Check").selectOption("not-in");
+    await field(condition, "Location").selectOption({ label: place });
+  }
+  await button(actions, "Done").click();
+  await builder.save();
+
+  actions = await open();
+  const pushed = actions.locator(".list-group").filter({ hasText: "push this" });
+  await expect(pushed.getByText("only if key is not in hero inventory and key is not in start")).toBeVisible();
+  await expect(pushed.getByText("key (any status): moves to chest contents")).toBeVisible();
+  for (const name of ["hero inventory", "chest contents"]) await expect(button(pushed, name)).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("entities.png") });
+  // this thing is already open
+  await button(pushed, "chest").click();
+  await expect(pushed).toBeVisible();
+
+  for (const [name, type] of [["hero", "character"], ["start", "location"], ["key", "thing"], ["transition", "text group"]]) {
+    await button(pushed, name).last().click();
+    await expect(modal.locator(".offcanvas-title").first()).toHaveText(name);
+    await expect(modal.locator(".offcanvas-title").last()).toHaveText(type);
+    await builder.close();
+    await open();
+  }
+  // the supplement of an action
+  await button(actions.locator(".list-group").filter({ hasText: "unlock this with key (initial)" }), "key").click();
+  await expect(modal.locator(".offcanvas-title").first()).toHaveText("key");
+});
+
 test("conditions: a consequence depends on where a thing is", async ({ builder, page, dialogs }, testInfo) => {
   await builder.edit("key");
   await field(builder.modal, "Takeable").check();

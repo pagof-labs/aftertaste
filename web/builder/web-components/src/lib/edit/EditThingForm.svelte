@@ -425,6 +425,7 @@ const handleStatusAdd = (sourceId) => {
                             container={thingContainer}
                             {initialStatus}
                             {words}
+                            {openEntity}
                             onUpdate={(updatedStatus) => handleStatusUpdate(index, updatedStatus)}
                             isCurrent={String(status.id) === thingStatusId}
                             labelError={getStatusLabelError(status, thingStatusesForThing)}

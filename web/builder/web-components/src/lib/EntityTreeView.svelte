@@ -37,7 +37,7 @@ const wordsArray = $derived(Array.isArray(words) ? words : []);
 const textGroupsArray = $derived(Array.isArray(textGroups) ? textGroups : []);
 const variablesArray = $derived(Array.isArray(variables) ? variables : []);
 // They are not entities, and their names are their ids
-const automaticVariables = $derived(getAutomaticVariables().map((variable) => ({ id: variable.name, ...variable })));
+const automaticVariables = $derived(getAutomaticVariables());
 const entityFoldersArray = $derived(Array.isArray(entityFolders) ? entityFolders : []);
 
 // Preference for showing inventory locations

@@ -16,5 +16,5 @@ export function getAutomaticVariables() {
     chance: liveMode.chance,
   };
   const words = dataMap.get("story")?.automaticWords;
-  return getAutomaticNames().map((name) => ({ name, value: values[name], words: words?.[name] ?? null }));
+  return getAutomaticNames().map((name) => ({ id: name, name, value: values[name], words: words?.[name] ?? null }));
 }

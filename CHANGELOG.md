@@ -12,6 +12,7 @@ are summarized.
 - Builder: the automatic variables `location`, `turns` and `chance` are in the folders, with "other entities".
 - The automatic variables `turns` and `chance` can have words, such as `{turns:word}`.
 - Builder: the searches also find what has consequences which change a variable, or have a condition on it.
+- Builder: in the list of the consequences, a click on a variable or on another entity opens its form.
 
 ### Changed
 
