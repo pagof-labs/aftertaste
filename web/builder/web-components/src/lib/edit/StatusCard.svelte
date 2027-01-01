@@ -20,9 +20,9 @@ let {
 } = $props();
 
 // So that the cards do not open and close while the mouse only crosses them
-const OPEN_DELAY = 200;
-const CLOSE_DELAY = 300;
-const SLIDE_DURATION = 250;
+const OPEN_DELAY = 100;
+const CLOSE_DELAY = 400;
+const SLIDE_DURATION = 200;
 
 // An unsaved status was just added by the user, who must write its label
 let isKeptOpen = $state(untrack(() => isUnsavedStatusId(statusId)));
