@@ -18,6 +18,7 @@ are summarized.
 - Builder: the folders of a new story are no longer inside a folder called "story".
 - Builder: while debugging, the builder notes are shown as read-only text in a box, and only if there are some.
 - Builder: the statuses in the forms are closed, and slide open while the mouse is over them or a section is open.
+- Builder: the outlined buttons have a light background of their own color, and a brighter text.
 
 ### Fixed
 

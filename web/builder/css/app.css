@@ -1,3 +1,9 @@
+/* The outline buttons have a light background of their own color, and a brighter text. Not those which are disabled */
+[class*="btn-outline-"] {
+  --bs-btn-bg: rgba(var(--bs-btn-focus-shadow-rgb), 0.15);
+  --bs-btn-color: color-mix(in srgb, rgb(var(--bs-btn-focus-shadow-rgb)), white 30%);
+}
+
 /* Control offcanvas transition duration */
 #editModalCanvas.offcanvas {
   --bs-offcanvas-transition: transform 200ms ease-in-out;
