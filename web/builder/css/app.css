@@ -1,7 +1,18 @@
-/* The outline buttons have a light background of their own color, and a brighter text. Not those which are disabled */
+/* The outline buttons have a light background of their own color, and brighter text and borders. Not those which are
+   disabled */
 [class*="btn-outline-"] {
   --bs-btn-bg: rgba(var(--bs-btn-focus-shadow-rgb), 0.15);
   --bs-btn-color: color-mix(in srgb, rgb(var(--bs-btn-focus-shadow-rgb)), white 30%);
+  --bs-btn-border-color: var(--bs-btn-color);
+  --bs-btn-hover-border-color: var(--bs-btn-color);
+  --bs-btn-active-border-color: var(--bs-btn-color);
+}
+
+/* The borders of the solid buttons have the same brighter colors. Not btn-dark, which the entities have */
+:is(.btn-primary, .btn-secondary, .btn-success, .btn-danger, .btn-warning, .btn-info) {
+  --bs-btn-border-color: color-mix(in srgb, var(--bs-btn-bg), white 30%);
+  --bs-btn-hover-border-color: var(--bs-btn-border-color);
+  --bs-btn-active-border-color: var(--bs-btn-border-color);
 }
 
 /* Control offcanvas transition duration */
@@ -44,6 +55,16 @@
   outline: none !important;
 }
 
+/* Of the navbar, as its logo, and of the title of the story under it: see BuilderEditor.svelte */
+:root {
+  --header-height: 48px;
+}
+
+#builderNavbar .navbar {
+  min-height: var(--header-height);
+  padding-block: 0;
+}
+
 /* Keep the navbar at the top while the page scrolls. The z-index is not higher than that of the
    loading overlay of the editor, which comes later in the page and must cover the navbar */
 #builderNavbar {
@@ -55,7 +76,7 @@
 
 /* Keep focused elements from scrolling under the navbar and the title of the story, which are sticky */
 html {
-  scroll-padding-top: 107px;
+  scroll-padding-top: calc(2 * var(--header-height) + 4px);
 }
 
 /* Builder editor fade-in transition (navbar stays always visible) */

@@ -20,7 +20,7 @@ import { toast } from "../../../core/toast.svelte.js";
   pointer-events: none;
   position: fixed;
   right: 0;
-  top: 15px;
+  top: 20px;
   width: calc(400px + 1rem); /* with its px-2. Fixed, so that nothing moves when the last message leaves */
   z-index: 1090;
 }

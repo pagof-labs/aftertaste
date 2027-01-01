@@ -6,6 +6,11 @@ are summarized.
 
 ## [Unreleased]
 
+### Changed
+
+- Builder: the borders of the buttons are brighter.
+- Builder: "You have unsaved changes" is yellow, as the other warnings.
+
 ## [2.7.0] - 2027-01-01
 
 ### Added

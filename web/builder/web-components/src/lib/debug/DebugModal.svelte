@@ -139,7 +139,7 @@ const listen = (node) => {
             value={script.name}
             onchange={handleName}
           />
-          <small class="text-info text-nowrap">{isDirty ? "unsaved changes" : ""}</small>
+          <small class="text-warning text-nowrap">{isDirty ? "unsaved changes" : ""}</small>
           <div class="ms-auto d-flex gap-2">
             <ScriptFileButtons {script} {isBusy} save={handleSave} />
           </div>

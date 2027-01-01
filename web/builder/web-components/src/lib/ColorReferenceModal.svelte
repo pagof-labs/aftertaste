@@ -30,8 +30,8 @@ const THEME = [
   { color: "var(--bs-secondary)", label: "Secondary actions, and what is inherited" },
   { color: "var(--bs-success)", label: "Confirmations, and what is possible" },
   { color: "var(--bs-danger)", label: "Deletions, errors, and what is not possible or negated" },
-  { color: "var(--bs-warning)", label: "What overrides the initial status, and finales" },
-  { color: "var(--bs-info)", label: "Unsaved changes, transitions, and what is important" },
+  { color: "var(--bs-warning)", label: "Unsaved changes, what overrides the initial status, and finales" },
+  { color: "var(--bs-info)", label: "Transitions, and what is important" },
   { color: "var(--bs-light)", label: "Titles, and what is under the mouse on the map" },
 ];
 

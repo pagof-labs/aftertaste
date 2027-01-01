@@ -117,7 +117,7 @@ class BuilderPage {
     this.folders = page.locator("#bwc-editor-folders");
     // shown only if there are changes which are not in a zip
     const unsaved = page.getByRole("group", { name: "Unsaved changes", exact: true });
-    this.saveZipButton = unsaved.getByRole("button", { name: "Save", exact: true });
+    this.saveZipButton = unsaved.getByRole("button", { name: "Save to file", exact: true });
     // the panel with the data of the story. Its fields have their values also while it is closed
     this.storyForm = page.locator("#storyModalCanvas");
     this.title = this.storyForm.getByLabel("Title", { exact: true });

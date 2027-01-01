@@ -139,7 +139,7 @@ onMount(() => {
     <div class="bwc-edit-form">
       <div class="reserved-words-header pb-2 mb-2">
         <div class="d-flex justify-content-between align-items-center gap-2">
-          <small class="text-info">{dirty ? "You have unsaved changes" : ""}</small>
+          <small class="text-warning">{dirty ? "You have unsaved changes" : ""}</small>
           <div class="d-flex gap-2">
             <button type="button" class="btn btn-outline-secondary" disabled={!dirty || isBusy} onclick={reload}>
               Discard changes

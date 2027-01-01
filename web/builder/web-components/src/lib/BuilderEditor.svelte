@@ -64,10 +64,10 @@ $effect(() => {
   height: 100%;
 }
 
-/* It stays in its place, under the navbar (56px) and the margin of the editor (8px), while the page scrolls */
+/* It stays in its place, under the navbar and the margin of the editor (8px), while the page scrolls */
 #bwc-editor-tablist {
   position: sticky;
-  top: 64px;
+  top: calc(var(--header-height) + 8px);
 }
 
 /* As wide as the icons will be: their font can arrive later, and the content would move */
@@ -85,19 +85,20 @@ $effect(() => {
 /* It stays under the navbar too. It covers the margin of the editor, where the content would be visible while it scrolls */
 #bwc-editor-header {
   position: sticky;
-  top: 56px;
+  top: var(--header-height);
   z-index: 10;
+  height: var(--header-height);
   margin-top: -8px;
-  padding: 8px 0;
+  padding-top: 8px;
   background-color: var(--bs-body-bg);
 }
 
 #no-story {
   position: fixed;
   width: 100%;
-  height: calc(100vh - 60px);
+  height: calc(100vh - var(--header-height));
   z-index: 1000;
-  top: 60px;
+  top: var(--header-height);
   left: 0px;
   pointer-events: none;
 }
@@ -166,8 +167,8 @@ $effect(() => {
         <button type="button" class="btn btn-sm btn-primary flex-shrink-0" title="Edit story" aria-label="Edit story" onclick={editStory}>Edit</button>
         {#if !loading && unsavedChanges.exist}
           <div class="ms-auto me-3 d-flex flex-shrink-0 align-items-center gap-3" role="group" aria-label="Unsaved changes">
-            <small class="text-info text-nowrap">You have unsaved changes</small>
-            <button type="button" class="btn btn-sm btn-primary" onclick={() => saveStory()}>Save</button>
+            <small class="text-warning text-nowrap">You have unsaved changes</small>
+            <button type="button" class="btn btn-sm btn-primary" onclick={() => saveStory()}>Save to file</button>
           </div>
         {/if}
       </div>

@@ -94,9 +94,8 @@ $effect(() => {
   /* of the connections and of the borders of the locations */
   --line-width: 2px;
   --highlight-width: 4px;
-  /* 111px: navbar 56, margin of the editor 8, title 31 (as its button), space under the title 8,
-     margin of the map 8. The title is in BuilderEditor.svelte */
-  height: calc(100vh - 111px);
+  /* All but the navbar, the title, which is in BuilderEditor.svelte, and the margin of the map */
+  height: calc(100vh - 2 * var(--header-height) - 8px);
   min-height: 300px;
 }
 </style>

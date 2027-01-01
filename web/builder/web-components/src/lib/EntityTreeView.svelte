@@ -713,13 +713,13 @@ async function moveFolder(entityFolder, oldPath, newPath, { operations = [], err
 /* A panel as large as the map, or higher if the tree needs it: see LocationMap.svelte for the height */
 .folder-tree {
   background-color: #141414; /* as the map: the dark theme of Svelte Flow */
-  min-height: calc(100vh - 111px);
+  min-height: calc(100vh - 2 * var(--header-height) - 8px);
 }
 
 /* On the line of the first folder. It stays under the title while the page scrolls: see BuilderEditor.svelte */
 .search-row {
   position: sticky;
-  top: 111px;
+  top: calc(2 * var(--header-height) + 8px);
   z-index: 9;
   height: 0;
   pointer-events: none;

@@ -116,7 +116,7 @@ test.describe("story files", () => {
     const warning = builder.page.locator("#bwc-editor-header").getByText("You have unsaved changes");
     await expect(warning).toBeVisible();
 
-    // "Edit" follows the name of the file, and "Save" is at the end of the line, also if the title is too long
+    // "Edit" follows the name of the file, and "Save to file" is at the end of the line, also if the title is too long
     const box = (locator) => locator.boundingBox();
     const checkPositions = async () => {
       const [title, edit, save] = await Promise.all(
@@ -287,6 +287,16 @@ test("the menu of the story has only what can be done without a story, until the
   await builder.start("test-consequences.zip");
   await item("Story").click();
   for (const name of needStory) await expect(item(name)).toBeEnabled();
+});
+
+test("the navbar is as high as the title of the story", async ({ page, builder }) => {
+  await builder.start("test-map.zip");
+  const [navbar, header] = await Promise.all(
+    ["#builderNavbar", "#bwc-editor-header"].map((selector) => page.locator(selector).boundingBox())
+  );
+  expect(navbar.height).toBe(48);
+  expect(header.height).toBe(48);
+  expect(header.y).toBe(navbar.height);
 });
 
 test("the navbar stays at the top when the page scrolls", async ({ page, builder }) => {

@@ -137,7 +137,7 @@ const inModalHeader = (node) => {
             </button>
         </div>
         {/if}
-        <small class="text-info {isDirty ? '' : 'invisible'}">You have unsaved changes</small>
+        <small class="text-warning {isDirty ? '' : 'invisible'}">You have unsaved changes</small>
     </div>
     {#if isProtected && !isDirty}
     <div class="alert alert-warning alert-custom mb-3">

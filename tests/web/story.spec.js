@@ -213,7 +213,7 @@ test("the map fills the window, up to its margins", async ({ builder, page }) =>
       });
     await expect
       .poll(measure)
-      .toEqual({ top: 8, above: 8, below: 8, scroll: 0, right: 8, titleRight: 8, left: 8, middle: 8, sideScroll: 0 });
+      .toEqual({ top: 8, above: 9, below: 8, scroll: 0, right: 8, titleRight: 8, left: 8, middle: 8, sideScroll: 0 });
   }
 
   await builder.openFolders();

@@ -153,7 +153,7 @@ const saveAndExit = async () => {
       >
       <span class="text-truncate" data-testid="script-name">{script.name}</span>
       <!-- it keeps its place, or the controls would move under the mouse -->
-      <small class={["text-info text-nowrap", { invisible: !isScriptChanged(script) }]}>unsaved changes</small>
+      <small class={["text-warning text-nowrap", { invisible: !isScriptChanged(script) }]}>unsaved changes</small>
       <ScriptFileButtons {script} {isBusy} {save} />
       <div class="debug-controls mx-3" role="group" aria-label="Debugger controls">
         {#if runner.isRunning}
