@@ -11,6 +11,7 @@ are summarized.
 - Builder: a folder dropped on "other entities" or on the background is no longer inside another one.
 - Builder: the automatic variables `location`, `turns` and `chance` are in the folders, with "other entities".
 - The automatic variables `turns` and `chance` can have words, such as `{turns:word}`.
+- Builder: the searches also find what has consequences which change a variable, or have a condition on it.
 
 ### Changed
 

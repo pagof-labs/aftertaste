@@ -1,6 +1,7 @@
 // The search of the map and of the folders: the entities by their names and texts
 import { consequenceTypes } from "../../../../../aftertaste/brew/engine/adb/consequence-types.js";
 import { INITIAL_STATUS } from "../../../../../aftertaste/brew/engine/adb/inheritance.js";
+import { conditionTypes } from "../../../../../aftertaste/brew/engine/adb/rule-types.js";
 import { getContainersAround, getHiddenLocationIds } from "../../../../../aftertaste/brew/engine/adb/containers.js";
 
 /** Without the case and the accents. Only the Latin ones: the Japanese voicing marks make other letters */
@@ -15,18 +16,31 @@ const getWords = (query) => clean(query).split(" ").filter(Boolean);
 export const isEmptyQuery = (query) => getWords(query).length === 0;
 
 /**
- * The verbs and the texts of the consequences and of the possibilities, with the status which has them
+ * The verbs and the texts of the consequences and of the possibilities, and the names of the variables which the
+ * consequences change or have in their conditions, with the status which has them
  * @param {(type: string) => Object[] | undefined} getRows - Returns the rows of a type of entity
  * @returns {{ kind: string, statusId: number, text: string }[]}
  */
 export function getStatusTexts(getRows) {
   const wordTexts = new Map((getRows("word") ?? []).map(({ id, text }) => [id, text]));
+  const variableNames = new Map((getRows("variable") ?? []).map(({ id, name }) => [id, name]));
+
+  // also the automatic ones
+  const getConditionVariables = ({ conditions }) =>
+    (conditions ?? [])
+      .flatMap((condition) => conditionTypes[condition.type].describe(condition))
+      .map(({ type, id, name }) => (type === "variable" ? variableNames.get(id) : type === "automatic" ? name : null));
 
   const collect = (type, kind, statusColumn, ...fields) =>
     (getRows(type) ?? [])
       .filter(({ negated }) => !negated)
       .flatMap((row) =>
-        [wordTexts.get(row.ActionId), ...fields.map((field) => row[field])]
+        [
+          wordTexts.get(row.ActionId),
+          ...fields.map((field) => row[field]),
+          variableNames.get(row.VariableId),
+          ...getConditionVariables(row),
+        ]
           .filter(Boolean)
           .map((text) => ({ kind, statusId: row[statusColumn], text })),
       );

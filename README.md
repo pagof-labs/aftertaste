@@ -236,7 +236,8 @@ The last tab of the builder shows all the locations and their exits. Click the n
 When a story is loaded, the map shows the location of the main character in the center. The buttons at the top right, under
 those of the layers, zoom, fit in the window all the visible layers or only the current one, and go back to the location of
 the main character. The last one searches the locations, the things and the characters by their names, notes, the texts of
-their statuses and the variables in their conditions: click on a result to go to its location or to edit it. The story `test-map.zip` has an example of each kind of exit.
+their statuses and the variables which their consequences change or have as conditions: click on a result to go to its
+location or to edit it. The story `test-map.zip` has an example of each kind of exit.
 
 ## Actions and consequences
 

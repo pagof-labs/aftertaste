@@ -646,6 +646,35 @@ test("search: the verbs of the consequences and of the possibilities find what h
   assert.deepEqual(find("eat"), []);
 });
 
+test("search: the names of the variables which are changed or in the conditions find what has them", () => {
+  const rows = {
+    variable: [{ id: 1, name: "tokens" }, { id: 2, name: "unused" }, { id: 3, name: "coins" }],
+    "character-on-variable": [{ ComplementStatusId: 1, VariableId: 3, operator: "+", value: 1, conditions: null }],
+    "thing-on-thing": [
+      {
+        ComplementStatusId: 2,
+        conditions: [
+          { type: "turns", operator: ">", value: 3 },
+          { type: "variable", VariableId: 1, operator: ">=", value: 2 },
+        ],
+      },
+      { ComplementStatusId: 1, conditions: null },
+    ],
+    "zero-location-on-character": [
+      { StatusId: 1, conditions: [{ type: "location", operator: "=", LocationId: 1 }] },
+      { StatusId: 1, conditions: [{ type: "chance", operator: "<", value: 50 }], negated: true },
+    ],
+  };
+  const statusTexts = getStatusTexts((type) => rows[type]);
+  const find = (query) => searchEntities(query, { ...searchRows, statusTexts }).map(({ entity }) => entity.name);
+  assert.deepEqual(find("TOKEN"), ["nail"]);
+  assert.deepEqual(find("turns"), ["nail"]);
+  assert.deepEqual(find("location"), ["tower"]);
+  assert.deepEqual(find("coins"), ["hero"]);
+  assert.deepEqual(find("unused"), []);
+  assert.deepEqual(find("chance"), []);
+});
+
 test("search: the words, the text groups and the inventories are found only if they are requested", () => {
   const rows = {
     ...searchRows,
