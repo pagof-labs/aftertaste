@@ -1,4 +1,6 @@
 const { i18n } = require("../../../../../../core/i18n");
+const { Variable } = require("../../../../adb/entities/variable");
+const { describeMoved, moveFrom, resolveAmount } = require("../amount");
 const { OneActionDo } = require("./base/one-action-do");
 
 class OneActionDrop extends OneActionDo {
@@ -7,6 +9,7 @@ class OneActionDrop extends OneActionDo {
   }
 
   executeMain() {
+    if (this.complement instanceof Variable) return this.executeAmount();
     if (!this.complement.droppable) {
       return this.buildResults({ feedback: this.cantDoThat() });
     }
@@ -18,6 +21,14 @@ class OneActionDrop extends OneActionDo {
     results.feedback = this.doneFeedback();
     this.mergeFeedbacks(results);
     return results;
+  }
+
+  executeAmount() {
+    const { amount, sources, results } = resolveAmount(this);
+    if (results) return results;
+    moveFrom(this.complement, sources, this.subject.LocationId, amount);
+    this.doable = true;
+    return this.buildResults({ success: true, feedback: i18n.__("you_drop_amount", describeMoved(this.complement, amount)) });
   }
 
   executeVerb() {

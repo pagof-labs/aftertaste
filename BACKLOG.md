@@ -2,14 +2,6 @@
 
 Known problems and improvements which are not scheduled yet. Longer entries have a plan in `docs/plans/`.
 
-- **Variables in the inventory.** A variable can have an optional text, such as `{money} gold coins`, which `inventory` lists after
-  the things, and the option to hide it when the value is 0. It is only a text: `drop coins` does not work, and the form says so.
-- **Variables which can be taken and dropped (TO BE DISCUSSED FURTHER).** After the variables in the inventory: `take coins`,
-  `drop 5 coins`, also with `all`. The value is what the hero carries, and the variable has a separate amount for each location,
-  shown in its description; the inventories of the other characters are locations too. The variable needs a name which the player
-  can type, with synonyms, and a text for the amount 1. A consequence can change the amount in a location; a condition which
-  reads it can come later. With the containers, `put 5 coins in chest` moves them. Accepted limits: `take` and `drop` have
-  no consequences, and `give coins to` does not work. The alternative is a thing with a quantity, a much bigger change.
 - **Message when a variable changes.** An option of the variable: the game prints, for example, "Your score has gone up by 5
   points.", and the author does not write it in each consequence.
 - **Time.** The game counts the turns, and something can happen after some of them, without a command: a lamp which goes out,

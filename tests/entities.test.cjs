@@ -180,7 +180,7 @@ test("directions", async () => {
   await remove("location-x-location", id);
 });
 
-for (const { type, owner, ownerColumn, supplement, target } of consequenceTypes) {
+for (const { type, owner, ownerColumn, supplement, target, isReceive } of consequenceTypes) {
   test(`${type} consequences`, async () => {
     const statusOf = async (kind) => (await byId(kind, OWNERS[kind]().id)).StatusId;
     const data = {
@@ -188,6 +188,10 @@ for (const { type, owner, ownerColumn, supplement, target } of consequenceTypes)
       [ownerColumn]: await statusOf(owner),
       afterText: "Done.",
     };
+    if (isReceive) {
+      const given = (await all("variable"))[0] ?? (await save("variable", { name: "counter" }));
+      data.GivenVariableId = given.id;
+    }
     if (target === "variable") {
       const variable = (await all("variable"))[0] ?? (await save("variable", { name: "counter" }));
       Object.assign(data, { VariableId: variable.id, operator: "+", value: 1 });

@@ -37,7 +37,11 @@ test("each name of the test stories is a word", async () => {
     await loadInBuilder(readStory(file));
     const hiddenIds = getHiddenLocationIds(Character.findAll(), Thing.findAll());
     for (const kind of KINDS) {
-      for (const { id, name } of getEntityRepo(kind).findAll()) {
+      for (const row of getEntityRepo(kind).findAll()) {
+        const { id } = row;
+        // the player types a variable only if it can be taken, with a name of its own
+        const name = kind === "variable" ? row.itemName : row.name;
+        if (kind === "variable" && !name) continue;
         assert.doesNotMatch(name, /\./, file);
         if (kind !== "location" || !hiddenIds.has(id)) assert.ok(Word.findNameWord(name, kind), `${file}: ${kind} ${name}`);
       }

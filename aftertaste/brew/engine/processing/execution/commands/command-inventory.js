@@ -2,15 +2,16 @@ const story = require("../../../game/story");
 const { mainLog } = require("../../../utils/log");
 const { Executor, ExecutionResults } = require("../base/executor");
 const { Thing } = require("../../../adb/entities/thing");
+const { describeAmount } = require("../../../adb/amounts");
 const { Variable } = require("../../../adb/entities/variable");
 const { fillValues } = require("../../../game/story-texts");
 const { i18n } = require("../../../../../core/i18n");
 
-/** The texts of the variables, such as "15 gold coins". They are only texts: the player cannot use them as things */
+/** The texts of the variables, such as "15 gold coins", also of those which cannot be dropped */
 const describeVariables = () =>
   Variable.findAll()
     .filter(({ inventoryText, hiddenIfZero, value }) => inventoryText && !(hiddenIfZero && value === 0))
-    .map(({ inventoryText }) => fillValues(inventoryText));
+    .map((variable) => fillValues(describeAmount(variable, variable.value)));
 
 class CommandInventory extends Executor {
   constructor(terminal, wordMap, toBeConfirmed) {

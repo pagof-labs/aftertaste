@@ -23,6 +23,8 @@ let {
 // Provided by the entity form, which creates the new variables when it is saved
 const pendingChanges = getContext(PENDING_CHANGES);
 
+const AUTOMATIC_LABELS = { random: "random number", given: "amount received" };
+
 const sortByName = (entities) => (entities ?? []).toSorted((a, b) => a.name.localeCompare(b.name));
 const variables = $derived(sortByName(dataMap.get("variable")));
 // the hero is never in an inventory or in a container
@@ -62,7 +64,7 @@ const parseValue = (text) => {
       {#if automaticNames.length > 0}
         <optgroup label="Automatic">
           {#each automaticNames as name (name)}
-            <option value={name}>{name === "random" ? "random number" : name}</option>
+            <option value={name}>{AUTOMATIC_LABELS[name] ?? name}</option>
           {/each}
         </optgroup>
       {/if}

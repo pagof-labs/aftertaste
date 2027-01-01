@@ -7,7 +7,9 @@ import ReadOnlyWhileLive from '../ReadOnlyWhileLive.svelte';
 import ActionSelect from './ActionSelect.svelte';
 import ConditionList from './ConditionList.svelte';
 import InheritanceBadge from './InheritanceBadge.svelte';
+import { isMainCharacter } from '../utils.js';
 import { isUnsavedStatusId } from './form-utils.js';
+import { RECEIVE_VERBS } from "../../../../../../aftertaste/brew/engine/adb/consequence-types.js";
 import { getHiddenLocationIds, isInside } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
 import { isInitial } from "../../../../../../aftertaste/brew/engine/adb/inheritance.js";
 import TextGroupSelect from './TextGroupSelect.svelte';
@@ -32,6 +34,7 @@ const TARGETS = ['thing', 'location', 'character', 'variable'];
 const OPERATION_LABELS = Object.fromEntries(Object.entries(variableOperations).map(([key, { label }]) => [key, label]));
 const THIS = 'this';
 const ANY_STATUS = 'any';
+const RECEIVE = 'receive'; // in the list of the actions, instead of a word
 
 // Verbs used alone have no complement: they are those of what surrounds the main character
 const ZERO_ACTION_NOTES = {
@@ -45,6 +48,8 @@ const OWNER_ID = { thing: 'ThingId', location: 'LocationId', character: 'Charact
 
 const emptyForm = () => ({
   ActionId: '',
+  isReceive: false,
+  GivenVariableId: '',
   PrepositionId: '',
   supplementType: '',
   supplementId: '',
@@ -59,6 +64,7 @@ const emptyForm = () => ({
   TransitionId: '',
   FinaleId: '',
   VariableId: null,
+  LocationId: '',
   operator: '+',
   value: null,
   conditions: [],
@@ -104,8 +110,25 @@ const toCanonicalId = (id) => findWord(id)?.CanonicalId ?? id;
 
 let thisOwnerId = $derived(findEntity(`${entityType}-status`, statusId)?.[OWNER_ID[entityType]]);
 
+// The variables which the player can take, and give to a character or put in a container: see amounts.js in the engine
+let items = $derived(getEntities('variable').filter(({ itemName }) => itemName));
+// Not if the story uses the word for something else
+let receiveWord = $derived(twoActionWords.find(({ text }) => text === RECEIVE_VERBS[entityType]));
+let thisOwner = $derived(findEntity(entityType, thisOwnerId));
+let canReceive = $derived(
+  form.isReceive || Boolean(receiveWord && items.length > 0 && (entityType === 'character' || thisOwner?.container))
+);
+/** What follows the variable: "give money to this" */
+let receivePreposition = $derived(entityType === 'character' ? 'to' : (thisOwner?.container ?? 'in'));
+// Where the amount of a variable can change. The main character has the value
+let amountLocations = $derived.by(() => {
+  const main = getEntities('character').find(c => isMainCharacter('character', c, dataMap.get('story')));
+  return getEntities('location').filter(({ id }) => id !== main?.InventoryId).toSorted((a, b) => a.name.localeCompare(b.name));
+});
+let isOnItem = $derived(items.some(({ id }) => id === form.VariableId));
+
 let isZeroAction = $derived(findWord(form.ActionId)?.type === '_0_action');
-let isTwoAction = $derived(findWord(form.ActionId)?.type === '_2_action');
+let isTwoAction = $derived(!form.isReceive && findWord(form.ActionId)?.type === '_2_action');
 let supplementStatuses = $derived(form.supplementType ? getStatusesOf(form.supplementType, form.supplementId) : []);
 
 let isThis = $derived(form.targetType === THIS);
@@ -132,6 +155,7 @@ let beforeStatusId = $derived.by(() => {
 
 let isComplete = $derived(Boolean(
   form.ActionId &&
+  (!form.isReceive || form.GivenVariableId) &&
   (!isTwoAction || (form.PrepositionId && form.SupplementStatusId)) &&
   (target === 'variable' ? form.VariableId && isOperationValid(form) : beforeStatusId) &&
   (target !== 'location' || form.AfterStatusId) &&
@@ -182,7 +206,7 @@ const resetFields = (...fields) => {
 const handleSupplementTypeChange = () => resetFields('supplementId', 'SupplementStatusId');
 const handleSupplementChange = () => resetFields('SupplementStatusId');
 const handleTargetTypeChange = () =>
-  resetFields('targetId', 'BeforeStatusId', 'AfterStatusId', 'visibility', 'ToLocationId', 'VariableId', 'operator', 'value');
+  resetFields('targetId', 'BeforeStatusId', 'AfterStatusId', 'visibility', 'ToLocationId', 'VariableId', 'LocationId', 'operator', 'value');
 const handleTargetChange = () => {
   resetFields('AfterStatusId');
   form.BeforeStatusId = ANY_STATUS;
@@ -205,6 +229,8 @@ const toForm = (c) => {
   const onThis = isOnThis(c);
   return c.form ? { ...c.form } : {
     ActionId: toValue(toCanonicalId(c.ActionId)),
+    isReceive: c.isReceive,
+    GivenVariableId: toValue(c.GivenVariableId),
     PrepositionId: toValue(toCanonicalId(c.PrepositionId)),
     supplementType: c.supplement ?? '',
     supplementId: c.supplement ? toValue(ownerOf(c.supplement, c.SupplementStatusId)) : '',
@@ -219,6 +245,7 @@ const toForm = (c) => {
     TransitionId: toValue(c.TransitionId),
     FinaleId: toValue(c.FinaleId),
     VariableId: c.VariableId,
+    LocationId: toValue(c.LocationId),
     operator: c.operator ?? '+',
     value: c.value,
     conditions: c.conditions ?? [],
@@ -232,6 +259,18 @@ const handleEdit = (c) => {
   editingKey = c.key;
 };
 
+const handleActionSelect = (id) => {
+  form.isReceive = id === RECEIVE;
+  form.ActionId = form.isReceive ? String(receiveWord.id) : id;
+  if (form.isReceive) {
+    if (items.length === 1) form.GivenVariableId = String(items[0].id);
+  } else {
+    form.GivenVariableId = '';
+    form.conditions = form.conditions.filter(({ type }) => type !== 'given');
+  }
+  handleFormChange();
+};
+
 // Every change to the form is applied to the consequence, which is saved together with the entity
 const handleFormChange = () => {
   const toId = (value) => (value ? Number(value) : null);
@@ -241,8 +280,10 @@ const handleFormChange = () => {
     key: editing.key,
     id: editing.id,
     savedType: editing.savedType,
-    type: getConsequenceType(entityType, isZeroAction, supplement, target),
+    type: getConsequenceType(entityType, isZeroAction, supplement, target, form.isReceive),
     isZeroAction,
+    isReceive: form.isReceive,
+    GivenVariableId: toId(form.GivenVariableId),
     supplement,
     target,
     ActionId: toId(form.ActionId),
@@ -256,7 +297,12 @@ const handleFormChange = () => {
     afterText: form.afterText,
     TransitionId: toId(form.TransitionId),
     FinaleId: toId(form.FinaleId),
-    ...(target === 'variable' ? { VariableId: form.VariableId, operator: form.operator, value: form.value } : {}),
+    ...(target === 'variable' ? {
+      VariableId: form.VariableId,
+      LocationId: isOnItem ? toId(form.LocationId) : null,
+      operator: form.operator,
+      value: form.value
+    } : {}),
     conditions: $state.snapshot(form.conditions),
     otherwiseText: form.otherwiseText,
     form: isComplete ? undefined : $state.snapshot(form)
@@ -265,9 +311,9 @@ const handleFormChange = () => {
 
 /** Adds a consequence with the same action as another one */
 const addToActionOf = (c, data = {}) => {
-  const { ActionId, PrepositionId, supplementType, supplementId, SupplementStatusId } = toForm(c);
+  const { ActionId, isReceive, GivenVariableId, PrepositionId, supplementType, supplementId, SupplementStatusId } = toForm(c);
   handleAdd();
-  Object.assign(form, { ActionId, PrepositionId, supplementType, supplementId, SupplementStatusId, ...data });
+  Object.assign(form, { ActionId, isReceive, GivenVariableId, PrepositionId, supplementType, supplementId, SupplementStatusId, ...data });
   handleFormChange();
   // what is wrong or missing must be changed here
   isActionFixed = !c.form && !pendingChanges.getWordError(c.ActionId);
@@ -335,6 +381,7 @@ const getOwnerParts = (type, id, statusLabel = getStatusLabel(type, id)) => {
 function getActionParts(c) {
   if (!c.ActionId) return ['(No action)'];
   const verb = findWord(c.ActionId)?.text ?? `Action ${c.ActionId}`;
+  if (c.isReceive) return [`${verb} `, { type: 'variable', id: c.GivenVariableId }, ` ${receivePreposition} this`];
   const parts = [c.isZeroAction ? verb : `${verb} this`];
   if (c.supplement) {
     parts.push(` ${findWord(c.PrepositionId)?.text ?? ''} `, ...getOwnerParts(c.supplement, c.SupplementStatusId));
@@ -343,7 +390,10 @@ function getActionParts(c) {
 }
 
 const getTargetParts = (c) => {
-  if (c.target === 'variable') return ['variable ', { type: 'variable', id: c.VariableId }];
+  if (c.target === 'variable') {
+    const place = c.LocationId ? [' in ', { type: 'location', id: c.LocationId }] : [];
+    return ['variable ', { type: 'variable', id: c.VariableId }, ...place];
+  }
   return isOnThis(c) ? ['this'] : getOwnerParts(c.target, c.BeforeStatusId, c.anyStatus ? 'any status' : undefined);
 };
 
@@ -499,12 +549,9 @@ const plain = (list) => list.map(value => ({ value, label: value }));
             <div class="col-4">
               <ActionSelect
                 id="consequence-ActionId-{statusId}"
-                value={form.ActionId}
+                value={form.isReceive ? RECEIVE : form.ActionId}
                 types={entityType === 'location' ? ['_0_action'] : undefined}
-                onSelect={(id) => {
-                  form.ActionId = id;
-                  handleFormChange();
-                }}>
+                onSelect={handleActionSelect}>
                 {#if entityType !== 'location'}
                   <optgroup label="... this">
                     {#each oneActionWords as word (word.id)}
@@ -517,6 +564,11 @@ const plain = (list) => list.map(value => ({ value, label: value }));
                     {/each}
                   </optgroup>
                 {/if}
+                {#if canReceive}
+                  <optgroup label="... a variable {receivePreposition} this">
+                    <option value={RECEIVE}>{RECEIVE_VERBS[entityType]}</option>
+                  </optgroup>
+                {/if}
                 <optgroup label="... alone">
                   {#each zeroActionWords as word (word.id)}
                     <option value={String(word.id)}>{word.text}</option>
@@ -524,7 +576,12 @@ const plain = (list) => list.map(value => ({ value, label: value }));
                 </optgroup>
               </ActionSelect>
             </div>
-            {#if isZeroAction}
+            {#if form.isReceive}
+              <div class="col-4">
+                {@render select('GivenVariableId', 'Given variable', byName(items))}
+              </div>
+              <div class="col-4 d-flex align-items-center mb-2">{receivePreposition} this</div>
+            {:else if isZeroAction}
               <div class="col-8 d-flex align-items-center mb-2">{ZERO_ACTION_NOTES[entityType]}</div>
             {:else if entityType !== 'location'}
               <div class="col-2 d-flex align-items-center mb-2">this</div>
@@ -559,6 +616,7 @@ const plain = (list) => list.map(value => ({ value, label: value }));
           <ConditionList
             id="consequence-conditions-{statusId}"
             conditions={form.conditions}
+            hasGiven={form.isReceive}
             onChange={(conditions) => {
               form.conditions = conditions;
               handleFormChange();
@@ -606,6 +664,9 @@ const plain = (list) => list.map(value => ({ value, label: value }));
                 handleFormChange();
               }} />
           </div>
+          {#if isOnItem}
+            {@render select('LocationId', 'Where', byName(amountLocations), undefined, 'Carried by the main character')}
+          {/if}
           <div class="small text-muted mb-2">
             The value can be random: <code>random(6)</code> is from 1 to 6, and <code>random(10, 20)</code> from 10 to 20
           </div>
@@ -672,6 +733,7 @@ const plain = (list) => list.map(value => ({ value, label: value }));
         <ConditionList
           id="consequence-shared-conditions-{statusId}"
           conditions={sharedEdit.conditions}
+          hasGiven={sharedEdit.originals[0].isReceive}
           onChange={handleSharedConditionsChange} />
         <div class="small text-muted mb-1">then</div>
         <ul class="list-unstyled mb-2">

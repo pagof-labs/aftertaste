@@ -1,5 +1,7 @@
 const { i18n } = require("../../../../../../core/i18n");
 const { Thing } = require("../../../../adb/entities/thing");
+const { Variable } = require("../../../../adb/entities/variable");
+const { describeAmount } = require("../../../../adb/amounts");
 const { OneActionDo } = require("./base/one-action-do");
 
 class OneActionExamine extends OneActionDo {
@@ -9,6 +11,11 @@ class OneActionExamine extends OneActionDo {
 
   executeMain() {
     this.doable = true;
+    if (this.complement instanceof Variable) {
+      const results = this.buildResults({ success: true, feedback: this.doneFeedback() });
+      results.texts.unshift(...this.complementPlace.amounts.map(({ amount }) => describeAmount(this.complement, amount)));
+      return results;
+    }
 
     let results = super.executeMain();
     results.feedback = this.doneFeedback();

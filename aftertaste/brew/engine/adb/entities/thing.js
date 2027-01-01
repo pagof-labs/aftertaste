@@ -6,6 +6,7 @@ const { ADBDeltableEntityDecorator } = require("../abstractions/adb-deltable-ent
 const { addInitialStatusGetter, findAllEffective } = require("../abstractions/adb-inheriting-status-decorator");
 const { ThingStatus } = require("./thing-status");
 const { ThingStatusPossibility } = require("./thing-status-possibility");
+const { describeAmountsIn } = require("../amounts");
 const { getAccess, ACCESS } = require("../containers");
 const { normalizeName } = require("../../utils/entity-names");
 const { mainLog } = require("../../utils/log");
@@ -107,8 +108,7 @@ Thing.prototype.getContentsAccess = function () {
 
 /** The visible things directly inside a container, or none if its contents are hidden */
 Thing.prototype.findVisibleContents = function () {
-  const access = this.getContentsAccess();
-  if (!access || access === ACCESS.hidden) return [];
+  if (!this.showsContents()) return [];
   return Thing.findAllByWhere({ LocationId: this.ContentsId, visible: true });
 };
 
@@ -124,9 +124,15 @@ Thing.findAllCarried = (inventoryLocation) => {
   return findInside(inventoryLocation.id);
 };
 
-/** "a lamp, a key" */
-Thing.describeList = (things) =>
-  things.map((thing) => thing.getListCanonical()).join(i18n.__("_comma") + i18n.__("_space"));
+/** Whether the player can see what is inside */
+Thing.prototype.showsContents = function () {
+  const access = this.getContentsAccess();
+  return Boolean(access) && access !== ACCESS.hidden;
+};
+
+/** "a lamp, a key, 5 gold coins": some things, and then the amounts of the variables */
+Thing.describeList = (things, amounts = []) =>
+  [...things.map((thing) => thing.getListCanonical()), ...amounts].join(i18n.__("_comma") + i18n.__("_space"));
 
 /**
  * The lines about the visible contents of some things, and of the containers inside them: "In the chest: a lamp."
@@ -137,13 +143,13 @@ Thing.describeList = (things) =>
 Thing.describeContents = (things, withEmpty = false) =>
   things.flatMap((thing) => {
     const contents = thing.findVisibleContents();
+    const amounts = thing.showsContents() ? describeAmountsIn(thing.ContentsId) : [];
     const name = Thing.getCanonicalName(thing) ?? thing.name;
-    if (contents.length > 0) {
-      const line = i18n.__(`contents_${thing.container}`, name, Thing.describeList(contents)) + i18n.__("_fullstop");
+    if (contents.length > 0 || amounts.length > 0) {
+      const line = i18n.__(`contents_${thing.container}`, name, Thing.describeList(contents, amounts)) + i18n.__("_fullstop");
       return [line, ...Thing.describeContents(contents)];
     }
-    const access = thing.getContentsAccess();
-    return withEmpty && access && access !== ACCESS.hidden ? [i18n.__(`contents_${thing.container}_empty`, name)] : [];
+    return withEmpty && thing.showsContents() ? [i18n.__(`contents_${thing.container}_empty`, name)] : [];
   });
 
 Thing.findAllByLocation = (location, visible = null, takeable = null) => {

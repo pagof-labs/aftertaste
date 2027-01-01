@@ -12,6 +12,7 @@ import {
   isScoreVariable,
   isVariableName,
 } from "../../../../../../aftertaste/brew/engine/utils/variable-names.js";
+import { isSameName } from "../../../../../../aftertaste/brew/engine/utils/entity-names.js";
 import { getWordsError, normalizeWords } from "../../../../../../aftertaste/brew/engine/utils/variable-words.js";
 import { getAutomaticVariables } from "../../../../core/automatic-variables.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
@@ -21,6 +22,7 @@ import { hideEditModal } from "../utils.js";
 import BuilderNotesField from "./BuilderNotesField.svelte";
 import EditFormHeader from "./EditFormHeader.svelte";
 import { setupModalReset } from "./form-utils.js";
+import VariableItemFields from "./VariableItemFields.svelte";
 import VariableUsers from "./VariableUsers.svelte";
 import VariableWordsFields from "./VariableWordsFields.svelte";
 
@@ -37,6 +39,13 @@ const saved = $derived({
   words: entity?.words ?? [],
   inventoryText: entity?.inventoryText ?? "",
   hiddenIfZero: entity?.hiddenIfZero ?? false,
+  item: {
+    isItem: Boolean(entity?.itemName),
+    itemName: entity?.itemName ?? "",
+    itemSingular: entity?.itemSingular ?? "",
+    oneText: entity?.oneText ?? "",
+    amounts: Object.entries(entity?.amounts ?? {}).map(([id, amount]) => ({ locationId: Number(id), amount }))
+  },
   notes: entity?.builder_notes ?? ""
 });
 
@@ -45,6 +54,8 @@ let value = $state(0); // null if the field is empty or wrong
 let words = $state.raw([]);
 let inventoryText = $state("");
 let hiddenIfZero = $state(false);
+// what the player can take: see VariableItemFields
+let item = $state.raw({ isItem: false, itemName: "", itemSingular: "", oneText: "", amounts: [] });
 let notes = $state("");
 
 // Discard the unsaved changes when the modal closes: the same entity can be opened again
@@ -54,7 +65,7 @@ $effect(() => setupModalReset(() => resetCount++));
 // It changes only when this variable is saved, or when the game changes it
 $effect(() => {
   resetCount;
-  ({ name, value, words, inventoryText, hiddenIfZero, notes } = saved);
+  ({ name, value, words, inventoryText, hiddenIfZero, item, notes } = saved);
 });
 
 // Every story has the variables of the score, with these names
@@ -66,6 +77,7 @@ const isDirty = $derived(
     notes !== saved.notes ||
     inventoryText !== saved.inventoryText ||
     hiddenIfZero !== saved.hiddenIfZero ||
+    JSON.stringify(item) !== JSON.stringify(saved.item) ||
     JSON.stringify(words) !== JSON.stringify(saved.words)
 );
 const nameError = $derived.by(() => {
@@ -78,11 +90,23 @@ const nameError = $derived.by(() => {
 });
 const isValueValid = $derived(Number.isSafeInteger(value));
 const areWordsValid = $derived(!getWordsError(words));
+const itemNameError = $derived.by(() => {
+  if (!item.isItem) return "";
+  if (!item.itemName.trim()) return "The name is required";
+  const isTaken = variables.some((other) => other.id !== entity?.id && other.itemName && isSameName(other.itemName, item.itemName));
+  return isTaken ? "Another variable has this name" : "";
+});
+const isInventoryTextMissing = $derived(item.isItem && !inventoryText.trim());
+const isItemValid = $derived(
+  !itemNameError &&
+    !isInventoryTextMissing &&
+    (!item.isItem || item.amounts.every(({ locationId, amount }) => locationId !== null && Number.isSafeInteger(amount)))
+);
 const shownName = $derived(nameError ? "name" : name.trim());
 
 // Saving changes the old name in the text, so both are right
 const unknownNames = $derived(
-  findUnknownPlaceholders(inventoryText, [
+  findUnknownPlaceholders(`${inventoryText} ${item.isItem ? item.oneText : ""}`, [
     ...variables,
     ...getAutomaticVariables(),
     ...[saved.name, name.trim()].filter(Boolean).map((name) => ({ name }))
@@ -107,6 +131,10 @@ const handleSave = async (close) => {
     words: normalizeWords(words),
     inventoryText: inventoryText.trim() || null,
     hiddenIfZero: Boolean(inventoryText.trim()) && hiddenIfZero,
+    itemName: item.isItem ? item.itemName.trim() : null,
+    itemSingular: (item.isItem && item.itemSingular.trim()) || null,
+    oneText: (item.isItem && item.oneText.trim()) || null,
+    amounts: item.isItem ? Object.fromEntries(item.amounts.map(({ locationId, amount }) => [locationId, amount])) : null,
     builder_notes: notes || null
   });
   if (isSaved && close) hideEditModal();
@@ -115,7 +143,7 @@ const handleSave = async (close) => {
 
 <div class="container-fluid bwc-edit-form">
   <div class="row pt-2">
-    <EditFormHeader {entity} type="variable" {isDirty} isDeletable={!isPredefined} isValid={!nameError && isValueValid && areWordsValid} onSave={handleSave} />
+    <EditFormHeader {entity} type="variable" {isDirty} isDeletable={!isPredefined} isValid={!nameError && isValueValid && areWordsValid && isItemValid} onSave={handleSave} />
     <ReadOnlyWhileLive>
       <div class="col-12">
         <div class="form-floating mb-2">
@@ -157,12 +185,15 @@ const handleSave = async (close) => {
         <div class="form-floating mt-3 mb-2">
           <input
             type="text"
-            class="form-control"
+            class={["form-control", { "is-invalid": isInventoryTextMissing }]}
             id="variableInventoryText"
             bind:value={inventoryText}
             autocomplete="off"
             placeholder="Text in the inventory">
           <label for="variableInventoryText">Text in the inventory</label>
+          {#if isInventoryTextMissing}
+            <div class="invalid-feedback">The text is required, because the player can take it</div>
+          {/if}
         </div>
         {#if unknownNames.length > 0}
           <div class="small text-warning mb-2">
@@ -176,9 +207,10 @@ const handleSave = async (close) => {
           </div>
         {/if}
         <div class="small text-muted">
-          The command <code>inventory</code> lists it after the things, for example <code>{`{${shownName}} gold coins`}</code>. It
-          is only a text: the player cannot drop it, give it or examine it.
+          The command <code>inventory</code> lists it after the things, for example <code>{`{${shownName}} gold coins`}</code>.
+          {#if !item.isItem}It is only a text: the player cannot drop it, give it or examine it.{/if}
         </div>
+        <VariableItemFields {...item} {isPredefined} nameError={isDirty ? itemNameError : ""} onChange={(data) => (item = { ...item, ...data })} />
         {#if isPredefined}
           <div class="small text-muted mt-2">Every story has this variable: it cannot be renamed or deleted.</div>
           {#if isScoreTaken}

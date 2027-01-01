@@ -330,7 +330,9 @@ before(async () => {
 
 test("all the types are played", () => {
   const played = [...STEPS, FINALE].map(({ type }) => type);
-  assert.deepEqual(played.toSorted(), consequenceTypes.map(({ type }) => type).toSorted());
+  // those of what is received are in amounts.test.cjs
+  const types = consequenceTypes.filter(({ isReceive }) => !isReceive);
+  assert.deepEqual(played.toSorted(), types.map(({ type }) => type).toSorted());
 });
 
 test("what is revealed later cannot be seen at the beginning", async () => {

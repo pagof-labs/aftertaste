@@ -4,6 +4,7 @@ const { ZeroActionExecutor } = require("../../zero/base/zero-action-executor");
 const { ucFirst } = require("../../../../../utils/utils");
 const { WordEntityType, WordPosition } = require("../../../../../adb/entities/word");
 const { Character } = require("../../../../../adb/entities/character");
+const { Variable } = require("../../../../../adb/entities/variable");
 const conversation = require("../../../../parsing/conversation");
 const { askWhichOne, findCandidates, getReplyName } = require("../../../../parsing/names");
 
@@ -37,6 +38,10 @@ class OneActionExecutor extends ZeroActionExecutor {
 
     const [place] = candidates;
     const { entity } = place;
+    // "take 5 lamps": a thing is only one
+    if (name.quantity != null && name.quantity !== 1 && !(entity instanceof Variable)) {
+      throw this.buildResults({ feedback: i18n.__("cannot_count", name.getCanonical().text) });
+    }
     // read before the consequences, which can change it: the reply uses the name known when the command is given
     const reference = entity instanceof Character ? entity.getReference() : undefined;
     return { name: getReplyName(name, entity), entity, place, reference };

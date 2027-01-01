@@ -1,3 +1,4 @@
+const { changeAmount } = require("../../../adb/amounts");
 const { isInside, isThingIn } = require("../../../adb/containers");
 const { Thing } = require("../../../adb/entities/thing");
 const { Variable } = require("../../../adb/entities/variable");
@@ -75,8 +76,10 @@ const applyConsequenceOnCharacter = (action, before) => {
   }
 };
 
-const applyConsequenceOnVariable = ({ operator, value }, before) => {
-  before.update({ value: variableOperations[operator].apply(before.value, readNumber(value)) });
+const applyConsequenceOnVariable = ({ operator, value, LocationId }, before) => {
+  const change = (current) => variableOperations[operator].apply(current, readNumber(value));
+  if (LocationId) changeAmount(before, LocationId, change);
+  else before.update({ value: change(before.value) });
 };
 
 /** Whether a target with statuses is in the right one, or can be in any */
@@ -128,11 +131,13 @@ const game = {
  * Checks the conditions of all the consequences of a command. To be called before anything changes: a consequence which
  * spends the money must not make the conditions of the next ones false
  * @param {Object<string, Object[]>} consequences - By type of the target
+ * @param {number} [given] - How much of a variable is received, if the consequences are about this
  * @returns {{ isRefused: boolean, texts: string[], consequences: Object<string, Object[]> }} The consequences without those
  *   whose conditions are false, and in `texts` what the author wrote for these, which is always printed. If nothing else can
  *   happen now the action is refused: then nothing must be applied
  */
-exports.planConsequences = (consequences) => {
+exports.planConsequences = (consequences, given = 0) => {
+  const gameWithGiven = { ...game, getGiven: () => given };
   const allowed = {};
   const texts = [];
   let isStopped = false;
@@ -140,7 +145,7 @@ exports.planConsequences = (consequences) => {
 
   for (const { target, getEntity, isReady } of TARGETS) {
     allowed[target] = consequences[target].filter((action) => {
-      const isTrue = (action.conditions ?? []).every((condition) => conditionTypes[condition.type].test(condition, game));
+      const isTrue = (action.conditions ?? []).every((condition) => conditionTypes[condition.type].test(condition, gameWithGiven));
       if (isReady(action, getEntity(action))) {
         if (isTrue) {
           isPossible = true;

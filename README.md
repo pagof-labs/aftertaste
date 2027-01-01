@@ -46,6 +46,7 @@ A story to try is [test.zip](resources/brew/stories/test.zip).
 | A verb, a name, a preposition and another name | `unlock door with key`, `give hammer to imp` |
 | `take` or `drop`, with `all` or `everything`   | `take all`, `drop everything`                |
 | `put` or `take`, with what contains the thing  | `put lamp in chest`, `take lamp from chest`  |
+| A number before what can be counted            | `take 5 coins`, `give 5 coins to merchant`   |
 
 - The directions are `north`, `northeast`, `east`, `southeast`, `south`, `southwest`, `west`, `northwest`, `up` and
   `down`, or `n`, `ne`, `e`, `se`, `s`, `sw`, `w`, `nw`, `u` and `d`.
@@ -53,6 +54,8 @@ A story to try is [test.zip](resources/brew/stories/test.zip).
   `go` (`walk`, `run`, `move`) and `fly`. Each story adds its own verbs.
 - `take lamp` also takes the lamp from an open chest, and `drop` and `put` also work with what is in a bag that you carry. To
   put a thing somewhere you must have it.
+- `take coins` takes all those which are here, and `take coin` only one. With `drop coins`, `put` and `give` the game asks how many:
+  answer with a number, or with `all`.
 - Upper and lower case are the same: `Take Key` works like `take key`.
 - Words such as `the`, `a` and `please` are ignored.
 - `it`, or `them`, is the last thing, character or place which a command was about: `examine key`, and then `take it`.
@@ -280,7 +283,7 @@ complement…", "New verb, 1 complement…" and "New verb, 2 complements…" are
   because they would not happen any more. Two names can have the same synonym: add it to each of them, or add both names
   in its form. For example, if `hammer` is a synonym of both `big hammer` and `small hammer`, the game asks which one
   the player means, but only when both are there. In the builder it is one word. A verb can be a synonym of only one.
-- **Name of** says if a name is of a location, a thing or a character: it can be of more than one. The names of the entities are
+- **Name of** says if a name is of a location, a thing, a character or a variable which can be taken: it can be of more than one. The names of the entities are
   already marked. For a synonym, choose among those of the original word.
 - The **complement position** is where the first name must be: in the inventory, as for `drop`, or in the location, as for
   `take`. The **supplement position** is the same for the second name.
@@ -346,7 +349,7 @@ with the initial value, which is 0 if you do not choose another one.
   empty end of a range means no limit. A value without words shows its number.
 - **List it in the inventory**: write "Text in the inventory" in the form of the variable, such as `{money} gold coins`. The
   command `inventory` lists it after the things: "You currently own: a lamp, 15 gold coins." You can hide it when the value is 0.
-  It is only a text, so the player cannot drop it, give it or examine it: `drop coins` does not work.
+  It is only a text, unless the player can [take and drop it](#amounts-which-can-be-taken).
 - **Always show it**: the panel of the story has the three texts of the status line, which the player always sees above the
   picture: on the left, in the center and on the right. For example, `Score: {score}/100`. "Insert variable" writes a name at the
   cursor. If the texts are all empty, there is no status line.
@@ -357,6 +360,33 @@ second one, choose "Add with same conditions": the form shows them together. Wri
 "Edit conditions" changes the conditions of all of them at once.
 
 The form of a variable shows what uses it. A variable which is used by a consequence cannot be deleted. The values are in the saved games.
+
+### Amounts which can be taken
+
+Choose "The player can take and drop it" in the form of a variable, such as `money`, and write what the player types: `coins`, and
+`coin` for only one. To add synonyms, open the word `coins`. Then these commands work, without consequences:
+
+- `take 5 coins`, `take coins from chest`, `drop 5 coins`, `put 5 coins in chest`, and also `take all` and `drop all`
+- the value is what the main character carries. "Add amount in a location" says how many there are elsewhere at the beginning, also
+  in the inventory of a character or in a container, such as `chest contents`
+- "Text in the inventory", such as `{money} gold coins`, describes the amount in each place: "You see: a lamp, 5 gold coins." You
+  can write another text for only one: `a gold coin`
+
+What is in a carried purse is not in the value, so the conditions on the variable do not count it until the player takes it out.
+
+To accept `give 5 coins to merchant`, add a consequence to a status of the merchant, and choose "give" under "... a variable to
+this". Without one, the game answers "You can't do that." and the coins stay where they are. "Add condition on the amount" sets a
+price: with "amount received at least 5", and "It costs 5 coins." as "Otherwise, answer", fewer coins are refused. The coins go to
+the inventory of the merchant, all of them: the change, if any, is for another consequence. The player cannot take them back.
+
+A container can have the same consequences with `put`, such as a slot machine with `put coin in slot`. Without one, it just contains
+the coins.
+
+A consequence can also change the amount in a place: choose it under "Where". It never goes below 0, and that place cannot be
+deleted. `take` and `drop` have no consequences for a variable.
+
+An older story gets the verb `give` with its first variable of this kind, unless it uses that word for something else: the form of
+the variable says so. `give` with a thing does only what its consequences say, as any other verb.
 
 ### Automatic variables
 

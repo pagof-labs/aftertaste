@@ -8,11 +8,16 @@
 const { i18n } = require("../../../../core/i18n");
 const { Character } = require("../../adb/entities/character");
 const { Location } = require("../../adb/entities/location");
+const { findAmountsIn, getAmount } = require("../../adb/amounts");
 const { ACCESS, isInside } = require("../../adb/containers");
 const { Thing } = require("../../adb/entities/thing");
 const { Word, WordEntityType, WordPosition, WordType } = require("../../adb/entities/word");
 const { KINDS, hasKind } = require("../../adb/word-kinds");
+const { Variable } = require("../../adb/entities/variable");
 const knowledge = require("./knowledge");
+
+/** The quantity of a name which means all that there is */
+const ALL = "all";
 
 const lower = (text) => text.toLowerCase();
 const isSame = (entity, other) => entity.constructor === other.constructor && entity.id === other.id;
@@ -34,11 +39,12 @@ const guessKind = (text) => {
 
 /**
  * A name in a sentence. If `chosen` is not null, it can only mean that entity. `entityType` is the kind of the entity, and
- * only a guess until it is found: see getReplyName
+ * only a guess until it is found: see getReplyName. `quantity` is how many the player wants: a number, ALL, or null if it was not
+ * typed. `fromId` is the only location where a variable is taken from, or null
  */
 function createName(word, chosen = null) {
   const entityType = chosen ? kindOf(chosen) : guessKind(word.text);
-  return Object.assign(Object.create(word), { chosen, entityType });
+  return Object.assign(Object.create(word), { chosen, entityType, quantity: null, fromId: null });
 }
 
 /** An ambiguous name, without a canonical word, as old stories have instead of a synonym of two names: those which end with it */
@@ -70,6 +76,13 @@ const createNameable = (entity, place) => ({
   ...place,
 });
 
+/** The variables of which there is something in a location. `amounts` has where, because the same one can be in many places */
+const createAmounts = (locationId, place) =>
+  findAmountsIn(locationId).map((variable) => {
+    const nameable = createNameable(variable, place);
+    return { ...nameable, amounts: [{ ...nameable, locationId, amount: getAmount(variable, locationId) }] };
+  });
+
 /** A thing, followed by its visible contents, also those inside other containers */
 function withContents(thing, place = {}) {
   const nameable = createNameable(thing, place);
@@ -77,7 +90,11 @@ function withContents(thing, place = {}) {
     isCarried: nameable.isCarried,
     isReachable: nameable.isReachable && thing.getContentsAccess() === ACCESS.reachable,
   };
-  return [nameable, ...thing.findVisibleContents().flatMap((other) => withContents(other, contentsPlace))];
+  return [
+    nameable,
+    ...thing.findVisibleContents().flatMap((other) => withContents(other, contentsPlace)),
+    ...(thing.showsContents() ? createAmounts(thing.ContentsId, contentsPlace) : []),
+  ];
 }
 
 /**
@@ -91,7 +108,9 @@ function findNameable(subject) {
   const inInventory = Thing.findAllByWhere({ LocationId: subject.getInventory().id, visible: true });
   const characters = Character.findAllByWhere({ LocationId: subject.LocationId, visible: true });
   return [
+    ...createAmounts(subject.LocationId),
     ...inLocation.flatMap((entity) => withContents(entity)),
+    ...createAmounts(subject.InventoryId, { isInInventory: true, isCarried: true }),
     ...inInventory.flatMap((entity) => withContents(entity, { isInInventory: true, isCarried: true })),
     ...characters.map((entity) => createNameable(entity)),
   ];
@@ -113,6 +132,23 @@ function match(name, nameable) {
   return nameable.filter(
     ({ entity }) => isNameOf(name, entity) || (isAmbiguous && isEndOf(entity.constructor.getCanonicalName(entity))),
   );
+}
+
+/** The same variable in many places is only one candidate, which has all of them. The reachable ones come first */
+function mergeAmounts(candidates) {
+  const merged = [];
+  for (const candidate of candidates) {
+    const isVariable = candidate.entity instanceof Variable;
+    const index = isVariable ? merged.findIndex(({ entity }) => entity === candidate.entity) : -1;
+    if (index < 0) {
+      merged.push(candidate);
+      continue;
+    }
+    const found = merged[index];
+    const first = !found.isReachable && candidate.isReachable ? candidate : found;
+    merged[index] = { ...first, amounts: [...found.amounts, ...candidate.amounts] };
+  }
+  return merged;
 }
 
 /** Adds to the candidates how the game calls them in a question. Those which cannot be told apart become only one */
@@ -137,24 +173,29 @@ function addLabels(candidates) {
 function findCandidates(name, subject, position, container = null) {
   const things = container ? Thing.findAll() : [];
   const nameable = findNameable(subject).filter(
-    ({ entity }) => !container || (entity instanceof Thing && isInside(entity.LocationId, container, things)),
+    ({ entity, amounts }) => {
+      if (!container) return true;
+      const locationId = entity instanceof Thing ? entity.LocationId : amounts?.[0].locationId;
+      return Boolean(locationId) && isInside(locationId, container, things);
+    },
   );
   const location = container ? null : subject.getLocation();
   if (name.chosen) {
     if (location && isSame(name.chosen, location)) return [createNameable(location)];
-    return nameable.filter(({ entity }) => isSame(entity, name.chosen));
   }
 
-  const matching = match(name, nameable);
+  const matching = name.chosen
+    ? nameable.filter(({ entity }) => isSame(entity, name.chosen))
+    : match(name, nameable);
   // what is in a carried bag can be dropped, and also taken out of it
   const isInPosition = ({ isInInventory, isCarried }) =>
     !position || (position === WordPosition.inventory ? isCarried : !isInInventory);
   // the wrong position is an error, but it must be about the right thing
   const inPosition = matching.filter(isInPosition);
-  const found = inPosition.length > 0 ? inPosition : matching;
+  const found = mergeAmounts(inPosition.length > 0 ? inPosition : matching);
   if (found.length > 0) return found.length > 1 ? addLabels(found) : found;
 
-  return location && isNameOf(name, location) ? [createNameable(location)] : [];
+  return location && !name.chosen && isNameOf(name, location) ? [createNameable(location)] : [];
 }
 
 /** The name to use in the replies: what the player typed, unless it can mean something else too */
@@ -214,6 +255,7 @@ function findAnswers({ candidates }, answer) {
 }
 
 module.exports = {
+  ALL,
   findNameable,
   createName,
   createNameOf,

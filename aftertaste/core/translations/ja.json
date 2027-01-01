@@ -109,5 +109,11 @@
   "nothing_to_take": "ここには取れるものがありません。",
   "nothing_to_drop": "手放せるものを持っていません。",
   "not_with_all": "全部まとめてできるのは、取ることと手放すことだけです。",
-  "which_object": "何を？"
+  "which_object": "何を？",
+  "you_take_amount": "{0}を手に入れました。",
+  "you_drop_amount": "{0}を手放しました。",
+  "not_that_many": "そんなにたくさんありません。",
+  "not_that_many_owned": "そんなにたくさん持っていません。",
+  "how_many": "いくつ？",
+  "cannot_count": "{0}は数えられません。"
 }

@@ -1,4 +1,6 @@
 const { i18n } = require("../../../../../../core/i18n");
+const { Variable } = require("../../../../adb/entities/variable");
+const { describeMoved, moveFrom, resolveAmount } = require("../amount");
 const { OneActionDo } = require("./base/one-action-do");
 
 class OneActionTake extends OneActionDo {
@@ -7,6 +9,7 @@ class OneActionTake extends OneActionDo {
   }
 
   executeMain() {
+    if (this.complement instanceof Variable) return this.executeAmount();
     if (!this.complement.takeable) {
       return this.buildResults({ feedback: this.cantDoThat() });
     }
@@ -19,6 +22,14 @@ class OneActionTake extends OneActionDo {
     this.mergeFeedbacks(results);
 
     return results;
+  }
+
+  executeAmount() {
+    const { amount, sources, results } = resolveAmount(this, { isTaking: true });
+    if (results) return results;
+    moveFrom(this.complement, sources, this.subject.InventoryId, amount);
+    this.doable = true;
+    return this.buildResults({ success: true, feedback: i18n.__("you_take_amount", describeMoved(this.complement, amount)) });
   }
 
   executeVerb() {

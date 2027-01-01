@@ -1,4 +1,5 @@
 const changeCase = require("change-case-commonjs");
+const { describeAmountsIn } = require("./amounts");
 const { Character } = require("./entities/character");
 const { CharacterCharacterOnCharacter } = require("./entities/character-character-on-character");
 const { CharacterCharacterOnLocation } = require("./entities/character-character-on-location");
@@ -34,7 +35,7 @@ const { ThingStatusPossibility } = require("./entities/thing-status-possibility"
 const { Variable } = require("./entities/variable");
 const { variableConsequences } = require("./entities/variable-consequences");
 const { Word } = require("./entities/word");
-const { zeroActionConsequences } = require("./entities/zero-action-consequences");
+const { receiveConsequences, zeroActionConsequences } = require("./entities/zero-action-consequences");
 const story = require("../game/story");
 const { i18n } = require("../../../core/i18n");
 const { mainLog } = require("../utils/log");
@@ -75,6 +76,7 @@ const entities = {
   Variable: Variable,
   Word: Word,
   ...zeroActionConsequences,
+  ...receiveConsequences,
   ...variableConsequences,
 };
 
@@ -113,8 +115,9 @@ Location.prototype.getDescription = function () {
     }
   }
   let thingsHere = Thing.findAllByLocation(this, true, true);
-  if (thingsHere.length > 0) {
-    builder += "\n" + i18n.__("you_see", Thing.describeList(thingsHere)) + i18n.__("_fullstop");
+  const amountsHere = describeAmountsIn(this.id);
+  if (thingsHere.length > 0 || amountsHere.length > 0) {
+    builder += "\n" + i18n.__("you_see", Thing.describeList(thingsHere, amountsHere)) + i18n.__("_fullstop");
   }
   // also of the things which cannot be taken, which are only in the description
   for (const line of Thing.describeContents(Thing.findAllByLocation(this, true))) builder += "\n" + line;

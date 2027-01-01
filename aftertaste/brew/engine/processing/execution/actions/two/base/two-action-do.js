@@ -12,6 +12,7 @@ const { ThingCharacterOnThing } = require("../../../../../adb/entities/thing-cha
 const { ThingThingOnCharacter } = require("../../../../../adb/entities/thing-thing-on-character");
 const { ThingThingOnLocation } = require("../../../../../adb/entities/thing-thing-on-location");
 const { ThingThingOnThing } = require("../../../../../adb/entities/thing-thing-on-thing");
+const { Variable } = require("../../../../../adb/entities/variable");
 const { variableConsequences } = require("../../../../../adb/entities/variable-consequences");
 const { WordEntityType } = require("../../../../../adb/entities/word");
 const story = require("../../../../../game/story");
@@ -53,7 +54,7 @@ class TwoActionEntityMap {
   };
 
   static get(complementType, supplementType) {
-    return this.entityMap[complementType][supplementType];
+    return this.entityMap[complementType]?.[supplementType];
   }
 }
 
@@ -72,6 +73,10 @@ class TwoActionDo extends TwoActionExecutor {
   }
 
   executeMain() {
+    // a variable has no statuses: only "put" and "give" can do something with it
+    if ([this.complement, this.supplement].some((entity) => entity instanceof Variable)) {
+      return this.buildResults({ success: false, feedback: this.cantDoThat() });
+    }
     let verbCanonical = this.verb.getCanonical();
     let prepositionCanonical = this.preposition.getCanonical();
     let supplementStatus = this.supplement.getStatus();

@@ -17,7 +17,7 @@ export const isEmptyQuery = (query) => getWords(query).length === 0;
 
 /**
  * The verbs and the texts of the consequences and of the possibilities, and the names of the variables which the
- * consequences change or have in their conditions, with the status which has them
+ * consequences change, receive or have in their conditions, with the status which has them
  * @param {(type: string) => Object[] | undefined} getRows - Returns the rows of a type of entity
  * @returns {{ kind: string, statusId: number, text: string }[]}
  */
@@ -39,6 +39,7 @@ export function getStatusTexts(getRows) {
           wordTexts.get(row.ActionId),
           ...fields.map((field) => row[field]),
           variableNames.get(row.VariableId),
+          variableNames.get(row.GivenVariableId),
           ...getConditionVariables(row),
         ]
           .filter(Boolean)
@@ -115,8 +116,8 @@ export function searchEntities(
     });
   };
 
-  const variableTexts = [...variables, ...automaticVariables].flatMap(({ id, words, inventoryText }) =>
-    [...(words ?? []).map(({ text }) => text), inventoryText].map((text) => ({ VariableId: id, text })),
+  const variableTexts = [...variables, ...automaticVariables].flatMap(({ id, words, ...texts }) =>
+    [...(words ?? []).map(({ text }) => text), texts.inventoryText, texts.itemName, texts.itemSingular, texts.oneText].map((text) => ({ VariableId: id, text })),
   );
   const hiddenIds = getHiddenLocationIds(characters, things);
   const searchedLocations = withInventories ? locations : locations.filter(({ id }) => !hiddenIds.has(id));

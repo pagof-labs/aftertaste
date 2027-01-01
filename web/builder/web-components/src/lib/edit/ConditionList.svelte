@@ -9,12 +9,13 @@ import VariableFields from "./VariableFields.svelte";
 let {
   id,
   conditions = [], // the incomplete ones have null for what is missing
+  hasGiven = false, // whether the consequence is about an amount which is received
   onChange = (conditions) => {}
 } = $props();
 
 const update = (index, data) =>
   onChange(conditions.map((condition, i) => (i === index ? { ...condition, ...data } : condition)));
-const isOnNumber = ({ type }) => ["variable", "turns", "chance"].includes(type);
+const isOnNumber = ({ type }) => ["variable", "turns", "chance", "given"].includes(type);
 const isRandom = ({ type, value }) => type === "random" || parseRandom(value) !== null;
 const addOnVariable = () => {
   // another condition is often the other end of a range
@@ -26,7 +27,7 @@ const addOnVariable = () => {
 // The type of a condition on an automatic variable is its name, and a random number is chosen in the same list
 const isAutomatic = ({ type }) => type !== "variable";
 const getSelectableNames = (condition) => {
-  const names = [...getAutomaticNames(), "random"];
+  const names = [...getAutomaticNames(), ...(hasGiven ? ["given"] : []), "random"];
   return isAutomatic(condition) && !names.includes(condition.type) ? [...names, condition.type] : names;
 };
 
@@ -48,6 +49,7 @@ const changeVariable = (index, { automatic, ...data }) => {
   };
   onChange(conditions.map((other, i) => (i === index ? condition : other)));
 };
+const addOnGiven = () => onChange([...conditions, { type: "given", operator: ">=", value: null }]);
 const addOnThing = () => onChange([...conditions, { type: "thing", ThingId: null, operator: "in", LocationId: null }]);
 </script>
 
@@ -88,6 +90,9 @@ const addOnThing = () => onChange([...conditions, { type: "thing", ThingId: null
       </div>
     </div>
   {/each}
+  {#if hasGiven}
+    <button type="button" class="btn btn-sm btn-outline-primary mb-2 me-1" onclick={addOnGiven}>Add condition on the amount</button>
+  {/if}
   <button type="button" class="btn btn-sm btn-outline-primary mb-2 me-1" onclick={addOnVariable}>Add condition on a variable</button>
   <button type="button" class="btn btn-sm btn-outline-primary mb-2" onclick={addOnThing}>Add condition on a thing</button>
   {#if conditions.length === 1 && isOnNumber(conditions[0])}

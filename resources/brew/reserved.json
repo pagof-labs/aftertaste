@@ -83,7 +83,8 @@
       { "text": "drop", "complement": "inventory" }
     ],
     "twoActions": [
-      { "text": "put", "complement": "inventory" }
+      { "text": "put", "complement": "inventory" },
+      { "text": "give", "complement": "inventory" }
     ]
   },
   "japanese": {
@@ -114,7 +115,8 @@
       { "of": "close", "synonyms": ["閉める", "閉めて", "しめる", "しめて", "閉じる", "閉じて", "とじる", "とじて"] },
       { "of": "take", "synonyms": ["取る", "取って", "とる", "とって", "拾う", "拾って", "ひろう", "ひろって"] },
       { "of": "drop", "synonyms": ["捨てる", "捨てて", "すてる", "すてて", "落とす", "落として", "おとす", "おとして"] },
-      { "of": "put", "synonyms": ["入れる", "入れて", "いれる", "いれて", "置く", "置いて", "おく", "おいて"] }
+      { "of": "put", "synonyms": ["入れる", "入れて", "いれる", "いれて", "置く", "置いて", "おく", "おいて"] },
+      { "of": "give", "synonyms": ["あげる", "あげて", "渡す", "渡して", "わたす", "わたして"] }
     ],
     "particles": [
       { "text": "を" },

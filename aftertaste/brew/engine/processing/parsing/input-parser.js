@@ -10,7 +10,7 @@ const { MessageExecutor } = require("../execution/base/message-executor");
 const story = require("../../game/story");
 const conversation = require("./conversation");
 const knowledge = require("./knowledge");
-const { createName, createSpecialName, findAnswers, findNameable } = require("./names");
+const { ALL, createName, createSpecialName, findAnswers, findNameable } = require("./names");
 const { getUnknownWordsMessage } = require("./unknown-words");
 const { OBJECT_PARTICLE, WordMap } = require("./word-mapping");
 
@@ -194,6 +194,9 @@ class JapaneseTokenizer {
 // 箱から: see one-action-from-take.js
 const SOURCE_PARTICLE = "から";
 
+// 5枚, and also in 5枚のコイン: what follows a number, which the game ignores
+const COUNTER = /^[枚個本つ匹冊円杯]?の?$/;
+
 /** Words with a meaning of their own, unless the story has a word with the same text. In lower case */
 const SPECIAL_WORDS = {
   [ParseLocale.ASCII]: { again: ["again", "g"], all: ["all", "everything"], it: ["it", "them"], one: ["one"] },
@@ -212,6 +215,11 @@ const ANSWER_START = /^i\s+(mean|meant)\s+/i;
 const isSpecial = (kind, text) =>
   i18n._p_(SPECIAL_WORDS)[kind].includes(text.normalize("NFKC").trim().toLowerCase()) &&
   Word.findByTokens(text) == null;
+
+const isQuantity = (word) => word?.type == WordType.number || Boolean(word?.isAll);
+const toQuantity = (word) => (word.isAll ? ALL : Number.parseInt(word.text));
+const isNameOrIt = (word) => word != null && (word.type == WordType.name || Boolean(word.isIt));
+const withQuantity = (name, quantity = null) => Object.assign(name, { quantity });
 
 module.exports = class InputParser {
   static tokenizer = {
@@ -232,6 +240,13 @@ module.exports = class InputParser {
     const executor = InputParser._parseCommand(terminal, str);
     // a command comes before an answer: "north" is a direction, even if one of the things is the north door
     const isCommand = executor instanceof DispatchExecutor || executor instanceof AllActionExecutor;
+    if (question?.isAmount && !isCommand) {
+      const quantity = InputParser._getQuantity(str);
+      if (quantity) {
+        question.name.quantity = quantity;
+        return question.executor;
+      }
+    }
     const answers = question && !isCommand ? findAnswers(question, InputParser._getAnswer(str)) : [];
     if (answers.length === 0) {
       if (isCommand) conversation.lastExecutor = executor;
@@ -240,6 +255,14 @@ module.exports = class InputParser {
     // if the answer is not enough, the same question is asked again
     if (answers.length === 1) question.name.chosen = answers[0].entity;
     return question.executor;
+  }
+
+  /** The answer to "how many?": a number, ALL, or null */
+  static _getQuantity(str) {
+    const text = str.normalize("NFKC").trim();
+    if (isSpecial("all", text.replace(/を$/, ""))) return ALL;
+    if (isSpecial("one", text)) return 1;
+    return Number.parseInt(/\d+/.exec(text)?.[0]) || null;
   }
 
   /** What is left of the answer to a question without the ignored words */
@@ -265,6 +288,7 @@ module.exports = class InputParser {
     if (results.sequence.length == 0) results = tokenizer.tokenize(str.toLowerCase(), isKnown);
 
     let words = InputParser._resolveNames(results.sequence);
+    words = i18n.isJapanese ? InputParser._addJapaneseQuantity(words) : InputParser._addQuantity(words);
     if (i18n.isJapanese) {
       words = InputParser._addVerb(words);
       if (InputParser._isWithoutObject(words)) return new AskObjectExecutor(terminal, words[2], words.slice(0, 2));
@@ -281,12 +305,39 @@ module.exports = class InputParser {
     if (words.some(({ isIt }) => isIt)) {
       const { referent } = conversation;
       if (!referent) return new MessageExecutor(terminal, "unknown_referent", words.find(({ isIt }) => isIt).text);
-      words = words.map((word) => (word.isIt ? createName(referent.name, referent.entity) : word));
+      words = words.map((word) => (word.isIt ? withQuantity(createName(referent.name, referent.entity), word.quantity) : word));
     }
     const ambiguousWord = words.find((word) => !word.isAll && word.getCanonical() == null);
     if (ambiguousWord) return executorFactory.getAmbiguousTokenExecutor(terminal, ambiguousWord.text);
     if (words.some(({ isAll }) => isAll)) return InputParser._parseAll(terminal, words);
     return executorFactory.get(terminal, new WordMap(words), results.toBeConfirmed);
+  }
+
+  /** "5 coins" and "all coins" become only one name, with its quantity */
+  static _addQuantity(words) {
+    // a command has numbers of its own
+    if (words[0]?.type == WordType.command) return words;
+    return words.flatMap((word, i) => {
+      if (isQuantity(word) && isNameOrIt(words[i + 1])) return [];
+      return isNameOrIt(word) && isQuantity(words[i - 1]) ? [withQuantity(word, toQuantity(words[i - 1]))] : [word];
+    });
+  }
+
+  /** The same for コインを5枚取る, 5枚のコインを取る and コインを全部取る: the quantity can also be between を and the verb */
+  static _addJapaneseQuantity(words) {
+    if (words[0]?.type == WordType.command) return words;
+    const result = [...words];
+    for (let i = result.length - 1; i >= 0; i--) {
+      if (!isQuantity(result[i])) continue;
+      const isCounter = result[i + 1]?.isUnknown && COUNTER.test(result[i + 1].text);
+      const length = isCounter ? 2 : 1;
+      const isAfter = result[i - 1]?.text == OBJECT_PARTICLE && isNameOrIt(result[i - 2]);
+      const index = isNameOrIt(result[i + length]) ? i + length : isAfter ? i - 2 : -1;
+      if (index < 0) continue;
+      result[index] = withQuantity(result[index], toQuantity(result[i]));
+      result.splice(i, length);
+    }
+    return result;
   }
 
   /** Replaces the names with those of names.js, and marks the special words */

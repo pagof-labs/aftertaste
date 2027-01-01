@@ -100,7 +100,7 @@ The "Reserved words" panel of the builder (`ReservedWordsModal.svelte`, with its
 
 - The name of a location, a thing or a character is exactly what the player types, and is unique within its type. Use `normalizeName` and `isSameName` (`brew/engine/utils/entity-names.js`): dots become spaces. Never add the location to a name, remove it or suggest it: if a name is taken, the author chooses another one.
 - An inventory is a location recognized by `Character.InventoryId`, never by its name (`nix inventory`).
-- A word has the flags `isLocation`, `isThing` and `isCharacter`: one word can name entities of different types, so never create two canonical words with the same text. Read them with `brew/engine/adb/word-kinds.js`, which the engine and the page share. The hooks of `entity-types.js` set those of the names when an entity is created, renamed or deleted; a synonym can only have those of its canonical word.
+- A word has the flags `isLocation`, `isThing`, `isCharacter` and `isVariable`: one word can name entities of different types, so never create two canonical words with the same text. Read them with `brew/engine/adb/word-kinds.js`, which the engine and the page share. The hooks of `entity-types.js` set those of the names when an entity is created, renamed or deleted; a synonym can only have those of its canonical word.
 - A synonym of two names is one row for each of them, with the same text. The builder shows them as one word: use `getWordRows`
   and `mergeWordRows` (`lib/utils.js`), and change or delete all the rows together.
 
@@ -139,8 +139,16 @@ The statuses inherit from the one labelled `initial` of the same entity: directi
   with the same name, which only older stories have, comes first.
 - `score` and `max_score` are rows of `Variable` which every story has: `AdbLoader` adds the missing ones. They cannot be renamed
   or deleted, and can have any value, words and notes.
-- `Variable.inventoryText` is what `inventory` lists after the things, unless `hiddenIfZero` and the value is 0. It is only a
-  text, never a thing: the other commands and `Thing.findAllCarried` ignore it.
+- `Variable.inventoryText` is what `inventory` lists after the things, unless `hiddenIfZero` and the value is 0.
+  `Thing.findAllCarried` ignores the variables.
+- A variable with an `itemName` can be taken and dropped. Its amounts are in `Variable.amounts`, by location id, except what the main
+  character carries, which is `value`: never read or change them, use `brew/engine/adb/amounts.js`. Replace `amounts`, never change it.
+- In `names.js` such a variable is one candidate, with all its places in `amounts`, and `quantity` of a name is the number which
+  the player typed. `actions/amount.js` decides how many are moved and from where, or asks it.
+- `receive-character-on-*` and `receive-thing-on-*` are the consequences of `give` and `put` when an amount is received. Their owner is
+  the receiver, and `GivenVariableId` is a part of the key for the inheritance. Only they can have the condition `given`.
+- `LocationId` of a consequence on a variable is where its amount changes, and null is the value. So it is never set to null when the
+  location is deleted: `checkNoConditionOn` refuses it.
 - A random number is kept as the author writes it, e.g. `"random(1, 6)"`, also in the `value` of a condition or of a change: check
   it with `isNumberValid` and read it with `readNumber` (`brew/engine/utils/random-numbers.js`), which rolls each time.
   `story.chance` is rolled once for each command, by `executeInput`. To know if a text has changed compare `fillStableValues`.
@@ -188,7 +196,7 @@ What can be saved is in the table `core/ui/ipc-handlers/entities/entity-types.js
 
 To make a new entity type editable, add it to that table: this also loads it into `dataMap`. Types are in kebab-case: `thing-status` is the `ThingStatus` entity.
 
-The 36 consequence types come from `brew/engine/adb/consequence-types.js`, which drives their part of the table (`ownerColumn` is the column with the status which has the consequence); `EditStatusConsequencesForm.svelte` edits all of them. Their `afterVisibility` has three values: `true`, `false` (becomes invisible) and `null` (no change).
+The 44 consequence types come from `brew/engine/adb/consequence-types.js`, which drives their part of the table (`ownerColumn` is the column with the status which has the consequence); `EditStatusConsequencesForm.svelte` edits all of them. Their `afterVisibility` has three values: `true`, `false` (becomes invisible) and `null` (no change).
 
 ### Live mode and game scripts
 

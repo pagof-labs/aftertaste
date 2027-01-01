@@ -9,6 +9,19 @@ class ADBZeroActionConsequenceEntityDecorator {
   }
 }
 
+/** What something does when it receives an amount of a variable */
+class ADBReceiveConsequenceEntityDecorator {
+  static decorate(EntityClass, table, definition) {
+    EntityClass.findAllByParts = function (action, status, variable) {
+      return EntityClass.findAllByWhere({
+        ActionId: action.id,
+        StatusId: status.id,
+        GivenVariableId: variable.id,
+      });
+    };
+  }
+}
+
 class ADBOneActionConsequenceEntityDecorator {
   static decorate(EntityClass, table, definition) {
     EntityClass.findAllByParts = function (action, complementStatus) {
@@ -34,5 +47,6 @@ class ADBTwoActionConsequenceEntityDecorator {
 }
 
 exports.ADBZeroActionConsequenceEntityDecorator = ADBZeroActionConsequenceEntityDecorator;
+exports.ADBReceiveConsequenceEntityDecorator = ADBReceiveConsequenceEntityDecorator;
 exports.ADBOneActionConsequenceEntityDecorator = ADBOneActionConsequenceEntityDecorator;
 exports.ADBTwoActionConsequenceEntityDecorator = ADBTwoActionConsequenceEntityDecorator;

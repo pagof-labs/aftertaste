@@ -5,8 +5,8 @@ import { dataMap } from "../../../../core/db/data-map.svelte.js";
 
 export const isSameText = (a, b) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
 
-/** Whether a thing, a location or a character has this name */
-export const isNameOfEntity = (kind, text) => (dataMap.get(kind) ?? []).some(({ name }) => name === text);
+/** Whether a thing, a location or a character has this name. For a variable, it is the one of what can be taken */
+export const isNameOfEntity = (kind, text) => (dataMap.get(kind) ?? []).some(({ name, itemName }) => (kind === "variable" ? itemName : name) === text);
 
 /** Whether a verb is used by some consequences */
 export const hasConsequences = ({ id }) =>

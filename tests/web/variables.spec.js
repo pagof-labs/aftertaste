@@ -697,3 +697,80 @@ test("inventory text: the author writes it, and the inventory lists it", async (
   await game.command("inventory");
   await expect(page.getByText("7 brass tokens.")).toBeVisible();
 });
+
+test("variables: one can be taken, and a character has a consequence when it receives it", async ({ builder, page }, testInfo) => {
+  const { modal } = builder;
+  await builder.edit("tokens", "variable");
+  await field(modal, "The player can take and drop it").check();
+  await expect(builder.saveButton()).toBeDisabled();
+  await field(modal, "What the player types, e.g. coins").fill("tokens");
+  await field(modal, "For only one, e.g. coin").fill("token");
+  await expect(modal.getByText("The text is required")).toBeVisible();
+  await field(modal, "Text in the inventory").fill("{tokens} brass tokens");
+  await field(modal, "Text for only one, e.g. a gold coin").fill("a brass token");
+  await button(modal, "Add amount in a location").click();
+  await expect(builder.saveButton()).toBeDisabled();
+  await field(modal, "Location").selectOption({ label: "start" });
+  await field(modal, "Amount").fill("8");
+  await builder.save();
+
+  await builder.edit("goblin", "character");
+  const actions = await builder.openStatus("initial", "Actions");
+  await button(actions, "Add Consequence").last().click();
+  await field(actions, "Action").selectOption("receive");
+  await expect(field(actions, "Given variable").locator("option:checked")).toHaveText("tokens");
+  await button(actions, "Add condition on the amount").click();
+  const condition = actions.getByRole("group", { name: "only if 1" });
+  await expect(field(condition, "Variable").locator("option:checked")).toHaveText("amount received");
+  await field(condition, "Value").fill("5");
+  await field(actions, "Otherwise, answer").fill("Not enough!");
+  await field(actions, "Target").selectOption({ label: "variable" });
+  await field(actions, "Variable").last().selectOption({ label: "tokens" });
+  await field(actions, "Value").last().fill("2");
+  await field(actions, "Where").selectOption({ label: "start" });
+  await field(actions, "Feedback").fill("The goblin grins.");
+  await button(actions, "Done").click();
+  const expectConsequence = async (scope) => {
+    await expect(scope.getByText("give tokens to this")).toBeVisible();
+    await expect(scope.getByText("only if amount received >= 5")).toBeVisible();
+    await expect(scope.getByText("variable tokens in start: add 2")).toBeVisible();
+  };
+  await expectConsequence(actions);
+  await builder.save();
+
+  const zip = await builder.saveZip(testInfo);
+  await builder.edit("goblin", "character");
+  await expectConsequence(await builder.openStatus("initial", "Actions"));
+  await builder.close();
+
+  const game = new GamePage(page);
+  await game.open();
+  await game.chooseStory(zip);
+  await game.skipIntro();
+  expect(await game.command("take 6 tokens")).toContain("You take 6 brass tokens.");
+  expect(await game.command("give 2 tokens to goblin")).toBe("Not enough!");
+  expect(await game.command("give tokens to goblin")).toContain("How many?");
+  expect(await game.command("5")).toContain("The goblin grins.");
+  expect(await game.command("look")).toContain("4 brass tokens");
+});
+
+test("variables: while debugging, the form shows the amounts of the game", async ({ builder, context }) => {
+  const { page, modal } = builder;
+  await builder.edit("tokens", "variable");
+  await field(modal, "The player can take and drop it").check();
+  await field(modal, "What the player types, e.g. coins").fill("tokens");
+  await field(modal, "Text in the inventory").fill("{tokens} brass tokens");
+  await builder.save();
+  await builder.menu("Story", "Debug");
+  const opening = context.waitForEvent("page");
+  await button(page, "Start debugging").click();
+  const game = new GamePage(await opening);
+  await game.waitForPrompt();
+  expect(await game.command("drop 2 tokens")).toContain("You drop 2 brass tokens.");
+  await builder.openFolders();
+  await builder.edit("tokens", "variable");
+  await expect(field(modal, "Value in the game")).toHaveValue("3");
+  await expect(field(modal, "Location").locator("option:checked")).toHaveText("start");
+  await expect(field(modal, "Amount")).toHaveValue("2");
+  await expect(field(modal, "Amount")).toBeDisabled();
+});

@@ -23,6 +23,7 @@ const WordEntityType = Object.freeze({
   character: "character",
   location: "location",
   thing: "thing",
+  variable: "variable",
 });
 
 const WordPosition = Object.freeze({

@@ -1,6 +1,9 @@
 const { i18n } = require("../../../../../../core/i18n");
 const { ACCESS, isInside } = require("../../../../adb/containers");
 const { Thing } = require("../../../../adb/entities/thing");
+const { Variable } = require("../../../../adb/entities/variable");
+const { resolveAmount } = require("../amount");
+const { receiveAmount } = require("./receive-amount");
 const { TwoActionDo } = require("./base/two-action-do");
 
 /** The particle of 箱に鍵を入れる and of 机に鍵を置く: Japanese does not distinguish "in" and "on" */
@@ -13,7 +16,8 @@ const PLACE_PARTICLE = "に";
 class TwoActionPut extends TwoActionDo {
   /** Whether the names and the preposition ask to move something in a container, open or not */
   isAboutContainer() {
-    if (!(this.complement instanceof Thing) || !(this.supplement instanceof Thing)) return false;
+    const isMovable = this.complement instanceof Thing || this.complement instanceof Variable;
+    if (!isMovable || !(this.supplement instanceof Thing)) return false;
     const preposition = this.preposition.getCanonical().text;
     const { container } = this.supplement;
     return Boolean(container) && [container, PLACE_PARTICLE].includes(preposition);
@@ -40,10 +44,17 @@ class TwoActionPut extends TwoActionDo {
 
   executeMain() {
     if (!this.canMove()) return super.executeMain();
+    if (this.complement instanceof Variable) return this.executeAmount();
     const obstacle = this.getObstacle();
     if (obstacle) return this.buildResults({ feedback: obstacle });
     this.doable = true;
     return super.executeMain();
+  }
+
+  executeAmount() {
+    const { ContentsId } = this.supplement;
+    const { amount, sources, results } = resolveAmount(this, { exceptId: ContentsId });
+    return results ?? receiveAmount(this, { amount, sources, toId: ContentsId });
   }
 
   executeVerb() {

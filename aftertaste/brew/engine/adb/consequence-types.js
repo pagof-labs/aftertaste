@@ -6,6 +6,8 @@
  * - zero-action, e.g. zero-location-on-character: "sleep" in a location affects a character
  * - one-action, e.g. thing-on-location: "open door" affects a location
  * - two-action, e.g. thing-character-on-thing: "give key to goblin" affects a thing
+ * - receive-{owner}-on-{target}, e.g. receive-character-on-thing: "give 5 coins to merchant" affects a thing. The character, or the
+ *   container with "put", has the consequence, because a variable has no statuses. `GivenVariableId` is what it receives
  *
  * `owner` is what has the consequence in its statuses, and `ownerColumn` refers to the status. It is the complement or,
  * for a zero-action, what gives the action to the main character, as for the possibilities.
@@ -58,4 +60,22 @@ for (const owner of OWNERS) {
   }
 }
 
+for (const owner of ACTORS) {
+  for (const target of TARGETS) {
+    consequenceTypes.push(
+      createType(["receive", owner, "on", target], {
+        isZeroAction: false,
+        isReceive: true,
+        owner,
+        ownerColumn: "StatusId",
+        complement: null,
+        supplement: null,
+        target,
+      }),
+    );
+  }
+}
+
+/** The verbs with which something is received, by owner */
+exports.RECEIVE_VERBS = Object.freeze({ thing: "put", character: "give" });
 exports.consequenceTypes = Object.freeze(consequenceTypes);

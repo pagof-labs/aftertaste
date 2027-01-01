@@ -50,7 +50,7 @@ const WORD_TYPES = [
 ];
 
 // What a name can be of
-const KIND_LABELS = { location: "Location", thing: "Thing", character: "Character" };
+const KIND_LABELS = { location: "Location", thing: "Thing", character: "Character", variable: "Variable" };
 
 // WordPosition enum values
 const WORD_POSITIONS = [

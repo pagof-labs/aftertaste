@@ -3,6 +3,7 @@
  *
  * - `fields`: the fields with their default values, used also instead of an empty string
  * - `relations`: relation `name` has the `${name}Id` field, which refers to an entity of `type`
+ *   `isChecked` if the deletion of that entity is refused in another way, instead of changing the relation
  * - `deletable`: whether the builder can delete it
  * - `beforeSave(data, row)`: checks the data and returns them, possibly normalized. `row` is null for a new entity.
  *   It throws if the data are wrong, and must not change anything
@@ -17,12 +18,13 @@
  * about them. After changing a row in any other way call `changed(type, row)`.
  */
 const { getEntityRepo } = require("../../../../brew/engine/adb/aftertaste-adb");
-const { CONTAINER_WORDS, SCORE_WORDS } = require("../../../../brew/engine/archiving/loader/engine-words");
+const { findAmountsIn, getMainInventoryId } = require("../../../../brew/engine/adb/amounts");
+const { AMOUNT_WORDS, CONTAINER_WORDS, SCORE_WORDS } = require("../../../../brew/engine/archiving/loader/engine-words");
 const reservedWords = require("../../../../brew/engine/archiving/loader/reserved-words");
 const { CONTAINERS, isAccess, isInside } = require("../../../../brew/engine/adb/containers");
 const { INITIAL_STATUS, isInitial } = require("../../../../brew/engine/adb/inheritance");
 const { consequenceTypes } = require("../../../../brew/engine/adb/consequence-types");
-const { checkRules, conditionTypes, hasConditionOn, usesVariable } = require("../../../../brew/engine/adb/rule-types");
+const { changesAmountIn, checkRules, conditionTypes, hasConditionOn, usesVariable } = require("../../../../brew/engine/adb/rule-types");
 const { Character } = require("../../../../brew/engine/adb/entities/character");
 const { EntityFolder, normalizePath } = require("../../../../brew/engine/adb/entities/entity-folder");
 const { Location } = require("../../../../brew/engine/adb/entities/location");
@@ -63,11 +65,11 @@ function checkName(kind, data, row) {
   return { ...data, name };
 }
 
-/** Whether a thing, location or character has this name */
+/** Whether a thing, location or character has this name. For a variable, it is the one of what can be taken */
 const isNameOfEntity = (kind, text) =>
   getEntityRepo(kind)
     .findAll()
-    .some(({ name }) => name === text);
+    .some(({ name, itemName }) => (kind === "variable" ? itemName : name) === text);
 
 /** Whether a word names nothing else */
 const isOnlyOfKind = (word, kind) => getKinds(word).every((other) => other === kind);
@@ -133,7 +135,7 @@ function renameNameWord(kind, oldText, newText, context) {
 /** Deletes the entities which cannot exist without a deleted one, and clears the optional relations of the others */
 function removeReferences(type, { row: { id }, save, remove }) {
   for (const [otherType, { relations = [] }] of Object.entries(entityTypes)) {
-    for (const relation of relations.filter((r) => r.type === type)) {
+    for (const relation of relations.filter((r) => r.type === type && !r.isChecked)) {
       const column = `${relation.name}Id`;
       const refers = (other) => other[column] == id;
       if (relation.required) {
@@ -157,7 +159,8 @@ function addFolder({ row, changed }) {
 
 /** Throws if a container has something inside, and says what */
 function checkEmpty({ name, ContentsId }) {
-  const names = ContentsId ? Thing.findAllByField("LocationId", ContentsId).map((other) => `"${other.name}"`) : [];
+  const contents = ContentsId ? [...Thing.findAllByField("LocationId", ContentsId), ...findAmountsIn(ContentsId)] : [];
+  const names = contents.map((other) => `"${other.name}"`);
   if (names.length > 0) throw new Error(`"${name}" is not empty: it contains ${names.join(", ")}`);
 }
 
@@ -258,7 +261,11 @@ const location = {
     if (story.getMainCharacter()?.LocationId == id) throw new Error(`the main character is in "${name}"`);
   },
   afterDelete(context) {
-    const { row, remove } = context;
+    const { row, save, remove } = context;
+    for (const { id, amounts } of Variable.findAll().filter((other) => other.amounts?.[row.id])) {
+      const { [row.id]: _, ...others } = amounts;
+      save("variable", { id, amounts: others });
+    }
     remove("location-x-location", (direction) => direction.ToLocationId == row.id);
     removeReferences("location", context);
     removeNameWord("location", row.name, context);
@@ -409,7 +416,12 @@ function getEffects(target) {
   if (target === "variable") {
     return {
       fields: { operator: null, value: null },
-      relations: [{ name: "Variable", type: "variable", required: true }],
+      relations: [
+        { name: "Variable", type: "variable", required: true },
+        // where the amount changes, or null for the value. Without the location it would mean something else, so a location
+        // which is used cannot be deleted: see checkNoConditionOn
+        { name: "Location", type: "location", isChecked: true },
+      ],
     };
   }
   const isOnLocation = target === "location";
@@ -429,7 +441,7 @@ function getEffects(target) {
   };
 }
 
-function createConsequenceType({ owner, ownerColumn, supplement, target }) {
+function createConsequenceType({ owner, ownerColumn, supplement, target, isReceive }) {
   const effects = getEffects(target);
   return {
     fields: {
@@ -445,6 +457,7 @@ function createConsequenceType({ owner, ownerColumn, supplement, target }) {
     relations: [
       { name: "Action", type: "word", required: true },
       { name: ownerColumn.replace(/Id$/, ""), type: `${owner}-status`, required: true },
+      ...(isReceive ? [{ name: "GivenVariable", type: "variable", required: true }] : []),
       ...effects.relations,
       ...PAGES,
       ...(supplement
@@ -475,10 +488,11 @@ function checkUnused(name, isUser) {
 }
 
 /**
- * Throws if a condition refers to a deleted row. To be called when all the operations are done, because the consequence can be
+ * Throws if a condition refers to a deleted row, or if a consequence changes the amounts in a deleted location. To be called when all the operations are done, because the consequence can be
  * deleted with it, and because a location can be deleted with a thing or a character
  */
-const checkNoConditionOn = (type, { id, name }) => checkUnused(name, (row) => hasConditionOn(row, type, id));
+const checkNoConditionOn = (type, { id, name }) => 
+  checkUnused(name, (row) => hasConditionOn(row, type, id) || (type === "location" && changesAmountIn(row, id)));
 
 // variables //////////////////////////////////////////////////////////////////////////////////////
 
@@ -491,11 +505,79 @@ const TEXT_FIELDS = Object.freeze({
   ...Object.fromEntries(Object.keys(OWNER_COLUMNS).map((kind) => [`${kind}-status-possibility`, ["feedback"]])),
   ...Object.fromEntries(consequenceTypes.map(({ type }) => [type, ["afterText", "otherwiseText"]])),
   text: ["text"],
-  variable: ["inventoryText"],
+  variable: ["inventoryText", "oneText"],
 });
 
+/** The fields of what can be taken and dropped, normalized: see amounts.js. It throws if they are wrong */
+function checkItem(data, row) {
+  const values = { ...row, ...data };
+  const itemName = normalizeName(values.itemName ?? "") || null;
+  const texts = Object.fromEntries(
+    ["inventoryText", "oneText"].filter((field) => data[field] != null).map((field) => {
+      if (typeof data[field] !== "string") throw new Error("each text of a variable must be a text");
+      return [field, data[field].trim()];
+    }),
+  );
+  if (!itemName) return { ...data, ...texts, itemName, itemSingular: null, oneText: null, amounts: null };
+
+  if (isScoreVariable(values.name ?? "")) throw new Error(`"${values.name}" cannot be taken and dropped`);
+  if (!{ ...values, ...texts }.inventoryText) throw new Error("the text in the inventory is missing");
+  const isTaken = Variable.findAll().some((other) => other.id !== row?.id && other.itemName && isSameName(other.itemName, itemName));
+  if (isTaken) throw new Error(`another variable can be taken with the name "${itemName}"`);
+  const singular = normalizeName(values.itemSingular ?? "") || null;
+  const amounts = Object.entries(values.amounts ?? {});
+  for (const [id, amount] of amounts) {
+    if (!Number.isSafeInteger(amount) || amount < 0) throw new Error("the amount in a location must be a whole number, at least 0");
+    if (data.amounts && !Location.findById(Number(id))) throw new Error(`location ${id} not found`);
+  }
+  return {
+    ...data,
+    ...texts,
+    itemName,
+    itemSingular: singular && !isSameName(singular, itemName) ? singular : null,
+    amounts: Object.fromEntries(amounts.filter(([id, amount]) => amount > 0 && Number(id) !== getMainInventoryId())),
+  };
+}
+
+/** The words of what can be taken: the name, and the singular, which is a synonym of it */
+function updateItemWords({ row, before, ...others }) {
+  const context = { row, before, ...others };
+  const kind = "variable";
+  const { itemName, itemSingular } = row;
+  const oldWord = before?.itemName && Word.findNameWord(before.itemName, kind);
+  if (oldWord && before.itemSingular && (before.itemSingular !== itemSingular || !itemName)) {
+    const old = findSynonyms(oldWord, kind).find(({ text }) => text === before.itemSingular);
+    if (old) dropKind(old, kind, context);
+  }
+  if (!itemName) {
+    if (before?.itemName) removeNameWord(kind, before.itemName, context);
+    return;
+  }
+  if (!before?.itemName) {
+    addReservedWords(AMOUNT_WORDS, context);
+    addNameWord(kind, itemName, context);
+  } else if (before.itemName !== itemName) {
+    renameNameWord(kind, before.itemName, itemName, context);
+  }
+  const word = Word.findNameWord(itemName, kind);
+  if (!itemSingular || findSynonyms(word, kind).some(({ text }) => text === itemSingular)) return;
+  const flags = { [KIND_FLAGS[kind]]: true, protected: true };
+  context.save("word", { text: itemSingular, type: WordType.name, CanonicalId: word.id, ...flags });
+}
+
 const variable = {
-  fields: { name: null, value: 0, words: null, inventoryText: null, hiddenIfZero: false, builder_notes: null },
+  fields: {
+    name: null,
+    value: 0,
+    words: null,
+    inventoryText: null,
+    hiddenIfZero: false,
+    itemName: null,
+    itemSingular: null,
+    oneText: null,
+    amounts: null,
+    builder_notes: null,
+  },
   beforeSave(data, row) {
     if (data.value != null && data.value !== "" && !Number.isSafeInteger(data.value)) {
       throw new Error("the value of a variable must be a whole number");
@@ -503,10 +585,7 @@ const variable = {
     const wordsError = getWordsError(data.words);
     if (wordsError) throw new Error(wordsError);
     if (data.words) data = { ...data, words: normalizeWords(data.words) };
-    if (data.inventoryText != null) {
-      if (typeof data.inventoryText !== "string") throw new Error("the inventory text of a variable must be a text");
-      data = { ...data, inventoryText: data.inventoryText.trim() };
-    }
+    data = checkItem(data, row);
     if (row && (data.name === undefined || data.name === row.name)) return data;
     if (row && isScoreVariable(row.name)) throw new Error(`"${row.name}" is a predefined variable: it cannot be renamed`);
     const name = (data.name ?? "").trim();
@@ -517,7 +596,9 @@ const variable = {
     if (isTaken) throw new Error(`a variable named "${name}" already exists`);
     return { ...data, name };
   },
-  afterSave({ row, before, save, changed }) {
+  afterSave(context) {
+    const { row, before, save, changed } = context;
+    updateItemWords(context);
     if (isScoreVariable(row.name)) addReservedWords(SCORE_WORDS, { changed });
     if (!before || before.name === row.name) return;
     for (const [type, fields] of Object.entries(TEXT_FIELDS)) {
@@ -537,6 +618,10 @@ const variable = {
   beforeDelete({ id, name }) {
     if (isScoreVariable(name)) throw new Error(`"${name}" is a predefined variable: it cannot be deleted`);
     checkUnused(name, (row) => usesVariable(row, id));
+  },
+  afterDelete(context) {
+    const { itemName, itemSingular } = context.row;
+    if (itemName) updateItemWords({ ...context, row: { itemName: null }, before: { itemName, itemSingular } });
   },
 };
 

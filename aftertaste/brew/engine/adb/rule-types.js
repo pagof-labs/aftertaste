@@ -15,9 +15,10 @@ const { isNumberValid, parseRandom, readNumber } = require("../utils/random-numb
  * - `operators`: those which `operator` can be, with their names in the builder
  * - `hasValue`: whether it has a `value`, which must be a whole number or a random one
  * - `hasRandom`: whether it has a `random`, which must be a random number
+ * - `isOnlyReceived`: whether only the consequences with a `GivenVariableId` can have it
  * - `test(condition, game)`: whether it is true. `game.getValue(variableId)` returns undefined if there is no such variable, and
  *   so does `game.isThingIn(thingId, locationId)` if there is no such thing. The others are `game.getTurns()`,
- *   `game.getChance()` and `game.getLocationId()`
+ *   `game.getChance()`, `game.getLocationId()` and `game.getGiven()`
  * - `describe(condition)`: for the builder, a list of texts and of entities: `{ type, id }`, shown with their names,
  *   or `{ type: "automatic", name }`
  *
@@ -73,6 +74,15 @@ const conditionTypes = Object.freeze({
     hasRandom: true,
     test: ({ random, operator, value }) => COMPARISONS[operator](readNumber(random), readNumber(value)),
     describe: ({ random, operator, value }) => [`${random} ${operator} ${value}`],
+  },
+  // how much of a variable is received: only the consequences of who receives it can have it
+  given: {
+    relations: [],
+    operators: COMPARISON_LABELS,
+    hasValue: true,
+    isOnlyReceived: true,
+    test: ({ operator, value }, { getGiven }) => COMPARISONS[operator](getGiven(), readNumber(value)),
+    describe: ({ operator, value }) => [`amount received ${operator} ${value}`],
   },
   location: {
     relations: [{ name: "Location", type: "location" }],
@@ -136,6 +146,9 @@ function checkRules(target, row) {
     if (condition?.type && !Object.hasOwn(conditionTypes, condition.type)) {
       throw new Error(`"${condition.type}" is not a condition which this version of Aftertaste knows`);
     }
+    if (conditionTypes[condition?.type]?.isOnlyReceived && !row.GivenVariableId) {
+      throw new Error("only what is received has an amount");
+    }
     if (!isConditionValid(condition)) throw new Error("wrong conditions of a consequence");
   }
   if (target === "variable" && !isOperationValid(row)) throw new Error("wrong change of a variable");
@@ -149,8 +162,11 @@ const hasConditionOn = ({ conditions }, type, id) =>
     ),
   );
 
-/** Whether a consequence changes a variable, or has a condition on it */
-const usesVariable = (row, id) => row.VariableId === id || hasConditionOn(row, "variable", id);
+/** Whether a consequence changes a variable, happens when it is received, or has a condition on it */
+const usesVariable = (row, id) => row.VariableId === id || row.GivenVariableId === id || hasConditionOn(row, "variable", id);
+
+/** Whether a consequence changes how much of a variable there is in a location */
+const changesAmountIn = (row, locationId) => Boolean(row.VariableId) && row.LocationId === locationId;
 
 /** The conditions, with the ids changed by `getId(type, id)` */
 const mapReferences = (conditions, getId) =>
@@ -169,4 +185,5 @@ exports.isOperationValid = isOperationValid;
 exports.checkRules = checkRules;
 exports.hasConditionOn = hasConditionOn;
 exports.usesVariable = usesVariable;
+exports.changesAmountIn = changesAmountIn;
 exports.mapReferences = mapReferences;

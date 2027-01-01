@@ -2,12 +2,14 @@ const { DataTypes } = require("../../../../adb/adb");
 const { ADBEntityDefinition } = require("../../../../adb/adb-entity-definition");
 const {
   ADBOneActionConsequenceEntityDecorator,
+  ADBReceiveConsequenceEntityDecorator,
   ADBTwoActionConsequenceEntityDecorator,
   ADBZeroActionConsequenceEntityDecorator,
 } = require("../abstractions/adb-action-consequence-entity-decorators");
 const { addConditionColumns } = require("../abstractions/adb-condition-columns");
 const { consequenceTypes } = require("../consequence-types");
 const { CharacterStatus } = require("./character-status");
+const { Location } = require("./location");
 const { LocationStatus } = require("./location-status");
 const { TextGroup } = require("./text-group");
 const { ThingStatus } = require("./thing-status");
@@ -16,7 +18,8 @@ const { Word } = require("./word");
 
 const STATUSES = { thing: ThingStatus, location: LocationStatus, character: CharacterStatus };
 
-function getDecorator({ isZeroAction, supplement }) {
+function getDecorator({ isZeroAction, isReceive, supplement }) {
+  if (isReceive) return ADBReceiveConsequenceEntityDecorator;
   if (isZeroAction) return ADBZeroActionConsequenceEntityDecorator;
   return supplement ? ADBTwoActionConsequenceEntityDecorator : ADBOneActionConsequenceEntityDecorator;
 }
@@ -63,7 +66,10 @@ function createEntity(type) {
     Entity.belongsTo(Word, { as: "Preposition" });
     Entity.belongsTo(STATUSES[type.supplement], { as: "SupplementStatus" });
   }
+  if (type.isReceive) Entity.belongsTo(Variable, { as: "GivenVariable" });
   Entity.belongsTo(Variable, { as: "Variable" });
+  // where the amount changes: see amounts.js. Null is the value, which is what the main character carries
+  Entity.belongsTo(Location, { as: "Location" });
   Entity.belongsTo(TextGroup, { as: "Transition" });
   Entity.belongsTo(TextGroup, { as: "Finale" });
 

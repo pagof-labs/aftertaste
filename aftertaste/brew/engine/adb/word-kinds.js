@@ -1,8 +1,14 @@
-// What a word can name: the same one can be the name of a location, of a thing and of a character. Shared by the game and
+// What a word can name: the same one can be the name of a location, of a thing, of a character and of a variable. Shared by the game and
 // the builder
 
 /** The columns of the words, by kind of entity. In the order of the replies about what is not here */
-const KIND_FLAGS = Object.freeze({ thing: "isThing", location: "isLocation", character: "isCharacter" });
+const KIND_FLAGS = Object.freeze({
+  thing: "isThing",
+  location: "isLocation",
+  // what can be taken and dropped: see amounts.js
+  variable: "isVariable",
+  character: "isCharacter",
+});
 
 const KINDS = Object.freeze(Object.keys(KIND_FLAGS));
 

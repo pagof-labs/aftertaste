@@ -1,7 +1,8 @@
 const { i18n } = require("../../../../../../core/i18n");
+const { findAmountsIn, getAmount } = require("../../../../adb/amounts");
 const { Thing } = require("../../../../adb/entities/thing");
 const story = require("../../../../game/story");
-const { createNameOf } = require("../../../parsing/names");
+const { ALL, createNameOf } = require("../../../parsing/names");
 const { Executor } = require("../../base/executor");
 const { OneActionDrop } = require("./one-action-drop");
 const { OneActionTake } = require("./one-action-take");
@@ -11,7 +12,7 @@ const VERBS = {
   drop: { executorClass: OneActionDrop, field: "droppable", nothing: "nothing_to_drop" },
 };
 
-/** "take all" and "drop all": the same as a command for each thing, but it is only one action */
+/** "take all" and "drop all": the same as a command for each thing, and then for the amounts of the variables, but it is only one action */
 class AllActionExecutor extends Executor {
   verb;
 
@@ -31,12 +32,17 @@ class AllActionExecutor extends Executor {
     const locationId = subject.LocationId;
     const fromId = field === "takeable" ? locationId : subject.getInventory().id;
     // the consequences of a thing can move or hide the next ones
-    const isAvailable = (thing) => thing.LocationId === fromId && thing.visible && thing[field];
+    const isAvailable = (entity) =>
+      entity instanceof Thing
+        ? entity.LocationId === fromId && entity.visible && entity[field]
+        : getAmount(entity, fromId) > 0;
 
     const steps = [];
-    for (const thing of Thing.findAll().filter(isAvailable)) {
-      const name = isAvailable(thing) && createNameOf(thing);
+    for (const entity of [...Thing.findAll().filter(isAvailable), ...findAmountsIn(fromId)]) {
+      const name = isAvailable(entity) && createNameOf(entity);
       if (!name) continue;
+      // all the coins which are here, but not those on the table, as for the things
+      if (!(entity instanceof Thing)) Object.assign(name, { quantity: ALL, fromId });
       const wordMap = { getVerb: () => this.verb, getComplement: () => name };
       const results = await new executorClass(this.terminal, wordMap).execute();
       steps.push(results);

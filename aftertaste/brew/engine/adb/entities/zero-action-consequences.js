@@ -1,6 +1,9 @@
 const { DataTypes } = require("../../../../adb/adb");
 const { ADBEntityDefinition } = require("../../../../adb/adb-entity-definition");
-const { ADBZeroActionConsequenceEntityDecorator } = require("../abstractions/adb-action-consequence-entity-decorators");
+const {
+  ADBReceiveConsequenceEntityDecorator,
+  ADBZeroActionConsequenceEntityDecorator,
+} = require("../abstractions/adb-action-consequence-entity-decorators");
 const { addConditionColumns } = require("../abstractions/adb-condition-columns");
 const { consequenceTypes } = require("../consequence-types");
 const { CharacterStatus } = require("./character-status");
@@ -8,13 +11,15 @@ const { Location } = require("./location");
 const { LocationStatus } = require("./location-status");
 const { TextGroup } = require("./text-group");
 const { ThingStatus } = require("./thing-status");
+const { Variable } = require("./variable");
 const { Word } = require("./word");
 
 const STATUSES = { thing: ThingStatus, location: LocationStatus, character: CharacterStatus };
 
 class ZeroActionConsequenceDefinition extends ADBEntityDefinition {
-  constructor({ entityName, target }) {
+  constructor({ entityName, target, isReceive }) {
     super();
+    this.isReceive = isReceive;
     this.entityName = entityName;
     this.target = target;
   }
@@ -38,7 +43,7 @@ class ZeroActionConsequenceDefinition extends ADBEntityDefinition {
   decorators() {
     let decorators = super.decorators();
 
-    decorators.push(ADBZeroActionConsequenceEntityDecorator);
+    decorators.push(this.isReceive ? ADBReceiveConsequenceEntityDecorator : ADBZeroActionConsequenceEntityDecorator);
 
     return decorators;
   }
@@ -49,6 +54,7 @@ function createEntity(type) {
 
   Entity.belongsTo(Word, { as: "Action" });
   Entity.belongsTo(STATUSES[type.owner], { as: "Status" });
+  if (type.isReceive) Entity.belongsTo(Variable, { as: "GivenVariable" });
   Entity.belongsTo(STATUSES[type.target], { as: "BeforeStatus" });
   Entity.belongsTo(STATUSES[type.target], { as: "AfterStatus" });
   if (type.target !== "location") Entity.belongsTo(Location, { as: "ToLocation" });
@@ -58,12 +64,18 @@ function createEntity(type) {
   return Entity;
 }
 
+const createEntities = (isIncluded) =>
+  Object.freeze(
+    Object.fromEntries(
+      consequenceTypes
+        .filter((type) => isIncluded(type) && type.target !== "variable")
+        .map((type) => [type.entityName, createEntity(type)]),
+    ),
+  );
+
 /** The entities of the consequences of the verbs used alone, by name, e.g. ZeroLocationOnCharacter. Those which change a
  * variable are in variable-consequences.js */
-exports.zeroActionConsequences = Object.freeze(
-  Object.fromEntries(
-    consequenceTypes
-      .filter(({ isZeroAction, target }) => isZeroAction && target !== "variable")
-      .map((type) => [type.entityName, createEntity(type)]),
-  ),
-);
+exports.zeroActionConsequences = createEntities(({ isZeroAction }) => isZeroAction);
+
+/** The same for what happens when an amount of a variable is received, e.g. ReceiveCharacterOnThing */
+exports.receiveConsequences = createEntities(({ isReceive }) => isReceive);
