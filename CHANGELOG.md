@@ -6,6 +6,8 @@ are summarized.
 
 ## [Unreleased]
 
+## [2.7.0] - 2027-01-01
+
 ### Added
 
 - Builder: "Add folder", in the menu of "other entities", adds a folder which is not inside another one.
@@ -261,7 +263,8 @@ are summarized.
 
 - First version for the browser: the engine and the game in the browser.
 
-[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.6.1...devel
+[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.7.0...devel
+[2.7.0]: https://github.com/pagof-labs/aftertaste/compare/2.6.1...2.7.0
 [2.6.1]: https://github.com/pagof-labs/aftertaste/compare/2.6.0...2.6.1
 [2.6.0]: https://github.com/pagof-labs/aftertaste/compare/2.5.1...2.6.0
 [2.5.1]: https://github.com/pagof-labs/aftertaste/compare/2.5.0...2.5.1
