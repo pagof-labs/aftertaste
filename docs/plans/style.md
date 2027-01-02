@@ -37,7 +37,8 @@ New `aftertaste/brew/engine/utils/story-style.js`, shared by worker and page, on
   Start 2P. System fonts end with a generic family, for devices without them.
 - `THEME_PARTS`: page, frame, background, statusBackground, statusText, text, description, story (pages of text), highlight, success,
   error, pictureBackground, pictureLines.
-- `THEMES`: Aftertaste (exactly the colours of today), Paper, Green phosphor, Amber, Blue, High contrast.
+- `THEMES`: Aftertaste (exactly the colours of today), Paper, Green phosphor, Amber, Blue, High contrast. Later also Kawaii and Candy Bars,
+  in pastel pink and azure, and Ultraviolet, Grape and Raspberry, light on dark as Blue.
 - `normalizeStyle(value)`: only what is valid and not a default; anything wrong is the same as missing.
 - `resolveStyle(style)`: the full font, all the colours, `isPixelated`.
 
