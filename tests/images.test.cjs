@@ -119,3 +119,26 @@ test("another status inherits an image of any type, unless it has none", async (
   await play("look");
   assert.deepEqual(messages, ["hide"]);
 });
+
+test("a command goes on without the picture if the renderer cannot be loaded", async () => {
+  await playStory();
+  const { importScripts, rasterizeSvg } = globalThis;
+  delete globalThis.rasterizeSvg;
+  globalThis.importScripts = () => {
+    throw new Error("no network");
+  };
+  const { error } = console;
+  const logged = [];
+  console.error = (...args) => logged.push(args.join(" "));
+  try {
+    messages.length = 0;
+    assert.ok((await play("look")).length > 0);
+    assert.deepEqual(messages, ["hide"]);
+  } finally {
+    console.error = error;
+    Object.assign(globalThis, { importScripts, rasterizeSvg });
+  }
+  messages.length = 0;
+  await play("look");
+  assert.equal(messages[0], "canvas");
+});

@@ -13,8 +13,8 @@ const { isDark } = require("../../engine/game/darkness");
 const story = require("../../engine/game/story");
 const { fillValues } = require("../../engine/game/story-texts");
 const knowledge = require("../../engine/processing/parsing/knowledge");
-const { mainLog } = require("../../engine/utils/log");
-const { rasterize } = require("../svg-renderer/renderer");
+const { mainLog, LogLevel } = require("../../engine/utils/log");
+const { loadRenderer } = require("../svg-renderer/load-renderer");
 const { PixelBatch } = require("../svg-renderer/pixel-batch");
 const { findImages } = require("../../engine/utils/file-finders");
 const { mapStatusLine } = require("../../engine/utils/status-line");
@@ -150,6 +150,14 @@ module.exports = class TerminalBase {
       const withDelay = hasPauses() && !this.imgSeen.includes(imgFile.path);
       const { isPixelated, colors } = resolveStyle(story.style);
       if (isPixelated && imgFile.isSvg) {
+        let rasterize;
+        try {
+          rasterize = loadRenderer();
+        } catch (error) {
+          // the game can go on without the picture
+          mainLog(LogLevel.ERROR, "Unable to load the renderer of the SVG images:", error);
+          return this.removeTopImage();
+        }
         sendToWeb("clear-picture-canvas");
         sendToWeb("show-picture-canvas");
         const batch = new PixelBatch((pixels) => sendToWeb("put-picture-canvas-pixels", pixels), withDelay);

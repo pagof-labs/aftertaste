@@ -16,6 +16,7 @@ const COVERAGE = path.join(ROOT, "node_modules/.cache/coverage");
 
 const BUNDLES = {
   main: { entry: "aftertaste/main.js", output: "main-bundle.js" },
+  svg: { entry: "aftertaste/svg-renderer.js", output: "svg-bundle.js" },
   game: { entry: "web/game/app.js", output: "game-bundle.js" },
   builder: { entry: "web/builder/app.js", output: "builder-bundle.js", plugins: [svelte()] },
 };

@@ -6,14 +6,16 @@
 // package-game.js
 
 import path from "node:path";
-import { GAME_FILES } from "../web/common/game-package.js";
+import { getGameFiles } from "../web/common/game-package.js";
 import { createPackage, zipFolder } from "./package-game.js";
 
 const OUTPUT = path.resolve(import.meta.dirname, "../dist/all");
 
-// Besides the bundles. A new file used by the builder must be added here, and one used by the game to GAME_FILES
+const game = getGameFiles(null);
+
+// Besides the bundles. A new file used by the builder must be added here, and one used by the game to game-package.js
 const FILES = [
-  ...GAME_FILES,
+  ...game.files,
   "index.html",
   "builder.html",
   "web/builder/css/app.css",
@@ -22,7 +24,7 @@ const FILES = [
 
 /** @param {string} output - The folder, which is deleted if it exists, with its zip */
 export async function packageAll(output) {
-  createPackage(output, ["main", "game", "builder"], FILES);
+  createPackage(output, [...game.bundles, "builder"], FILES);
   await zipFolder(output);
 }
 

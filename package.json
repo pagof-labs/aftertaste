@@ -12,6 +12,7 @@
         "watch": "node scripts/build.js --watch",
         "build": "node scripts/build.js",
         "build-main": "node scripts/build.js main",
+        "build-svg": "node scripts/build.js svg",
         "build-game": "node scripts/build.js game",
         "build-builder": "node scripts/build.js builder",
         "package-game": "node scripts/package-game.js",

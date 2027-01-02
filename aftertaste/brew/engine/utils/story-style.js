@@ -84,7 +84,7 @@ const THEMES = Object.freeze({
     "#20165c", "#8f86f0", "#2d2283", "#b3acff", "#ffffff", "#ffe98a", "#9ff3ff", "#9df08d", "#ffaaa0",
     "#b3acff", "#20165c", "#20165c", "#b3acff"),
   contrast: createTheme("High contrast",
-    "#000000", "#ffffff", "#000000", "#ffffff", "#7fd4ff", "#ffff66", "#ffffff", "#66ff66", "#ff9a9a",
+    "#000000", "#808080", "#000000", "#ffffff", "#7fd4ff", "#ffff66", "#ffffff", "#66ff66", "#ff9a9a",
     "#ffffff", "#000000", "#000000", "#ffffff"),
 });
 

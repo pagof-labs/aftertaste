@@ -14,6 +14,7 @@ are summarized.
 
 ### Changed
 
+- The packages of a game with its story have only what it needs: its font, and the drawing of SVG with pixels.
 - Game: the start page loads faster, because its picture is much smaller (89 KB instead of 1.5 MB).
 
 ## [2.11.1] - 2027-01-02

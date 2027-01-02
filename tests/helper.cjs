@@ -29,6 +29,12 @@ globalThis.postMessage = (message) => {
 };
 globalThis.fetch = async (url) => new Response(fs.readFileSync(path.join(ROOT, url)));
 
+// the only script which the worker loads
+globalThis.importScripts = (file) => {
+  assert.equal(file, "svg-bundle.js");
+  require("../aftertaste/svg-renderer.js");
+};
+
 const page = new IPCWeb(worker);
 
 /** Resolves with the arguments of the next message on a channel; fails after a while, instead of waiting forever */

@@ -11,7 +11,7 @@ const FOLDER = "/games/packaged/";
 /** Creates a package of the game, and opens it as if it were uploaded to a folder of the site. Returns the files which it lacks */
 async function openPackage(page, testInfo, story) {
   const output = testInfo.outputPath("package");
-  await packageGame(output, story && storyPath(story));
+  await packageGame(output, story && path.resolve(storyPath("."), story));
   const missing = await servePackage(page, output);
   await page.goto(FOLDER);
   return missing;
@@ -41,6 +41,24 @@ async function servePackage(page, output) {
   return missing;
 }
 
+/** The fonts and the bundles of a package */
+const listOptional = (testInfo) =>
+  fs
+    .readdirSync(testInfo.outputPath("package"), { recursive: true })
+    .map((file) => path.basename(file))
+    .filter((file) => /\.ttf$|-bundle\.js$/.test(file))
+    .sort();
+
+/** Saves a copy of test.zip with a style, and returns its path */
+async function createStyledStory(testInfo, style) {
+  const zip = await JSZip.loadAsync(fs.readFileSync(storyPath("test.zip")));
+  const [entry] = zip.file(/^[^/]+\/story\.json$/);
+  zip.file(entry.name, JSON.stringify({ ...JSON.parse(await entry.async("string")), style }));
+  const file = testInfo.outputPath("styled.zip");
+  fs.writeFileSync(file, await zip.generateAsync({ type: "nodebuffer" }));
+  return file;
+}
+
 /** Checks that the zip next to a package contains its folder, with the same files */
 async function expectZip(output) {
   const zip = await JSZip.loadAsync(fs.readFileSync(`${output}.zip`));
@@ -62,6 +80,15 @@ async function expectZip(output) {
 
 test("a packaged game without a story loads one from a file", async ({ game }, testInfo) => {
   const missing = await openPackage(game.page, testInfo);
+  // the player can load any story
+  expect(listOptional(testInfo)).toEqual([
+    "PixelifySans-Regular.ttf",
+    "PressStart2P-Regular.ttf",
+    "VT323-Regular.ttf",
+    "game-bundle.js",
+    "main-bundle.js",
+    "svg-bundle.js",
+  ]);
   await expect(game.page.locator("#start")).toBeVisible();
   await expect(game.page.getByRole("button", { name: "Open the builder" })).toHaveCount(0);
   await game.chooseStory(storyPath("test_ja.zip"));
@@ -76,6 +103,8 @@ test("a packaged game with a story starts it, and plays it again after the end",
 }, testInfo) => {
   const { page } = game;
   const missing = await openPackage(page, testInfo, "test_ja.zip");
+  // it has no images
+  expect(listOptional(testInfo)).toEqual(["VT323-Regular.ttf", "game-bundle.js", "main-bundle.js"]);
   await game.skipIntro();
   await game.command("花を取る");
 
@@ -90,6 +119,27 @@ test("a packaged game with a story starts it, and plays it again after the end",
   expect(await game.command("持ち物")).not.toContain("花");
   expect(missing).toEqual([]);
 });
+
+for (const [name, style, files, picture] of [
+  ["its default style", {}, ["VT323-Regular.ttf", "game-bundle.js", "main-bundle.js", "svg-bundle.js"], "canvas"],
+  ["a font of the device, and images as they are", { font: "georgia", images: "original" }, ["game-bundle.js", "main-bundle.js"], "image"],
+]) {
+  test(`a packaged story has only the files which it needs: ${name}`, async ({ game, dialogs }, testInfo) => {
+    const { page } = game;
+    const missing = await openPackage(page, testInfo, await createStyledStory(testInfo, style));
+    expect(listOptional(testInfo)).toEqual(files);
+    await game.skipIntro();
+    await game.command("look");
+    await expect(page.locator(`#picture-${picture}`)).toBeVisible();
+
+    dialogs.expect(/./);
+    await game.type("quit");
+    await expect(page.getByRole("button", { name: "Play again" })).toBeVisible();
+    await expect(page.locator("body")).toHaveCSS("font-family", style.font ? "Georgia, serif" : /^"?VT323/);
+    await page.evaluate(() => document.fonts.ready);
+    expect(missing).toEqual([]);
+  });
+}
 
 test("a packaged game whose story cannot be loaded lets the player try again", async ({ game, dialogs }, testInfo) => {
   const { page } = game;

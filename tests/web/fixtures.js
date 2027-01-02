@@ -23,7 +23,7 @@ async function saveCoverage(page) {
 
 /** Loads the bundles with the counters, instead of those in the root of the repo */
 async function collectCoverage(context) {
-  await context.route(/\/(main|game|builder)-bundle\.js/, (route) =>
+  await context.route(/\/(main|svg|game|builder)-bundle\.js/, (route) =>
     route.fulfill({
       path: path.join(COVERAGE, "bundles", path.basename(new URL(route.request().url()).pathname)),
       contentType: "text/javascript",

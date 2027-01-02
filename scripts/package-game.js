@@ -11,7 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import JSZip from "jszip";
 import zipLoader from "../aftertaste/core/ui/zip-loader.js";
-import { createGamePage, GAME_FILES, PACKAGED_STORY } from "../web/common/game-package.js";
+import { createGamePage, getGameFiles, PACKAGED_STORY, readPackagedStory } from "../web/common/game-package.js";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const OUTPUT = path.join(ROOT, "dist/game");
@@ -60,9 +60,11 @@ export async function packageGame(output, story) {
   const zip = story && fs.readFileSync(story);
   // the same checks as the game, which here opens nothing
   if (zip) await zipLoader.loadUnifiedZip(zip, null, { game: { load: async () => {} } });
-  const page = createGamePage(fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), Boolean(zip));
+  const contents = zip ? await readPackagedStory(zip) : null;
+  const page = createGamePage(fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), contents);
+  const { bundles, files } = getGameFiles(contents);
 
-  createPackage(output, ["main", "game"], GAME_FILES);
+  createPackage(output, bundles, files);
   if (zip) fs.writeFileSync(path.join(output, PACKAGED_STORY), zip);
   fs.writeFileSync(path.join(output, "index.html"), page);
   await zipFolder(output);
