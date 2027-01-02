@@ -214,7 +214,7 @@ test("all takes and drops everything, as one action", async () => {
   await play("drop all");
   assert.deepEqual(owned(), []);
   assert.deepEqual(await play("drop all"), ["You have nothing to drop."]);
-  assert.deepEqual(await play("examine all"), ["You can only take or drop everything."]);
+  assert.deepEqual(await play("examine all"), ["You can only take, drop or put everything."]);
   assert.deepEqual(await play("all"), ["I can't understand."]);
 });
 

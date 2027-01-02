@@ -46,6 +46,7 @@ A story to try is [test.zip](resources/brew/stories/test.zip).
 | A verb, a name, a preposition and another name | `unlock door with key`, `give hammer to imp` |
 | `take` or `drop`, with `all` or `everything`   | `take all`, `drop everything`                |
 | `put` or `take`, with what contains the thing  | `put lamp in chest`, `take lamp from chest`  |
+| The same with `all`                            | `put all in chest`, `take all from chest`    |
 | A verb alone                                   | `wait`                                       |
 | A number before what can be counted            | `take 5 coins`, `give 5 coins to merchant`   |
 
@@ -305,7 +306,8 @@ complement…", "New verb, 1 complement…" and "New verb, 2 complements…" are
 
 `take all` and `drop all` are like a command for each thing which is visible and can be taken or dropped, one after the
 other, with its consequences. They stop at a transition or a finale, if the main character moves, or if a possibility forbids
-the verb. `take all` also takes the things which no description mentions.
+the verb. `take all` also takes the things which no description mentions. `take all from chest` and `put all in chest` work in the same
+way.
 
 `it`, `them`, `all`, `everything`, `again`, `g` and, in an answer, `one` need no words. If a story has a word with one of
 these texts, that word comes first.
@@ -336,6 +338,8 @@ but not if it is open or closed, which is for the descriptions of its own status
 
 - `put lamp in chest`, `put lamp on table` and `take lamp from chest` need no consequences, but can have them: `put` those of a
   verb with two names, and `take ... from` those of `take`. The player can put only what they carry and is droppable.
+- `take all from chest` takes what is directly in the chest. `put all in chest` puts there what is directly in the inventory, but not
+  a bag which contains the chest.
 - The contents move with their container. In a bag which the player carries, they have the same effects as in the inventory: their
   [possibilities](#possibilities), and their actions with a verb used alone.
 - A consequence can move a thing to a container. Nothing can be inside itself, and characters cannot be in a container.

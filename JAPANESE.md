@@ -65,7 +65,7 @@ A direction works alone (`北`) or with a verb of movement (`北へ行く`, `北
 - **Particles are required:** `鍵を取る` works, `鍵取る` does not. The known particles are を, に, へ, で, と, から and が. に and へ are interchangeable.
 - **Two objects:** some verbs added by a story need two objects. Mark the one acted upon with を; the order is free. `扉を鍵で解錠する` and `鍵で扉を解錠する` both mean "unlock the door with the key".
 - **From a container:** `箱から鍵を取る` and `鍵を箱から取る` take the key only from the box. `箱から取る` asks 何を？.
-- **Everything:** 全部, ぜんぶ, すべて or 全て, only to take or drop: `全部を取る`. Here the particle can be omitted: `全部取る`.
+- **Everything:** 全部, ぜんぶ, すべて or 全て, only to take, drop or put: `全部を取る`. Here the particle can be omitted: `全部取る`. Also with a container: `箱から全部取る`, `箱に全部入れる`.
 - **What is already known can be omitted:** after `鍵を調べる`, `取る` alone takes the key, and so does `それを取る`. If nothing has been named yet, the game asks 何を？, and `鍵` is enough as an answer. This is only for the verbs with one object.
 - **Again:** もう一度 or もういちど repeats the last command.
 - **Yourself:** 自分, 私 or わたし is the character that you play: `自分を調べる`.

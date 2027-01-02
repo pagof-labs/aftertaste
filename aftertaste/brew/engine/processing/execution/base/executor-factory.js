@@ -55,7 +55,7 @@ class ExecutorFactory {
     asciiMap.push({
       types: [WordType._1_action, WordType.name, WordType.preposition, WordType.name],
       executor: OneActionFromDispatchExecutor,
-      accepts: OneActionFromDispatchExecutor.accepts,
+      accepts: (wordMap) => OneActionFromDispatchExecutor.accepts(wordMap),
     });
     asciiMap.push({
       types: [WordType._2_action, WordType.name, WordType.preposition, WordType.name],
@@ -102,7 +102,7 @@ class ExecutorFactory {
     japaneseMap.push({
       types: [WordType._1_action, WordType.particle, WordType.name, WordType.particle, WordType.name],
       executor: OneActionFromDispatchExecutor,
-      accepts: OneActionFromDispatchExecutor.accepts,
+      accepts: (wordMap) => OneActionFromDispatchExecutor.accepts(wordMap),
     });
     japaneseMap.push({
       types: [WordType._2_action, WordType.particle, WordType.name, WordType.particle, WordType.name],

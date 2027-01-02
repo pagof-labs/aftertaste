@@ -1,6 +1,6 @@
 # Parser comforts: articles, `x me`, `help`, lists, sequences, `transcript`
 
-Status: steps 1 to 3 done on 2027-01-02.
+Status: steps 1 to 4 done on 2027-01-02.
 
 ## Context
 

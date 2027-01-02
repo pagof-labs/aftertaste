@@ -6,7 +6,6 @@ Known problems and improvements which are not scheduled yet. Longer entries have
   story tried to do.
 - **Game: more things or commands in one line.** `take key and lamp`, and `take lamp. look` or `take lamp then look`, as in Zork.
   To decide: what happens to the rest of the line after a failure, a question or a transition.
-- **Game: `all` with the containers.** `put all in chest` and `take all from chest`, which now are not understood.
 - **Darkness.** (Zork) Locations where the player sees nothing without a light. To decide: whether the
   conditions on the status are enough, or the locations and the things need attributes of their own.
 - **Getting lost.** (Zork) Areas (locations) where the movement is only approximately what the user requires, like forests, deserts, labyrints, sewage systems... Like going West from A, then East, seldom returns you to A.

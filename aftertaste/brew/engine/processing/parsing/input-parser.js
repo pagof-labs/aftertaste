@@ -8,6 +8,11 @@ const { AllActionExecutor } = require("../execution/actions/one/all-action-execu
 const { AskObjectExecutor } = require("../execution/base/ask-object-executor");
 const { DispatchExecutor } = require("../execution/base/executor");
 const { HelpExecutor } = require("../execution/commands/help-executor");
+const {
+  OneActionFromDispatchExecutor,
+} = require("../execution/actions/one/base/one-action-from-dispatch-executor");
+const { PutAllExecutor, TakeAllFromExecutor } = require("../execution/actions/two/all-container-executor");
+const { StepsExecutor } = require("../execution/base/steps-executor");
 const executorFactory = require("../execution/base/executor-factory");
 const { MessageExecutor } = require("../execution/base/message-executor");
 const story = require("../../game/story");
@@ -241,6 +246,7 @@ const isOnlyCharacter = (word) => getKinds(word).join() === WordEntityType.chara
 
 const isQuantity = (word) => word?.type == WordType.number || Boolean(word?.isAll);
 const toQuantity = (word) => (word.isAll ? ALL : Number.parseInt(word.text));
+const isOtherParticle = (word) => word?.type == WordType.particle && word.text != OBJECT_PARTICLE;
 const isNameOrIt = (word) => word != null && (word.type == WordType.name || Boolean(word.isIt));
 const withQuantity = (name, quantity = null) => Object.assign(name, { quantity });
 
@@ -264,7 +270,7 @@ module.exports = class InputParser {
     const { question } = conversation;
     const executor = InputParser._parseCommand(terminal, str);
     // a command comes before an answer: "north" is a direction, even if one of the things is the north door
-    const isCommand = executor instanceof DispatchExecutor || executor instanceof AllActionExecutor;
+    const isCommand = executor instanceof DispatchExecutor || executor instanceof StepsExecutor;
     if (question?.isAmount && !isCommand) {
       const quantity = InputParser._getQuantity(str);
       if (quantity) {
@@ -356,8 +362,10 @@ module.exports = class InputParser {
       if (!isQuantity(result[i])) continue;
       const isCounter = result[i + 1]?.isUnknown && COUNTER.test(result[i + 1].text);
       const length = isCounter ? 2 : 1;
+      // in 全部箱に入れる, "all" is not about the box
+      const isAlone = result[i].isAll && isOtherParticle(result[i + length + 1]);
       const isAfter = result[i - 1]?.text == OBJECT_PARTICLE && isNameOrIt(result[i - 2]);
-      const index = isNameOrIt(result[i + length]) ? i + length : isAfter ? i - 2 : -1;
+      const index = isNameOrIt(result[i + length]) && !isAlone ? i + length : isAfter ? i - 2 : -1;
       if (index < 0) continue;
       result[index] = withQuantity(result[index], toQuantity(result[i]));
       result.splice(i, length);
@@ -405,13 +413,34 @@ module.exports = class InputParser {
     return [createName(referent.name, referent.entity), Word.findByText(OBJECT_PARTICLE), words[0]];
   }
 
-  /** "take all", and also 全部を取る or 全部取る */
+  /**
+   * "take all", "take all from chest" and "put all in chest". Also 全部を取る or 全部取る, 箱から全部取る and 箱に全部入れる, where
+   * "all" and the container can be in any order
+   */
   static _parseAll(terminal, words) {
-    const [first, second, ...others] = words.filter(({ type }) => type != WordType.particle);
-    const verb = i18n.isJapanese ? second : first;
-    const all = i18n.isJapanese ? first : second;
-    if (!all?.isAll || verb?.type != WordType._1_action || others.length > 0) return null;
-    if (!AllActionExecutor.accepts(verb)) return new MessageExecutor(terminal, "not_with_all");
-    return new AllActionExecutor(terminal, verb);
+    const isParticle = ({ type }) => type == WordType.particle;
+    const main = words.filter((word) => !isParticle(word) && word.type != WordType.preposition);
+    const verb = i18n.isJapanese ? main.at(-1) : main[0];
+    const others = main.filter((word) => word !== verb);
+    const name = others.find(({ type }) => type == WordType.name);
+    const isSentence = others.length === (name ? 2 : 1) && others.some(({ isAll }) => isAll);
+    if (!isSentence || ![WordType._1_action, WordType._2_action].includes(verb.type)) return null;
+
+    if (!name) {
+      const hasOnlyAll = !words.some(({ type }) => type == WordType.preposition);
+      if (!hasOnlyAll || verb.type != WordType._1_action) return null;
+      if (!AllActionExecutor.accepts(verb)) return new MessageExecutor(terminal, "not_with_all");
+      return new AllActionExecutor(terminal, verb);
+    }
+
+    const index = words.indexOf(name);
+    const link = words[i18n.isJapanese ? index + 1 : index - 1];
+    if (i18n.isJapanese ? !link || !isParticle(link) : words.length != 4 || words[2] !== link) return null;
+    if (verb.type == WordType._1_action) {
+      if (!OneActionFromDispatchExecutor.acceptsWords(verb, link)) return null;
+      return new TakeAllFromExecutor(terminal, verb, link, name);
+    }
+    if (verb.getCanonical().text !== "put") return new MessageExecutor(terminal, "not_with_all");
+    return new PutAllExecutor(terminal, verb, link, name);
   }
 };

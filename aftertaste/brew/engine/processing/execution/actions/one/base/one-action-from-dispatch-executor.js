@@ -17,10 +17,11 @@ class OneActionFromDispatchExecutor extends DispatchExecutor {
 
   /** The other verbs and prepositions are not a sentence: "examine lamp with chest" */
   static accepts(wordMap) {
-    return (
-      wordMap.getVerb().getCanonical().text === "take" &&
-      PREPOSITIONS.includes(wordMap.getPreposition().getCanonical().text)
-    );
+    return this.acceptsWords(wordMap.getVerb(), wordMap.getPreposition());
+  }
+
+  static acceptsWords(verb, preposition) {
+    return verb.getCanonical().text === "take" && PREPOSITIONS.includes(preposition.getCanonical().text);
   }
 }
 
