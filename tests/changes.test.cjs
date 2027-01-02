@@ -68,7 +68,7 @@ test("the temporary ids are replaced in what follows", async () => {
   assert.ok(dark > 0 && lit > 0);
   assert.equal((await findEntity("location-status-possibility", possibility)).StatusId, dark);
   assert.deepEqual(await directions(), [[lit, north.id, lake.id]]);
-  assert.equal(await image("grotto-dark.svg"), IMAGE);
+  assert.equal(await image("grotto-dark"), IMAGE);
 });
 
 test("a consequence can refer to two new statuses", async () => {
@@ -90,8 +90,8 @@ test("the images of a deleted location are deleted", async () => {
     { action: "set-image", statusId: lake.StatusId, dataUrl: IMAGE },
   );
   await saveChanges({ action: "delete", type: "location", id: cave.id });
-  assert.equal(await image("cave-initial.svg"), null);
-  assert.equal(await image("lake-initial.svg"), IMAGE);
+  assert.equal(await image("cave-initial"), null);
+  assert.equal(await image("lake-initial"), IMAGE);
 });
 
 test("if an operation fails nothing is changed, not even by the previous ones", async (t) => {
@@ -118,7 +118,7 @@ test("if an operation fails nothing is changed, not even by the previous ones", 
   const assertUnchanged = async () => {
     assert.equal(JSON.stringify(ADB.dump()), saved);
     assert.deepEqual(await page.invoke("fetch-story"), story);
-    assert.equal(await image("cave-initial.svg"), IMAGE);
+    assert.equal(await image("cave-initial"), IMAGE);
   };
   for (const [failure, error] of failures) {
     await assert.rejects(saveChanges(...operations, failure), error);

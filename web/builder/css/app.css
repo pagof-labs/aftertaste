@@ -84,18 +84,22 @@ html {
   transition: opacity 0.5s ease-in-out;
 }
 
-/* The images of the statuses look as in the game: on black, with the black lines in white. The background is not on the
-   image, because the filter (in builder.html) would make it white too */
+/* The images of the statuses look as in the game: on the background of its theme, and with the black lines in the color of the
+   theme if they are drawn with pixels. The background is not on the image, because the filter would change it too: see
+   PictureFilter.svelte */
 .status-image,
 .status-image:hover,
 .status-image:active {
-  background-color: #000 !important;
+  background-color: var(--picture-background, #000) !important;
 }
 
 .status-image img {
   display: block;
   background-color: transparent;
-  filter: url(#blackToWhite);
+}
+
+.status-image.is-drawn img {
+  filter: url(#blackLines);
 }
 
 /* The panel of the script covers the bottom of the window: see ScriptPanel.svelte */

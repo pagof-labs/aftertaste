@@ -373,16 +373,29 @@ mainAPI.storyStyle((style) => {
   }
 });
 
-mainAPI.showPicture((imageURL) => {
-  $("#picture-canvas").hide();
-  $("#picture").html($("<img/>").attr("src", imageURL)).show();
+/** Shows the canvas or the image, one at a time */
+function openPicture(id) {
+  $("#picture").show().children().hide();
+  $(`#${id}`).show();
   $("#terminal-history").addClass("picture-padding");
   terminalScrollToBottom();
+}
+
+// As an image, where the scripts of an SVG do not run
+mainAPI.showPicture((imageURL) => {
+  const image = $("#picture-image").removeClass("is-enlarged");
+  image.off("load").on("load", ({ target }) => {
+    // with hard pixels, because the small ones are often drawn pixel by pixel. An SVG has no pixels of its own
+    const isSmall = target.naturalWidth < target.clientWidth && target.naturalHeight < target.clientHeight;
+    image.toggleClass("is-enlarged", isSmall && !imageURL.startsWith("data:image/svg"));
+  });
+  image.attr("src", imageURL);
+  openPicture("picture-image");
 });
 
 mainAPI.hidePicture(() => {
-  $("#picture").hide();
-  $("#picture-canvas").hide();
+  $("#picture").hide().children().hide();
+  $("#picture-image").removeAttr("src");
   $("#terminal-history").removeClass("picture-padding");
   terminalScrollToBottom();
 });
@@ -401,18 +414,11 @@ mainAPI.clearPictureCanvas(() => {
   pictureCanvasCtx.save();
   pictureCanvasCtx.setTransform(1, 0, 0, 1, 0, 0);
   pictureCanvasCtx.clearRect(0, 0, pictureCanvas.width, pictureCanvas.height);
-  // pictureCanvasCtx.fillStyle = "#c0c0c0";
-  pictureCanvasCtx.fillStyle = "#000000";
-  pictureCanvasCtx.fillRect(0, 0, pictureCanvas.width, pictureCanvas.height);
   pictureCanvasCtx.restore();
 });
 
 mainAPI.showPictureCanvas(() => {
-  initPictureCanvas();
-  $("#picture").show();
-  $("#picture-canvas").show();
-  $("#terminal-history").addClass("picture-padding");
-  terminalScrollToBottom();
+  openPicture("picture-canvas");
 });
 
 mainAPI.putPictureCanvasPixels((pixels) => {

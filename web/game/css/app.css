@@ -150,12 +150,15 @@ p {
   justify-content: center;
 }
 
-#picture img {
-  height: 460px;
+#picture-canvas,
+#picture-image.is-enlarged {
+  image-rendering: pixelated;
 }
 
-#picture-canvas {
-  image-rendering: pixelated;
+#picture-canvas,
+#picture-image {
+  background-color: var(--game-picture-background);
+  object-fit: contain;
   width: 800px;
   height: 450px;
   margin-top: 5px;

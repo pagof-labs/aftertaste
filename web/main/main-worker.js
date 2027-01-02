@@ -54,7 +54,10 @@ export const mainAPI = Object.freeze({
   // builder
   fetchEntities: (entityName) => ipcWeb.invoke("fetch-entities", entityName),
   fetchStory: () => ipcWeb.invoke("fetch-story"),
-  fetchImageFile: (imagePath) => ipcWeb.invoke("fetch-image-file", imagePath),
+  // the name has no extension
+  fetchImageFile: (name) => ipcWeb.invoke("fetch-image-file", name),
+  // how many images are not SVG
+  countOtherImages: () => ipcWeb.invoke("count-other-images"),
   saveStoryZip: () => ipcWeb.invoke("save-story-zip"),
   reloadReservedWords: () => ipcWeb.invoke("reload-reserved-words"),
   createNewStory: (options) => ipcWeb.invoke("create-new-story", options),

@@ -12,6 +12,7 @@ export const toStyleFields = (style) => ({
   font: style?.font ?? DEFAULT_FONT,
   theme: style?.theme ?? DEFAULT_THEME,
   colors: { ...style?.colors },
+  images: style?.images ?? "pixels",
 });
 </script>
 
@@ -20,7 +21,11 @@ import ReadOnlyWhileLive from "../ReadOnlyWhileLive.svelte";
 import GamePreview from "./GamePreview.svelte";
 
 // How the story looks in the game. The form of the story saves it
-let { fields = $bindable(), title = "" } = $props();
+let {
+  fields = $bindable(),
+  title = "",
+  otherImages = 0 // how many images of the story are not SVG
+} = $props();
 
 const themeColors = $derived(THEMES[fields.theme].colors);
 const isChanged = (part) => part in fields.colors && fields.colors[part] !== themeColors[part];
@@ -78,6 +83,28 @@ const resetColor = (part) => {
         </select>
         <label for="style-theme">Theme</label>
       </div>
+    </div>
+    <div class="col-12">
+      <div class="form-floating mb-2">
+        <select class="form-select" id="style-images" aria-describedby="style-images-hint" bind:value={fields.images}>
+          <option value="pixels">SVG, drawn with pixels</option>
+          <option value="original">As they are: PNG, JPG, GIF, WebP, BMP or SVG</option>
+        </select>
+        <label for="style-images">Images</label>
+      </div>
+      <div class="small text-muted mb-2" id="style-images-hint">
+        {#if fields.images === "original"}
+          The background of the pictures is behind what is transparent, and the black lines stay black.
+        {:else}
+          Only the outlines are drawn, and the black ones have the color of the theme.
+        {/if}
+      </div>
+      {#if fields.images === "pixels" && otherImages > 0}
+        <div class="small text-warning mb-2">
+          {otherImages === 1 ? "1 image is not SVG: it is" : `${otherImages} images are not SVG: they are`} still shown as in the
+          file.
+        </div>
+      {/if}
     </div>
   </div>
   <div class="colors mb-2" role="group" aria-label="Colors">

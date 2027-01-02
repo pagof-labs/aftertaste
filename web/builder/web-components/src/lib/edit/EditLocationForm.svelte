@@ -7,6 +7,7 @@
 import { liveMode } from "../../../../core/live-mode.svelte.js";
 import ReadOnlyWhileLive from "../ReadOnlyWhileLive.svelte";
 import * as preferences from "../../../../../common/preferences.js";
+import PictureFilter from "./PictureFilter.svelte";
 import { getStatusImageName } from "../../../../../../aftertaste/brew/engine/utils/image-names.js";
 import { mainAPI } from "../../../../../main/main-worker.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
@@ -304,6 +305,7 @@ const handleStatusAdd = async (sourceId) => {
 };
 </script>
 
+<PictureFilter />
 <div class="container-fluid bwc-edit-form">
   <div class="row pt-2">
     <EditFormHeader 

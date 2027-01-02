@@ -10,6 +10,7 @@ are summarized.
 
 - Builder: "Style of the game" in the panel of the story: a font, a theme and its colors, with a preview.
 - Builder: preferences for the font and the theme of the new stories.
+- Builder: a story can have PNG, JPG, GIF, WebP and BMP images, or SVG shown with their fills and colors.
 
 ### Changed
 

@@ -67,6 +67,21 @@ $effect(() => {
   });
 });
 
+// They can change whenever the form of a location is saved, so they are counted each time the panel opens
+let otherImages = $state(0);
+$effect(() => {
+  const panel = document.getElementById(PANEL_ID);
+  const count = async () => {
+    try {
+      otherImages = await mainAPI.countOtherImages();
+    } catch (error) {
+      console.error("Error counting the images:", error);
+    }
+  };
+  panel.addEventListener("show.bs.offcanvas", count);
+  return () => panel.removeEventListener("show.bs.offcanvas", count);
+});
+
 // Discard the unsaved changes when the panel closes
 $effect(() => setupModalReset(() => (form = structuredClone(saved)), PANEL_ID));
 
@@ -254,7 +269,7 @@ const handleSave = async (close) => {
       </ReadOnlyWhileLive>
       <FormSections>
         <FormSection title="Style of the game">
-          <GameStyleFields bind:fields={form.style} title={form.title} />
+          <GameStyleFields bind:fields={form.style} title={form.title} {otherImages} />
         </FormSection>
       </FormSections>
     </div>

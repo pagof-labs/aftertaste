@@ -18,6 +18,7 @@ const { rasterize } = require("../svg-renderer/renderer");
 const { PixelBatch } = require("../svg-renderer/pixel-batch");
 const { findImages } = require("../../engine/utils/file-finders");
 const { mapStatusLine } = require("../../engine/utils/status-line");
+const { resolveStyle } = require("../../engine/utils/story-style");
 const { getStatusImageName } = require("../../engine/utils/image-names");
 
 const NBSP = "\u00a0";
@@ -147,14 +148,15 @@ module.exports = class TerminalBase {
     if (!imgFile && initial) imgFile = await this.getLocationStatusImage(location.name, initial.label);
     if (imgFile) {
       const withDelay = hasPauses() && !this.imgSeen.includes(imgFile.path);
-      if (imgFile.path.endsWith(".svg")) {
+      const { isPixelated, colors } = resolveStyle(story.style);
+      if (isPixelated && imgFile.isSvg) {
         sendToWeb("clear-picture-canvas");
         sendToWeb("show-picture-canvas");
         const batch = new PixelBatch((pixels) => sendToWeb("put-picture-canvas-pixels", pixels), withDelay);
-        await rasterize(imgFile, (x, y, color) => batch.put(x, y, color));
+        await rasterize(imgFile, (x, y, color) => batch.put(x, y, color), colors.pictureLines);
         batch.flush();
       } else {
-        sendToWeb("show-picture", imgFile.path);
+        sendToWeb("show-picture", await imgFile.loadDataUrl());
       }
       this.imgSeen.push(imgFile.path);
     } else {

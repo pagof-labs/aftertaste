@@ -14,7 +14,14 @@ import EditLocationStatusDirectionsForm from './EditLocationStatusDirectionsForm
 import EditStatusConsequencesForm from './EditStatusConsequencesForm.svelte';
 import InheritanceBadge from './InheritanceBadge.svelte';
 import EditStatusPossibilitiesForm from './EditStatusPossibilitiesForm.svelte';
-import { getStatusImageName } from "../../../../../../aftertaste/brew/engine/utils/image-names.js";
+import {
+  IMAGE_EXTENSIONS,
+  MIME_TYPES,
+  getDataUrlExtension,
+  getExtension,
+  getStatusImageName,
+} from "../../../../../../aftertaste/brew/engine/utils/image-names.js";
+import { resolveStyle } from "../../../../../../aftertaste/brew/engine/utils/story-style.js";
 import FormSection from "./FormSection.svelte";
 import FormSections from "./FormSections.svelte";
 import StatusCard from './StatusCard.svelte';
@@ -129,7 +136,15 @@ let imageState = $derived.by(() => {
 let imageUrlValue = $derived(ownImageUrl || (isNegated ? null : inheritedImageUrl));
 
 // The name of the downloaded file: the one it has in the zip, if the status which owns the image is saved
-let imageFileName = $derived((ownImageUrl ? imagePath : initialImagePath) || `${statusLabel || 'image'}.svg`);
+let imageFileName = $derived(
+  `${(ownImageUrl ? imagePath : initialImagePath) || statusLabel || 'image'}.${getDataUrlExtension(imageUrlValue ?? '') ?? 'svg'}`
+);
+
+// How the game shows the images of this story
+let gameStyle = $derived(resolveStyle(dataMap.get('story')?.style));
+let allowedExtensions = $derived(gameStyle.isPixelated ? ['svg'] : IMAGE_EXTENSIONS);
+// The game draws it with pixels, and changes the color of its black lines
+let isDrawn = $derived(gameStyle.isPixelated && getDataUrlExtension(imageUrlValue ?? '') === 'svg');
 
 const fetchImage = (path) =>
   path
@@ -189,23 +204,41 @@ const handleWindowKeydown = (event) => {
   closeImageModal();
 };
 
+const readDataUrl = (blob) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+
 // Handle file input change
 const handleFileInputChange = async (event) => {
   const file = event.target.files?.[0];
   if (!file) return;
 
-  // Validate file type (SVG only)
-  if (!file.name.toLowerCase().endsWith('.svg')) {
-    alert('Please select an SVG file.');
+  const extension = getExtension(file.name);
+  if (!allowedExtensions.includes(extension)) {
+    event.target.value = '';
+    alert(
+      gameStyle.isPixelated
+        ? 'Please select an SVG file. To use other types of images, choose it in the style of the game, in the panel of the story.'
+        : `Please select an image: ${allowedExtensions.join(', ')}.`
+    );
     return;
   }
 
   const changedStatusId = statusId;
   try {
-    // Read file as text (SVG is text-based) and convert to base64
-    const fileText = await file.text();
-    const base64 = btoa(unescape(encodeURIComponent(fileText)));
-    pendingChanges.setImage(changedStatusId, `data:image/svg+xml;base64,${base64}`, savedImageUrl);
+    // a damaged file, or one which is not what its name says, would only be noticed in the game
+    if (extension !== 'svg') {
+      const bitmap = await createImageBitmap(file).catch(() => null);
+      if (!bitmap) throw new Error('the file is damaged, or is not an image');
+      bitmap.close();
+    }
+    // the type is that of the extension, because the one of the file depends on the system
+    const blob = new Blob([file], { type: MIME_TYPES[extension] });
+    pendingChanges.setImage(changedStatusId, await readDataUrl(blob), savedImageUrl);
     if (status?.noImage) handleStatusChange({ noImage: false });
   } catch (error) {
     console.error('Error reading image:', error);
@@ -265,7 +298,7 @@ const handleRemoveImage = () => {
             {#if imagePath || isUnsavedStatusId(statusId)}
                 <input
                     type="file"
-                    accept=".svg"
+                    accept={allowedExtensions.map((extension) => `.${extension}`).join(',')}
                     bind:this={imageFileInput}
                     onchange={handleFileInputChange}
                     style="display: none;"
@@ -333,7 +366,8 @@ const handleRemoveImage = () => {
                         <button
                             bind:this={thumbnailButton}
                             type="button"
-                            class="btn p-0 border-0 rounded-0 status-image"
+                            class={["btn p-0 border-0 rounded-0 status-image", isDrawn && "is-drawn"]}
+                            style:--picture-background={gameStyle.colors.pictureBackground}
                             onclick={openImageModal}
                             onkeydown={(e) => e.key === 'Enter' && openImageModal()}
                             aria-label="Open image in full size"
@@ -401,7 +435,8 @@ const handleRemoveImage = () => {
         tabindex="-1"
     >
         <div 
-            class="position-relative status-image"
+            class={["position-relative status-image", isDrawn && "is-drawn"]}
+            style:--picture-background={gameStyle.colors.pictureBackground}
             style="max-width: 90vw; max-height: 90vh; padding: 8px;"
             onclick={(e) => e.stopPropagation()}
             role="presentation"

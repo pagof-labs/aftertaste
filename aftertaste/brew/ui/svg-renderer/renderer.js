@@ -5,11 +5,13 @@ const { parseSVG } = require("./parse/parser");
 class RasterRenderer {
   svgData;
   putPixel;
+  lineColor;
   masks = new Map();
 
-  constructor(svgData, putPixel) {
+  constructor(svgData, putPixel, lineColor) {
     this.svgData = svgData;
     this.putPixel = putPixel;
+    this.lineColor = lineColor;
   }
 
   async render() {
@@ -27,11 +29,9 @@ class RasterRenderer {
     // console.timeEnd("render");
   }
 
+  /** The black lines are made to be seen on white: they have the color which the theme of the story gives them */
   colorMap(color) {
-    if (color == "#000000") {
-      return "#d0d0d0";
-    }
-    return color;
+    return color == "#000000" ? this.lineColor : color;
   }
 
   /** The masks of the clip paths of an element. Its siblings can have the same ones */
@@ -49,8 +49,9 @@ class RasterRenderer {
   }
 }
 
-exports.rasterize = async (imgFile, putPixel) => {
+/** @param {string} [lineColor] - Instead of black */
+exports.rasterize = async (imgFile, putPixel, lineColor = "#d0d0d0") => {
   let svgData = await parseSVG(imgFile);
-  let renderer = new RasterRenderer(svgData, putPixel);
+  let renderer = new RasterRenderer(svgData, putPixel, lineColor);
   await renderer.render();
 };

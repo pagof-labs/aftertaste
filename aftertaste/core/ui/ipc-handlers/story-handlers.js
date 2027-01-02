@@ -2,7 +2,7 @@ const { i18n, DEFAULT_LOCALE } = require("../../i18n");
 const { ADB } = require("../../../adb/adb");
 const story = require("../../../brew/engine/game/story");
 const { loadUnifiedZip } = require("../zip-loader");
-const { createStoryZip, readImages, readImage } = require("../story-zip");
+const { createStoryZip, readImages, readImage, countOtherImages } = require("../story-zip");
 const { Views } = require("../views");
 const { fetchAllEntities } = require("./entity-handlers");
 const history = require("./history");
@@ -223,8 +223,12 @@ function registerStoryHandlers(services) {
   });
 
   // from builder view
-  // Returns the image as a data URL, or null if there is none with this name
+  // Returns the image as a data URL, or null if there is none with this name, which has no extension
   onStory("fetch-image-file", readImage);
+
+  // from builder view
+  // Returns how many images are not SVG
+  onStory("count-other-images", countOtherImages);
 }
 
 exports.registerStoryHandlers = registerStoryHandlers;

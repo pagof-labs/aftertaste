@@ -77,8 +77,8 @@ test("the images are saved, replaced and deleted, also if the calls overlap", as
     saveChanges({ action: "set-image", statusId: tower, dataUrl: null }),
     saveChanges({ action: "set-image", statusId: garden, dataUrl: dataUrl("a2") }),
   ]);
-  assert.equal(await page.invoke("fetch-image-file", "garden-initial.svg"), dataUrl("a2"));
-  assert.equal(await page.invoke("fetch-image-file", "tower-initial.svg"), null);
+  assert.equal(await page.invoke("fetch-image-file", "garden-initial"), dataUrl("a2"));
+  assert.equal(await page.invoke("fetch-image-file", "tower-initial"), null);
 
   assert.ok((await page.invoke("save-story-zip")) instanceof ArrayBuffer);
   const zip = await savedZip();
@@ -89,7 +89,7 @@ test("the images are saved, replaced and deleted, also if the calls overlap", as
 test("the images are renamed with their location and status, also if two names are swapped", async () => {
   await loadInBuilder(readStory("test.zip"));
   const statuses = await page.invoke("fetch-entities", "location-status");
-  const image = (name) => page.invoke("fetch-image-file", `${name}.svg`);
+  const image = (name) => page.invoke("fetch-image-file", name);
   const [initial, opened] = [await image("garden-initial"), await image("garden-door.opened")];
   assert.ok(initial && opened && initial !== opened);
 

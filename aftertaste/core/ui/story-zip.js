@@ -1,5 +1,7 @@
 const JSZip = require("jszip");
 const storyFiles = require("../../brew/engine/archiving/story-files");
+const { findImageFile, readDataUrl } = require("../../brew/engine/utils/file-finders");
+const { getDataUrlExtension, getExtension, getMimeType } = require("../../brew/engine/utils/image-names");
 
 /**
  * Creates the zip of a story, with one root folder named after its artifact id
@@ -19,10 +21,18 @@ async function createStoryZip(saveInfo, images = []) {
 // The images of the open story are only in its zip in memory. The handlers which call these functions run one at a
 // time (see story-queue.js), so an update cannot overwrite another one
 
-const getImagePath = (name) => `${storyFiles.get().rootFolder}/images/${name.replace(/^images\//, "")}`;
+const getImagePath = (name, extension) => `${storyFiles.get().rootFolder}/images/${name}.${extension}`;
+
+/** The image with this name, whatever its type is */
+const findImage = (zip, name) => findImageFile(zip, storyFiles.get().rootFolder, name);
+
+/** Nothing must be left with the same name and another extension */
+function removeImage(zip, name) {
+  for (let file = findImage(zip, name); file; file = findImage(zip, name)) zip.remove(file.name);
+}
 
 /**
- * Renames and replaces images
+ * Renames and replaces images. Their names have no extension: it depends on the contents
  * @param {Object} changes
  * @param {Array<{ from: string, to: string }>} changes.moves - They may also swap two names
  * @param {Set<string>} changes.keep - The names which must not be deleted by a move
@@ -35,20 +45,23 @@ async function changeImages({ moves, keep, images }) {
 
   const moved = [];
   for (const { from, to } of moves) {
-    const file = zip.file(getImagePath(from));
+    const file = findImage(zip, from);
     // all the images are read before writing any
-    if (file) moved.push({ from, to, contents: await file.async("arraybuffer") });
+    if (file) moved.push({ from, path: getImagePath(to, getExtension(file.name)), to, contents: await file.async("arraybuffer") });
   }
   if (moved.length === 0 && images.length === 0) return;
 
-  for (const { from } of moved) if (!keep.has(from)) zip.remove(getImagePath(from));
-  for (const { to, contents } of moved) zip.file(getImagePath(to), contents);
+  for (const { from } of moved) if (!keep.has(from)) removeImage(zip, from);
+  for (const { to, path, contents } of moved) {
+    removeImage(zip, to);
+    zip.file(path, contents);
+  }
   for (const { name, dataUrl } of images) {
-    if (dataUrl) {
-      zip.file(getImagePath(name), dataUrl.replace(/^data:image\/[^;]+;base64,/, ""), { base64: true });
-    } else {
-      zip.remove(getImagePath(name));
-    }
+    removeImage(zip, name);
+    if (!dataUrl) continue;
+    const extension = getDataUrlExtension(dataUrl);
+    if (!extension) throw new Error("this type of image cannot be used");
+    zip.file(getImagePath(name, extension), dataUrl.replace(/^data:image\/[^;]+;base64,/, ""), { base64: true });
   }
   storyFiles.set({ ...files, zip: await zip.generateAsync({ type: "arraybuffer" }) });
 }
@@ -60,33 +73,25 @@ async function readImages() {
   const root = `${rootFolder}/`;
   return Promise.all(
     zip
-      .filter((path, file) => !file.dir && path.startsWith(`${root}images/`) && isImage(path))
+      .filter((path, file) => !file.dir && path.startsWith(`${root}images/`) && getMimeType(path))
       .map(async (file) => ({ path: file.name.slice(root.length), contents: await file.async("arraybuffer") }))
   );
 }
 
-const MIME_TYPES = {
-  svg: "image/svg+xml",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  gif: "image/gif",
-  bmp: "image/bmp",
-  webp: "image/webp",
-};
-
-const getMimeType = (path) => MIME_TYPES[path.split(".").pop().toLowerCase()];
-const isImage = (path) => getMimeType(path) != null;
-
-/** @returns {Promise<string|null>} The data URL of the image, or null if there is none with this name */
+/**
+ * @param {string} name - Without the extension
+ * @returns {Promise<string|null>} The data URL of the image, or null if there is none with this name
+ */
 async function readImage(name) {
-  const zip = await JSZip.loadAsync(storyFiles.get().zip);
-  const path = getImagePath(name);
-  const file = zip.file(path);
-  return file ? `data:${getMimeType(path) ?? MIME_TYPES.svg};base64,${await file.async("base64")}` : null;
+  const file = findImage(await JSZip.loadAsync(storyFiles.get().zip), name);
+  return file ? readDataUrl(file) : null;
 }
+
+/** How many images are not SVG, so they cannot be drawn with pixels */
+const countOtherImages = async () => (await readImages()).filter(({ path }) => getExtension(path) !== "svg").length;
 
 exports.createStoryZip = createStoryZip;
 exports.changeImages = changeImages;
 exports.readImages = readImages;
 exports.readImage = readImage;
+exports.countOtherImages = countOtherImages;

@@ -60,7 +60,7 @@ test("the saved image is shown, and opens in full size", async ({ builder }) => 
   await expect(builder.saveButton()).toBeDisabled();
 });
 
-test("the images are shown on black, and only their black becomes white", async ({ builder }) => {
+test("the images are shown as the game draws them: only their black has the color of the theme", async ({ builder }) => {
   const colors = ["#000000", "#ff0000", "#0000ff", "#100000", "#f0f0f0"];
   const rects = colors.map((color, i) => `<rect x="${i * 20}" width="20" height="50" fill="${color}"/>`).join("");
   await builder.edit("garden");
@@ -90,7 +90,7 @@ test("the images are shown on black, and only their black becomes white", async 
       });
     }, png);
   };
-  const expected = ["#ffffff", ...colors.slice(1), "#000000"];
+  const expected = ["#d0d0d0", ...colors.slice(1), "#000000"];
   await builder.page.mouse.move(0, 0);
   await expect.poll(() => getColors(thumbnail(section))).toEqual(expected);
 
@@ -242,4 +242,54 @@ test("a location keeps its images when it is renamed", async ({ builder }, testI
   await builder.reopen("park", testInfo);
   await expectWidth(thumbnail(await showImage(builder)), 123);
   await expectWidth(thumbnail(await showImage(builder, "door.opened")), SAVED_WIDTH);
+});
+
+/** A PNG of one color, as a file which the user can choose */
+async function png(page, width, height, color) {
+  const data = await page.evaluate(
+    ([width, height, color]) => {
+      const canvas = Object.assign(document.createElement("canvas"), { width, height });
+      const context = canvas.getContext("2d");
+      context.fillStyle = color;
+      context.fillRect(0, 0, width, height);
+      return canvas.toDataURL("image/png").split(",")[1];
+    },
+    [width, height, color],
+  );
+  return { name: `${width}.png`, mimeType: "image/png", buffer: Buffer.from(data, "base64") };
+}
+
+async function setImageStyle(builder, value) {
+  await builder.openStoryForm();
+  await builder.openSection("Style of the game", builder.storyForm);
+  await builder.storyForm.getByLabel("Images", { exact: true }).selectOption(value);
+  await builder.saveStoryForm();
+}
+
+test("a story can have images of other types, which are checked and keep their type", async ({ builder, dialogs }, testInfo) => {
+  const { page } = builder;
+  await setImageStyle(builder, "original");
+  await builder.edit("toolshed");
+  const section = await showImage(builder);
+  dialogs.expect(/select an image: svg, png/);
+  await setImage(section, { ...svg(1), name: "a.txt" });
+  dialogs.expect(/the file is damaged/);
+  await setImage(section, { ...svg(1), name: "a.png" });
+  await setImage(section, await png(page, 100, 50, "#ff0000"));
+  await expectWidth(thumbnail(section), 100);
+  await expect(thumbnail(section)).toHaveCSS("filter", "none");
+  await builder.save();
+
+  await builder.reopen("toolshed", testInfo);
+  const saved = await showImage(builder);
+  await expectWidth(thumbnail(saved), 100);
+  const downloading = page.waitForEvent("download");
+  await saved.getByRole("link", { name: "Download Image", exact: true }).click();
+  expect((await downloading).suggestedFilename()).toBe("toolshed-initial.png");
+  await builder.close();
+
+  // going back to the SVG drawn with pixels does not lose it
+  await setImageStyle(builder, "pixels");
+  await builder.openStoryForm();
+  await expect(builder.storyForm.getByText("1 image is not SVG")).toBeVisible();
 });
