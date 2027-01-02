@@ -6,6 +6,8 @@ are summarized.
 
 ## [Unreleased]
 
+## [2.11.1] - 2027-01-02
+
 ### Added
 
 - Builder: a condition on whether the location of a thing or character needs a light, e.g. for guards with torches.
@@ -359,7 +361,8 @@ are summarized.
 
 - First version for the browser: the engine and the game in the browser.
 
-[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.11.0...devel
+[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.11.1...devel
+[2.11.1]: https://github.com/pagof-labs/aftertaste/compare/2.11.0...2.11.1
 [2.11.0]: https://github.com/pagof-labs/aftertaste/compare/2.10.0...2.11.0
 [2.10.0]: https://github.com/pagof-labs/aftertaste/compare/2.9.0...2.10.0
 [2.9.0]: https://github.com/pagof-labs/aftertaste/compare/2.8.1...2.9.0
