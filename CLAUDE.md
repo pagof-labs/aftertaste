@@ -9,6 +9,8 @@ Aftertaste is a text-parser adventure game engine plus a graphical story editor.
 - **Game**: `index.html` loads `game-bundle.js` (source `web/game/app.js`)
 - **Builder**: `builder.html` loads `builder-bundle.js` (source `web/builder/app.js`), which contains the Svelte components of `web/builder/web-components/` too
 - **Engine**: `main-bundle.js` (source `aftertaste/main.js`), run as a Web Worker by both pages
+- **SVG renderer**: `svg-bundle.js` (source `aftertaste/svg-renderer.js`), which the worker loads with `loadRenderer` the first time that it
+  draws an image. The packages of the stories which do not need it do not have it: never `require` the renderer in the engine
 
 `README.md` describes the game model (things, locations, characters, statuses, 0/1/2-actions).
 
@@ -22,7 +24,7 @@ npm install
 npm run build
 
 npm run watch           # development (same as ./start-dev.sh): builds each bundle again when its sources change
-npm run build-main      # engine worker; also build-game, build-builder
+npm run build-main      # engine worker; also build-svg, build-game, build-builder
 ```
 
 - `npm test` runs the engine tests in `tests/` with Node's test runner. `tests/helper.cjs` starts the worker code in the same process, and `page.invoke` talks to it as the page does. Use its `playStory` to open a story in the game, and `editStory` to change the `story.json` of a zip. It turns the pauses off, because the header of each story would take more than one second: a test about them enables them with `set-pauses`. There is no linter. Formatting is Prettier with a print width of 120.
@@ -39,8 +41,8 @@ npm run build-main      # engine worker; also build-game, build-builder
 - GitHub runs the build and `npm run coverage` only when the workflow is started by hand (`.github/workflows/tests.yml`; the trigger on the tags is commented out), and keeps the reports if they fail.
 - Serve the repo root over HTTP. The launch config expects `http://localhost:5500` (VS Code Live Server). The paths are relative to the pages, so that a packaged game works in any folder: never use root-absolute ones. The engine fails to start without `resources/brew/reserved.json`.
 - Test in the browser on `http://localhost:5500`, using the server that is already running. Do not switch to `127.0.0.1` or start a second server to protect the story open in the builder: stories are always loaded from a file and nothing is autosaved, so after a reload (Live Server reloads the open pages whenever files change) the builder starts empty and the zip must be loaded again. If the open story has changes which are not in a zip, the builder asks before it is closed, reloaded or replaced (`core/unsaved-changes.svelte.js`): the dialog of `beforeunload` can block browser automation.
-- `npm run package-game [-- story.zip]` creates `dist/game/` and its zip `dist/game.zip`, the game without the builder (`scripts/package-game.js`). A new file which `index.html`, its CSS or the engine loads must be added to `GAME_FILES` of `web/common/game-package.js`, which has files and not folders. "Download web bundle" of the builder (`web/builder/core/web-package.js`) creates the same files at the root of a zip, taking them from the site. With a story, the page has `#playStoryButton` instead of the button which loads a file, and `web/game/app.js` starts it.
-- `npm run package-all` creates `dist/all/` and its zip `dist/all.zip`, with the game and the builder (`scripts/package-all.js`). A new file which `builder.html`, its CSS or its components load must be added to its `FILES`; those of the game are taken from `GAME_FILES`.
+- `npm run package-game [-- story.zip]` creates `dist/game/` and its zip `dist/game.zip`, the game without the builder (`scripts/package-game.js`). A new file which `index.html`, its CSS or the engine loads must be added to `COMMON_FILES` of `web/common/game-package.js`, which has files and not folders. `getGameFiles` adds the bundles and the fonts: with a story, only those which its style needs. "Download web bundle" of the builder (`web/builder/core/web-package.js`) creates the same files at the root of a zip, taking them from the site. With a story, the page has `#playStoryButton` instead of the button which loads a file, and `web/game/app.js` starts it.
+- `npm run package-all` creates `dist/all/` and its zip `dist/all.zip`, with the game and the builder (`scripts/package-all.js`). A new file which `builder.html`, its CSS or its components load must be added to its `FILES`; those of the game are taken from `getGameFiles`.
 - `scripts/build.js` runs one Vite build for each bundle, and fails if any of them fails. Watch mode does not minify and adds source maps. Minifying keeps the names of the classes (`keepNames`), which the engine reads, e.g. to find executors and in savegames.
 - The bundles run in the browser without polyfills for Node: do not use `Buffer`, `process` or built-in modules such as `path`.
 
@@ -59,7 +61,7 @@ The engine (`aftertaste/`) runs in the worker and has no DOM access. The UI (`we
 - An `invoke` rejects if its handler throws or does not exist, so callers must catch. Handlers report a failure only by throwing, never with a value such as `{ success: false }`. An error in the listener of a `send` is only logged.
 - Loading a story is atomic: if it fails, the story loaded before stays open in the worker, and the page must keep showing it. The files of the open story are in `brew/engine/archiving/story-files.js`, which replaces them all at once.
 - The texts sent to the terminal are plain, never HTML: use `\n` and `\u00a0`. Stories can come from anyone, so the page must not insert their texts with `.html()`.
-- Zips cross as `ArrayBuffer`. The images of the open story are only in its zip in memory: change them with the `set-image` operation of `save-changes`. They are named after the location and the status (`brew/engine/utils/image-names.js`), and are renamed with them.
+- Zips cross as `ArrayBuffer`. The images of the open story are only in its zip in memory: change them with the `set-image` operation of `save-changes`. They are named after the location and the status (`brew/engine/utils/image-names.js`), and are renamed with them. Those names have no extension, which depends on the type of the file: find the files with `findImageFile`.
 - "Play" in the builder passes the story to the game's tab through IndexedDB (`web/common/play-transfer.js`).
 - "Debug" does the same, and keeps the two tabs connected with `web/common/live-link.js` (see "Live mode").
 - Code which runs after an input of the player goes through `runPlayerAction` (`core/ui/service-injection.js`), which gives the prompt back if it throws.
@@ -86,6 +88,12 @@ A story zip has exactly one root folder, containing `adb.type`, `story.json` and
 
 `statusLine` is another optional node: `{ left?, center?, right? }`, the texts which the game always shows above the picture. Read it
 with `normalizeStatusLine` (`brew/engine/utils/status-line.js`), and replace it, never change it.
+
+`style` is another optional node: `{ font?, theme?, colors?, images? }`, only what is different from the default. Read it with
+`normalizeStyle` or `resolveStyle` (`brew/engine/utils/story-style.js`, which has the tables of the fonts and of the themes), and replace it, never change it.
+The worker sends it with `story-style`, and the page turns it into the CSS variables `--game-*` (`web/common/game-style.js`):
+use them for every color and font of the game. The defaults are in `web/game/css/app.css` too, and a test compares them. A line drawn with characters needs
+the class `fixed-width`. With `images: "original"` the browser shows all the images, always in an `<img>`; otherwise only those which are not SVG.
 
 `automaticWords` is another optional node: `{ turns?, chance? }`, the words of the automatic variables. Read it with
 `normalizeAutomaticWords` (`brew/engine/utils/variable-words.js`), and replace it, never change it. The `set-automatic-words`

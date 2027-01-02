@@ -174,8 +174,9 @@ statuses. The first one is always called `initial`.
 - A **finale** is a text group which ends the story.
 - To create the text group of a transition or of a finale, choose "New text group…" in its list and type the name. It is
   created when you save the form, without texts: open it to write them.
-- The **image** is an SVG file, drawn by the game with pixels. Only the outlines of paths, lines, polylines, polygons,
-  rectangles, circles and ellipses are drawn, not what fills them: convert texts to paths, and give a stroke to what must be
+- The **image** is an SVG file, drawn by the game with pixels, unless you choose
+  [other types of images](#the-style-of-the-game) in the story. In the drawn ones only the outlines of paths, lines, polylines, polygons,
+  rectangles, circles and ellipses are visible, not what fills them: convert texts to paths, and give a stroke to what must be
   visible. A fill does not hide what is behind it: use a clip path (`clip-path`) for that. "Download Image" saves the one
   which is shown, for example to edit it in another program.
 
@@ -206,6 +207,21 @@ Some details about the actions:
   with the same verb and the key.
 - If you negate `examine`, `take` or `drop`, the player can still do it, but without consequences. To forbid a verb use a
   [possibility](#possibilities).
+
+## The style of the game
+
+"Style of the game", at the end of the panel of the story, decides how the story looks for all its players. A preview shows the
+result while you change it:
+
+- **Font**: one of the three pixel fonts of Aftertaste, or one of the device of the player, such as Georgia. If a device does not
+  have it, the game uses a similar one.
+- **Theme**: the colors of the page, the texts, the status line and the pictures. You can change any of them: what you change
+  stays as it is if you choose another theme, until you reset it.
+- **Images**: SVG drawn with pixels, or images as they are, which can be PNG, JPG, GIF, WebP, BMP or SVG. The latter are scaled to
+  800x450, and the small ones keep hard pixels. An image with other proportions, or with transparent parts, shows the color
+  "Picture background" behind it.
+
+"Preferences" has the font and the theme of the new stories.
 
 ## Connecting the locations
 
@@ -766,7 +782,7 @@ server works, for example Live Server in VS Code.
 | Command                   | What it does                                                                       |
 | ------------------------- | ---------------------------------------------------------------------------------- |
 | `npm run watch`           | Builds each bundle again when its sources change                                   |
-| `npm run build`           | Builds the three bundles. `build-main`, `build-game` and `build-builder` build one |
+| `npm run build`           | Builds all the bundles. `build-main`, `build-svg`, `build-game` and `build-builder` build one |
 | `npm run package-game`    | Packages the game, in a folder and a zip: see [Publishing](#publishing-a-game)     |
 | `npm run package-all`     | Packages the [game and the builder](#publishing-the-builder-too) in the same way   |
 | `npm test`                | Tests the engine, with the test runner of Node                                     |
@@ -819,6 +835,8 @@ To publish a new version of the story or of the game, create the package and upl
 players do not work with the new story, first increase its [save file version](#versions-of-a-story).
 
 - The game does not start if you open `index.html` as a file: it needs a web server, as in step 4.
+- The package of a story has only what the story needs: the pixel fonts and the renderer of the SVG images are left out if its
+  [style](#the-style-of-the-game) does not use them.
 - The story is in the package as `story.zip`: anyone who plays it can also download it, and open it in the builder.
 
 ### Publishing the builder too
@@ -837,6 +855,7 @@ of `dist/game`. It needs a web server too.
 | Bundle              | Source               | What it is                                          |
 | ------------------- | -------------------- | --------------------------------------------------- |
 | `main-bundle.js`    | `aftertaste/main.js` | The engine, which runs in a Web Worker              |
+| `svg-bundle.js`     | `aftertaste/svg-renderer.js` | The renderer of the SVG images, which the engine loads when it draws the first one |
 | `game-bundle.js`    | `web/game/app.js`    | The page of the game                                |
 | `builder-bundle.js` | `web/builder/app.js` | The page of the builder, with its Svelte components |
 
@@ -865,10 +884,11 @@ of the larger changes in [docs/plans](docs/plans/).
 ## File formats
 
 - **Story** (`.zip`): one root folder which contains `adb.type`, `story.json` with all the entities, and `images/` with one
-  SVG file for each location status that has an image, named `<location>-<status>.svg`. Write it with the builder, not by
+  file for each location status that has an image, named `<location>-<status>` with the extension of its type. Write it with the builder, not by
   hand. The optional `folderExpansion` of `story.json` says which folders are expanded in the builder, by path: those which
   are missing are expanded. The optional `locationPositions` says where the locations are on the map, by id: the builder
-  places those which are missing. The optional `statusLine` has the texts of the status line: `left`, `center` and `right`.
+  places those which are missing. The optional `statusLine` has the texts of the status line: `left`, `center` and `right`. The optional `style` has
+  what is different from the default: `font`, `theme`, `colors` by part, and `images`, which is `original` if they are not drawn with pixels.
 - **Saved game** (`.save`): a JSON file with only what changed since the beginning of the story, the statistics
   and the names which the player knows.
 
