@@ -6,6 +6,12 @@ are summarized.
 
 ## [Unreleased]
 
+### Added
+
+- Game: in a dark place the player sees nothing without a light, such as a lamp or a glowing character.
+- Builder: "Add condition on the light", for what happens only if it is dark, or only if the player can see.
+- Builder: "Light" and "Description in the dark" for a location status, "Gives light" for things and characters.
+
 ## [2.10.0] - 2027-01-02
 
 ### Added
@@ -16,10 +22,7 @@ are summarized.
 - Game: `take all from chest` and `put all in chest`.
 - Game: a command can have more names, as `take key and lamp` or `put key, lamp in chest`.
 - Game: a line can have more commands, as `take key. look` or `take key and go north`.
-- Game: in a dark place the player sees nothing without a light, such as a lamp or a glowing character.
 - Game: `transcript`, or "Save transcript" after the end, saves all that was typed and printed.
-- Builder: "Add condition on the light", for what happens only if it is dark, or only if the player can see.
-- Builder: "Light" and "Description in the dark" for a location status, "Gives light" for things and characters.
 - Builder: on the map, the list of the things of a location includes those in its containers and inventories.
 - Builder: the lists of things, also in the forms, include the amounts which can be taken, such as coins.
 - Builder: "Download web bundle", "Play" and "Debug" are also next to "Edit", in the header of the story.
