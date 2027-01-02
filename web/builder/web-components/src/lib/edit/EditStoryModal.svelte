@@ -6,6 +6,7 @@
 <script>
 import { untrack } from "svelte";
 import { STATUS_LINE_PARTS, normalizeStatusLine } from "../../../../../../aftertaste/brew/engine/utils/status-line.js";
+import { normalizeStyle } from "../../../../../../aftertaste/brew/engine/utils/story-style.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 import { liveMode } from "../../../../core/live-mode.svelte.js";
 import ReadOnlyWhileLive from "../ReadOnlyWhileLive.svelte";
@@ -14,6 +15,9 @@ import { entityServices } from "../../../../core/entities/entity-services.js";
 import { notifySaved } from "../../../../core/entities/entity-utils.js";
 import { hideEditModal } from "../utils.js";
 import EditFormHeader from "./EditFormHeader.svelte";
+import FormSection from "./FormSection.svelte";
+import FormSections from "./FormSections.svelte";
+import GameStyleFields, { toStyleFields } from "./GameStyleFields.svelte";
 import { setupModalReset } from "./form-utils.js";
 import StatusLineFields from "./StatusLineFields.svelte";
 
@@ -31,7 +35,7 @@ const textGroups = $derived(dataMap.get("text-group") ?? []);
 const characters = $derived(dataMap.get("character") ?? []);
 
 const saved = $derived.by(() => {
-  const { descriptor, introId, mainCharacterName, statusLine } = story ?? {};
+  const { descriptor, introId, mainCharacterName, statusLine, style } = story ?? {};
   return {
     title: descriptor?.title || "",
     subtitle: descriptor?.subtitle || "",
@@ -40,6 +44,7 @@ const saved = $derived.by(() => {
     introId: textGroups.find(({ id }) => id == introId)?.id ?? null,
     mainCharacterName: mainCharacterName || "",
     statusLine: Object.fromEntries(STATUS_LINE_PARTS.map((part) => [part, statusLine?.[part] ?? ""])),
+    style: toStyleFields(style),
     version: descriptor?.version || "",
     artifactId: descriptor?.refId?.artifactId || "",
     saveVersion: String(descriptor?.refId?.saveVersion ?? 0),
@@ -69,6 +74,7 @@ $effect(() => setupModalReset(() => (form = structuredClone(saved)), PANEL_ID));
 const toData = (fields) => ({
   ...fields,
   statusLine: normalizeStatusLine(fields.statusLine),
+  style: normalizeStyle(fields.style),
   saveVersion: Number(fields.saveVersion),
 });
 
@@ -221,7 +227,7 @@ const handleSave = async (close) => {
         </div>
       </div>
       <ReadOnlyWhileLive>
-      <StatusLineFields bind:texts={form.statusLine} />
+      <StatusLineFields bind:texts={form.statusLine} style={form.style} />
       <div class="row">
         <div class="col-4">
           <div class="form-floating mb-2">
@@ -246,6 +252,11 @@ const handleSave = async (close) => {
         </div>
       </div>
       </ReadOnlyWhileLive>
+      <FormSections>
+        <FormSection title="Style of the game">
+          <GameStyleFields bind:fields={form.style} title={form.title} />
+        </FormSection>
+      </FormSections>
     </div>
     </div>
   </div>

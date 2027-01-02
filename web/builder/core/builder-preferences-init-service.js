@@ -1,8 +1,16 @@
 import { DEFAULT_CHANCE_MAX, isChanceMaxValid } from "../../../aftertaste/brew/engine/utils/random-numbers.js";
+import { DEFAULT_FONT, DEFAULT_THEME, FONTS, THEMES } from "../../../aftertaste/brew/engine/utils/story-style.js";
 import * as preferences from "../../common/preferences.js";
 
 // The hints are shown under the descriptions, to explain what is not evident.
-// A preference is a switch, unless it has `isValid` and `error`: then it is a whole number
+// A preference is a switch, unless it has `options`: [{ value, label }], or `isValid` and `error`: then it is a whole number
+const createChoice = (table, value, texts) => ({
+  value,
+  ...texts,
+  options: Object.entries(table).map(([id, { label }]) => ({ value: id, label })),
+  isValid: (id) => typeof id === "string" && Object.hasOwn(table, id),
+});
+
 const INITIAL_PREFERENCES = Object.freeze({
   "builder.show-distant-layers": {
     value: false,
@@ -36,9 +44,17 @@ const INITIAL_PREFERENCES = Object.freeze({
     isValid: isChanceMaxValid,
     error: "A whole number is required, at least 2",
   },
+  "builder.game-font": createChoice(FONTS, DEFAULT_FONT, {
+    description: "Font of the new stories",
+    hint: "To change it in the open story, edit the story.",
+  }),
+  "builder.game-theme": createChoice(THEMES, DEFAULT_THEME, {
+    description: "Theme of the new stories",
+    hint: "The colors of the game. In the form of the story you can also change them one by one.",
+  }),
 });
 
-// Export the texts for use in UI components: { [key]: { description, hint, isValid?, error? } }
+// Export the texts for use in UI components: { [key]: { description, hint, isValid?, error?, options? } }
 export const PREFERENCE_TEXTS = Object.freeze(
   Object.fromEntries(
     Object.entries(INITIAL_PREFERENCES).map(([key, { value, ...texts }]) => [key, texts])
@@ -51,7 +67,7 @@ export const PREFERENCE_TEXTS = Object.freeze(
  */
 class BuilderPreferencesInitService {
   /**
-   * Initialize builder-specific preferences with default values if they don't exist, or if they are wrong numbers
+   * Initialize builder-specific preferences with default values if they don't exist, or if they are wrong
    */
   init() {
     // Initialize builder preferences with default values

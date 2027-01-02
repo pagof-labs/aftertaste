@@ -6,6 +6,11 @@ are summarized.
 
 ## [Unreleased]
 
+### Added
+
+- Builder: "Style of the game" in the panel of the story: a font, a theme and its colors, with a preview.
+- Builder: preferences for the font and the theme of the new stories.
+
 ### Changed
 
 - Game: the start page loads faster, because its picture is much smaller (89 KB instead of 1.5 MB).

@@ -177,7 +177,7 @@ test("damaged preferences are replaced by the default ones", async ({ builder })
   await store(JSON.stringify({ "builder.show-inventory-locations": { a: 1 }, "builder.unknown": 5 }));
   await builder.start("test.zip");
   await openPreferences(builder);
-  await expect(preferences(builder).locator(".preference-item")).toHaveCount(6);
+  await expect(preferences(builder).locator(".preference-item")).toHaveCount(8);
   await expect(preference(builder, INVENTORIES)).not.toBeChecked();
 });
 

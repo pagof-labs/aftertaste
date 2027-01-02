@@ -238,7 +238,8 @@ $(() => {
   $("#builderNavbar").set("newStory", async () => {
     try {
       if (!canDiscardChanges()) return;
-      await loadStory(await mainAPI.createNewStory({ chanceMax: preferences.get("builder.chance-max") }));
+      const style = { font: preferences.get("builder.game-font"), theme: preferences.get("builder.game-theme") };
+      await loadStory(await mainAPI.createNewStory({ chanceMax: preferences.get("builder.chance-max"), style }));
     } catch (error) {
       webLog(LogLevel.ERROR, "Failed to create new story:", error);
       alert(`Failed to create new story: ${error.message}`);

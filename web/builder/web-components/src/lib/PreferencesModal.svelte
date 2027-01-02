@@ -8,6 +8,8 @@ import { onMount } from "svelte";
 import * as preferencesStore from "../../../../common/preferences.js";
 import { PREFERENCE_TEXTS } from "../../../core/builder-preferences-init-service.js";
 
+import GamePreview from "./edit/GamePreview.svelte";
+
 let preferences = {};
 let editedPreferences = $state.raw({});
 let errorMessage = $state("");
@@ -134,6 +136,10 @@ function savePreferences() {
   flex: 0 0 8rem;
 }
 
+.preference-option {
+  flex: 0 0 15rem;
+}
+
 .error-message {
   color: #dc3545;
   font-size: 0.875rem;
@@ -152,14 +158,28 @@ function savePreferences() {
   </div>
   <div class="offcanvas-body pt-0 px-1">
     <div class="bwc-edit-form">
-      {#each Object.entries(PREFERENCE_TEXTS) as [key, { description, hint, isValid, error }]}
+      {#each Object.entries(PREFERENCE_TEXTS) as [key, { description, hint, isValid, error, options }]}
         {const value = $derived(editedPreferences[key] === true)}
         <div class="preference-item">
           <div class="preference-key-container">
             <div class="preference-key">{description}</div>
             <small class="text-muted" id="pref-hint-{key}">{hint}</small>
           </div>
-          {#if isValid}
+          {#if options}
+            <div class="preference-option">
+              <select
+                class="form-select"
+                id="pref-{key}"
+                aria-label={description}
+                aria-describedby="pref-hint-{key}"
+                value={editedPreferences[key]}
+                onchange={(e) => handleChange(key, e.currentTarget.value)}>
+                {#each options as { value, label } (value)}
+                  <option {value}>{label}</option>
+                {/each}
+              </select>
+            </div>
+          {:else if isValid}
             <div class="preference-number">
               <input
                 class={["form-control", { "is-invalid": isWrong(key) }]}
@@ -193,6 +213,10 @@ function savePreferences() {
           {/if}
         </div>
       {/each}
+      <div class="p-2">
+        <GamePreview
+          style={{ font: editedPreferences["builder.game-font"], theme: editedPreferences["builder.game-theme"] }} />
+      </div>
 
       {#if errorMessage}
         <div class="error-message">{errorMessage}</div>

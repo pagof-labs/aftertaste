@@ -3,10 +3,18 @@ import { tick } from "svelte";
 import { STATUS_LINE_PARTS, normalizeStatusLine } from "../../../../../../aftertaste/brew/engine/utils/status-line.js";
 import { fillPlaceholders, findUnknownPlaceholders } from "../../../../../../aftertaste/brew/engine/utils/variable-names.js";
 import { getAutomaticVariables } from "../../../../core/automatic-variables.js";
+import { toCssVariables } from "../../../../../common/game-style.js";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
 
 // The texts which the player always sees above the picture. The form of the story saves them
-let { texts = $bindable() } = $props(); // a text for each part, also if it is empty
+let {
+  texts = $bindable(), // a text for each part, also if it is empty
+  style = {} // of the game, for the preview
+} = $props();
+
+const setVariables = (node) => {
+  for (const [name, value] of Object.entries(toCssVariables(style))) node.style.setProperty(name, value);
+};
 
 const ownVariables = $derived((dataMap.get("variable") ?? []).toSorted((a, b) => a.name.localeCompare(b.name)));
 const automaticVariables = $derived(getAutomaticVariables());
@@ -41,9 +49,11 @@ const insertVariable = async (event) => {
 <style>
 .preview {
   align-items: center;
-  background-color: #b0b0b0;
-  color: #101010;
+  background-color: var(--game-status-background);
+  color: var(--game-status-text);
   display: grid;
+  font-family: var(--game-font);
+  font-size: var(--game-font-size);
   gap: 10px;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   padding: 2px 10px;
@@ -102,7 +112,7 @@ const insertVariable = async (event) => {
       <label for="statusLine-variable">Insert variable</label>
     </div>
     {#if preview.length > 0}
-      <div class="preview mb-2" role="group" aria-label="Preview of the status line">
+      <div class="preview mb-2" role="group" aria-label="Preview of the status line" {@attach setVariables}>
         {#each STATUS_LINE_PARTS as part (part)}
           <span>{previewTexts[part]}</span>
         {/each}
