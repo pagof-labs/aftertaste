@@ -9,6 +9,7 @@ const { DEFAULT_VERB } = require("../../../adb/exits");
 const { retargetThis } = require("../../../adb/inheritance");
 const { findNextLocation } = require("../../../adb/movement");
 const { conditionTypes, variableOperations } = require("../../../adb/rule-types");
+const { isDarkHere } = require("../../../game/darkness");
 const story = require("../../../game/story");
 const { mainLog, LogLevel } = require("../../../utils/log");
 const { chooseIndex, readNumber } = require("../../../utils/random-numbers");
@@ -145,6 +146,7 @@ const game = {
   getTurns: () => story.turns,
   getChance: () => story.chance,
   getLocationId: () => story.getMainCharacter().LocationId,
+  isDark: isDarkHere,
   isThingIn(id, locationId) {
     const thing = Thing.findById(id);
     return thing ? isThingIn(thing, locationId, Thing.findAll()) : undefined;

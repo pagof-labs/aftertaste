@@ -2,8 +2,6 @@
 
 Known problems and improvements which are not scheduled yet. Longer entries have a plan in `docs/plans/`.
 
-- **Darkness.** (Zork) Locations where the player sees nothing without a light. To decide: whether the
-  conditions on the status are enough, or the locations and the things need attributes of their own.
 - **Getting lost.** (Zork) Areas (locations) where the movement is only approximately what the user requires, like forests, deserts, labyrints, sewage systems... Like going West from A, then East, seldom returns you to A.
 - **Style settings and raster images.** Let the user configure default font in preferences and in the story (initially: only basic fonts like serif, sans, Georgia, ... with no installation). Unload pixelated aftertaste fonts in the bundle if not needed. Allow using raster images without the SVG render. (Optional: Unload SVG renderer in the bundle if not needed. ) 
 - **Builder.** Export all story data (excluding images) to a .md file.

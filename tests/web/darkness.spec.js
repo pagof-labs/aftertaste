@@ -82,3 +82,23 @@ test("a dark place of the builder is dark in the game", async ({ builder, contex
   await game.skipIntro();
   expect(await game.command("look")).toContain("Something drips.");
 });
+
+test("a consequence has a condition on the light", async ({ builder }, testInfo) => {
+  await builder.start("test-consequences.zip");
+  await builder.openFolders();
+  await builder.edit("goblin", "character");
+  const actions = await builder.openStatus("initial", "Consequences");
+  await actions.getByRole("button", { name: "Add Consequence", exact: true }).click();
+  await field(actions, "Action").selectOption({ label: "push" });
+  await field(actions, "Target").selectOption({ label: "this" });
+  await actions.getByRole("button", { name: "Add condition on the light", exact: true }).click();
+  const select = actions.getByRole("group", { name: "only if 1" }).getByLabel("Where the main character is");
+  await expect(chosen(select)).toHaveText("it is dark");
+  await select.selectOption("it is lit");
+  await actions.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(actions.getByText("if it is lit")).toBeVisible();
+  await builder.save();
+
+  await builder.reopen("goblin", testInfo, "character");
+  await expect((await builder.openStatus("initial", "Consequences")).getByText("if it is lit")).toBeVisible();
+});

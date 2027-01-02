@@ -91,6 +91,7 @@ const changeEntity = (index, data) => {
 };
 const addOnLocation = () =>
   onChange([...conditions, { type: "location-status", LocationId: null, operator: "is", StatusId: null }]);
+const addOnLight = () => onChange([...conditions, { type: "light", operator: "is-dark" }]);
 const addOnGiven = () => onChange([...conditions, { type: "given", operator: ">=", value: null }]);
 const addOnThing = () => onChange([...conditions, { type: "thing", ThingId: null, operator: "in", LocationId: null }]);
 const addOnCharacter = () =>
@@ -116,6 +117,21 @@ const addOnCharacter = () =>
           StatusId={condition.StatusId}
           {getStatusesOf}
           onChange={(data) => changeEntity(index, data)} />
+      {:else if condition.type === "light"}
+        <div class="col-11">
+          <div class="form-floating mb-2">
+            <select
+              id="{id}-{index}-light"
+              class="form-select"
+              value={condition.operator}
+              onchange={({ currentTarget }) => update(index, { operator: currentTarget.value })}>
+              {#each Object.entries(conditionTypes.light.operators) as [operator, name] (operator)}
+                <option value={operator}>{name}</option>
+              {/each}
+            </select>
+            <label for="{id}-{index}-light">Where the main character is</label>
+          </div>
+        </div>
       {:else}
         <VariableFields
           id="{id}-{index}"
@@ -145,7 +161,8 @@ const addOnCharacter = () =>
   <button type="button" class="btn btn-sm btn-outline-primary mb-2 me-1" onclick={addOnVariable}>Add condition on a variable</button>
   <button type="button" class="btn btn-sm btn-outline-primary mb-2 me-1" onclick={addOnThing}>Add condition on a thing</button>
   <button type="button" class="btn btn-sm btn-outline-primary mb-2 me-1" onclick={addOnCharacter}>Add condition on a character</button>
-  <button type="button" class="btn btn-sm btn-outline-primary mb-2" onclick={addOnLocation}>Add condition on a location</button>
+  <button type="button" class="btn btn-sm btn-outline-primary mb-2 me-1" onclick={addOnLocation}>Add condition on a location</button>
+  <button type="button" class="btn btn-sm btn-outline-primary mb-2" onclick={addOnLight}>Add condition on the light</button>
   {#if conditions.length === 1 && isOnNumber(conditions[0])}
     <span class="small text-muted ms-2">For a range, add a second one: at least 5, and at most 10</span>
   {/if}

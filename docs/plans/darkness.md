@@ -1,6 +1,6 @@
 # Darkness
 
-Status: steps 1 and 2 done on 2027-01-02.
+Status: all the steps done on 2027-01-02.
 
 ## Context
 

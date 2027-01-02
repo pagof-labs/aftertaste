@@ -15,6 +15,7 @@ const { Character } = require("../aftertaste/brew/engine/adb/entities/character"
 const { Location } = require("../aftertaste/brew/engine/adb/entities/location");
 const { Thing } = require("../aftertaste/brew/engine/adb/entities/thing");
 const { ThingStatus } = require("../aftertaste/brew/engine/adb/entities/thing-status");
+const { Variable } = require("../aftertaste/brew/engine/adb/entities/variable");
 const { Word } = require("../aftertaste/brew/engine/adb/entities/word");
 const { isDarkHere } = require("../aftertaste/brew/engine/game/darkness");
 const SaveGame = require("../aftertaste/brew/engine/game/savegames/save-game");
@@ -320,6 +321,77 @@ test("a saved game remembers the light", async () => {
   page.on("load-saved-game", listener);
   assert.match((await ask("load")).at(-1), /^A wet cave/);
   page.off("load-saved-game", listener);
+});
+
+test("an action can need the light, or the dark", async () => {
+  const ActionId = await save("word", { text: "pray", type: "_0_action" });
+  const { StatusId } = hero;
+  const row = { ActionId, StatusId, BeforeStatusId: StatusId, AfterStatusId: StatusId };
+  for (const [operator, afterText] of [
+    ["is-dark", "A voice answers."],
+    ["is-lit", "Nobody answers."],
+  ]) {
+    await save("zero-character-on-character", { ...row, afterText, conditions: [{ type: "light", operator }] });
+  }
+  await assert.rejects(
+    save("zero-character-on-character", { ...row, conditions: [{ type: "light", operator: "is" }] }),
+    /wrong conditions/,
+  );
+  await startGame();
+  await play("take lamp");
+  assert.equal((await ask("pray")).at(-1), "Nobody answers.");
+  await play("north");
+  assert.equal((await ask("pray")).at(-1), "A voice answers.");
+  await play("ignite lamp");
+  assert.equal((await ask("pray")).at(-1), "Nobody answers.");
+});
+
+/** The dark frightens the main character, until the finale */
+async function addFear() {
+  const { StatusId } = hero;
+  const VariableId = await save("variable", { name: "fear", value: 0 });
+  const row = { StatusId, VariableId };
+  const add = (data) => save("time-character-on-variable", { ...row, ...data });
+  const light = (operator) => [{ type: "light", operator }];
+  await add({
+    moment: "turn",
+    operator: "+",
+    value: 1,
+    conditions: light("is-dark"),
+    afterText: "Something breathes.",
+  });
+  await add({ moment: "change", operator: "=", value: 0, conditions: light("is-lit") });
+  const FinaleId = await save("text-group", { name: "death", texts: [{ text: "You are eaten.", position: 0 }] });
+  const isAfraid = [{ type: "variable", VariableId, operator: ">=", value: 3 }];
+  await add({ moment: "change", operator: "+", value: 0, conditions: isAfraid, FinaleId });
+  return () => Variable.findById(VariableId).value;
+}
+
+test("the dark is dangerous, until there is a light", async () => {
+  const getFear = await addFear();
+  await startGame();
+  await play("take lamp");
+  assert.equal(getFear(), 0);
+  assert.deepEqual(await ask("north"), ["You go north.", DARK, "Something breathes."]);
+  assert.equal(getFear(), 1);
+  // what is refused takes no turn
+  await play("x me");
+  assert.equal(getFear(), 1);
+  await play("wait");
+  assert.equal(getFear(), 2);
+  await play("ignite lamp");
+  assert.equal(getFear(), 0);
+  await play("wait");
+  assert.equal(getFear(), 0);
+});
+
+test("the dark can end the story", async () => {
+  await addFear();
+  await startGame();
+  await play("north. wait");
+  const end = nextMessage("terminal-print", (text) => text.includes("You are eaten."));
+  page.send("terminal-input", "wait");
+  await end;
 });
 
 test("the values of the light are checked, and null by default", async () => {

@@ -9,7 +9,7 @@ const { isNumberValid, parseRandom, readNumber } = require("../utils/random-numb
  * a plain object: `{ type: "variable", VariableId, operator, value }`, or `{ type: "thing", ThingId, operator, LocationId }` for
  * where a thing is, and the same with "character" and CharacterId. `{ type: "thing-status", ThingId, operator, StatusId }` is on the
  * current status of a thing, and the same with "character-status" and "location-status": the status is never another one for who
- * inherits the consequence. `{ type: "turns", operator, value }`, the same with "chance", and `{ type: "location", operator, LocationId }`, where the main character
+ * inherits the consequence. `{ type: "light", operator }` is on whether the main character can see: see light.js. `{ type: "turns", operator, value }`, the same with "chance", and `{ type: "location", operator, LocationId }`, where the main character
  * is, are on the automatic variables: see variable-names.js. `{ type: "random", random, operator, value }` is on a new random
  * number, such as "random(1, 6)". Each `value`, also of a change, can be a random number too: see random-numbers.js. The lists are shared by the steps of undo: replace them, never change them.
  *
@@ -25,7 +25,7 @@ const { isNumberValid, parseRandom, readNumber } = require("../utils/random-numb
  * - `test(condition, game)`: whether it is true. `game.getValue(variableId)` returns undefined if there is no such variable, and
  *   so do `game.isThingIn(thingId, locationId)` and `game.isCharacterIn(characterId, locationId)` if there is no such entity, and
  *   `game.getStatusId(type, id)`. The others are `game.getTurns()`,
- *   `game.getChance()`, `game.getLocationId()`, `game.getGiven()` and `game.getStatusTurns()`
+ *   `game.getChance()`, `game.getLocationId()`, `game.getGiven()`, `game.getStatusTurns()` and `game.isDark()`
  * - `describe(condition)`: for the builder, a list of texts and of entities: `{ type, id }`, shown with their names,
  *   or `{ type: "automatic", name }`
  *
@@ -132,6 +132,14 @@ const conditionTypes = Object.freeze({
       ` ${operator} `,
       { type: "location", id: LocationId },
     ],
+  },
+  // where the main character is, wherever what has the consequence is
+  light: {
+    relations: [],
+    operators: { "is-dark": "it is dark", "is-lit": "it is lit" },
+    hasValue: false,
+    test: ({ operator }, { isDark }) => isDark() === (operator === "is-dark"),
+    describe: ({ operator }) => [conditionTypes.light.operators[operator]],
   },
   // the location can also be an inventory or the contents of a thing
   thing: {

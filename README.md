@@ -386,6 +386,17 @@ For example, a cave is dark, and a lamp has the status `lit`, which gives light.
   again only with another light.
 - To make a lamp burn out, use [Time](#time) with the condition "turns in this status".
 
+The condition "it is dark" makes the dark dangerous. For example, these consequences of the main character, with a variable `fear`, give
+the player some turns to find a light:
+
+| When       | Only if       | What happens                                                       |
+| ---------- | ------------- | ------------------------------------------------------------------ |
+| each turn  | it is dark    | adds 1 to `fear`, with the text "Something is breathing near you." |
+| as soon as | `fear` ≥ 3    | the finale                                                         |
+| as soon as | it is lit     | sets `fear` to 0                                                   |
+
+The turn in which the player enters counts, also if a character who gives light arrives in the same turn.
+
 ## Variables
 
 A variable is a whole number which changes during the game, such as `money`. To create one, choose "Add variable" in the menu of
@@ -501,6 +512,9 @@ The same conditions can check the **status** instead of the place: in "Check" ch
 example, `read map` can work only if the lamp is `lit`. "Add condition on a location" is only for the status of a location; for
 where the hero is, use the variable `location`. What counts is the current status, wherever the thing, the character or the
 location is.
+
+"Add condition on the light" checks if it is dark or lit where the hero is, wherever the thing or the character with the consequence is:
+see [Darkness](#darkness).
 
 A status which inherits a consequence does not change its conditions: in the status `initial` of the lamp, the condition "lamp is
 initial" is false when the lamp is `lit`.
