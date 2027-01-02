@@ -31,7 +31,8 @@ _viewsMap[Views.start] = new StartView();
 class TerminalView {
   async onOpen() {
     mainLog(LogLevel.LOWER, "open Terminal view");
-    //
+    // before anything is printed
+    await terminal.showStyle();
     await terminal.removeTopImage();
     await terminal.closeInput();
     await terminal.clearHistory();
@@ -52,6 +53,7 @@ class TerminalView {
     await terminal.closeInput();
     await terminal.clearHistory();
     await terminal.clearStatusLine();
+    await terminal.clearStyle();
   }
 }
 _viewsMap[Views.terminal] = new TerminalView();

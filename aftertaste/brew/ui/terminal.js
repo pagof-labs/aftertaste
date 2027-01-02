@@ -503,7 +503,7 @@ class TextPlayer {
     if (this.header.length > 0) {
       await terminal.skip();
       for (let i in this.header) {
-        await terminal.print(this.header[i] /*, ["text-center"]*/);
+        await terminal.print(this.header[i], ["fixed-width"]);
         const delta = Math.min(300, (1.0 / i ** 1.35) * 600);
         if (hasPauses()) await delay(delta);
       }
@@ -550,7 +550,7 @@ class TextPlayer {
 
   async finish() {
     for (let line of this.footer) {
-      await terminal.print(line);
+      await terminal.print(line, ["fixed-width"]);
     }
 
     if (this.onFinish) {

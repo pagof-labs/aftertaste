@@ -3,6 +3,7 @@ import { Views } from "../../aftertaste/core/ui/views.js";
 import { mainAPI } from "../main/main-worker.js";
 import { checkExtension, saveToFile } from "../common/file-save.js";
 import { takeStory } from "../common/play-transfer.js";
+import { toCssVariables } from "../common/game-style.js";
 import { CommandHistory } from "./command-history.js";
 import { Transcript } from "./transcript.js";
 import { exitLive, isRunningScript, startLive } from "./live.js";
@@ -362,6 +363,14 @@ mainAPI.terminalStatusLine((statusLine) => {
   if (terminal.hasClass("has-status-line") === Boolean(statusLine)) return;
   terminal.toggleClass("has-status-line", Boolean(statusLine));
   terminalScrollToBottom();
+});
+
+mainAPI.storyStyle((style) => {
+  // without them, the page has its own ones, or those of the packaged story
+  for (const [name, value] of Object.entries(toCssVariables(style))) {
+    if (style) document.body.style.setProperty(name, value);
+    else document.body.style.removeProperty(name);
+  }
 });
 
 mainAPI.showPicture((imageURL) => {

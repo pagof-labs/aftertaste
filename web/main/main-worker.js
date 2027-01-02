@@ -87,6 +87,8 @@ export const mainAPI = Object.freeze({
   terminalPull: (callback) => ipcWeb.on("terminal-pull", (lines) => callback(lines)),
   // { left, center, right }, without those which are empty, or null to hide it
   terminalStatusLine: (callback) => ipcWeb.on("terminal-status-line", (statusLine) => callback(statusLine)),
+  // the style of the story which is played, or null at its end: see story-style.js
+  storyStyle: (callback) => ipcWeb.on("story-style", (style) => callback(style)),
   showPicture: (callback) => ipcWeb.on("show-picture", (imageURL) => callback(imageURL)),
   hidePicture: (callback) => ipcWeb.on("hide-picture", () => callback()),
   clearPictureCanvas: (callback) => ipcWeb.on("clear-picture-canvas", () => callback()),

@@ -1,22 +1,6 @@
-@font-face {
-  font-family: "Press Start 2P";
-  src: url("fonts/PressStart2P-Regular.ttf");
-}
-
-@font-face {
-  font-family: "Pixelify Sans";
-  src: url("fonts/PixelifySans-Regular.ttf");
-}
-
-@font-face {
-  font-family: "VT323";
-  src: url("fonts/VT323-Regular.ttf");
-}
-
 :root {
   --viewport-padding: 16px;
   --frame-width: 36px;
-  --frame: var(--frame-width) solid #909090;
   /* the height of the window, without the margins and the frame above and below */
   --view-height: calc(100vh - 2 * var(--viewport-padding) - 2 * var(--frame-width));
   --start-width: 1024px;
@@ -26,17 +10,37 @@
   --terminal-height: var(--view-height);
   --terminal-prompt-height: 32px;
   --status-line-height: 0px;
+
+  /* The default style. The page replaces these with those of the story: see web/common/game-style.js */
+  --game-font: "VT323", verdana, arial, sans-serif;
+  --game-font-size: 20px;
+  --game-line-height: 20px;
+  --game-fixed-font: "VT323", verdana, arial, sans-serif;
+  --game-fixed-font-size: 20px;
+  --game-page: #000000;
+  --game-frame: #909090;
+  --game-background: #101010;
+  --game-text: #b0b0b0;
+  --game-description: #3b7ddc;
+  --game-pages: #efcd8d;
+  --game-highlight: #e0e0e0;
+  --game-success: #006400;
+  --game-error: #8b0000;
+  --game-status-background: #b0b0b0;
+  --game-status-text: #101010;
+  --game-picture-background: #000000;
+  --game-picture-lines: #d0d0d0;
 }
 
 body {
-  font-family: "VT323", verdana, arial, sans-serif;
-  background-color: black;
+  font-family: var(--game-font);
+  background-color: var(--game-page);
 }
 
 p {
   margin-bottom: 0;
-  line-height: 20px;
-  font-size: 20px;
+  line-height: var(--game-line-height);
+  font-size: var(--game-font-size);
 }
 
 @keyframes fadeIn {
@@ -64,7 +68,7 @@ p {
   box-sizing: content-box;
   width: calc(var(--start-width) - 2 * var(--start-padding));
   height: calc(var(--start-height) - 2 * var(--start-padding));
-  border: var(--frame);
+  border: var(--frame-width) solid var(--game-frame);
   background-color: black;
   background-image: url(../images/marble-logo.webp);
   background-size: cover;
@@ -95,10 +99,10 @@ p {
 
 #terminal {
   box-sizing: content-box;
-  border: var(--frame);
+  border: var(--frame-width) solid var(--game-frame);
   width: var(--terminal-width);
   height: var(--terminal-height);
-  background-color: #101010;
+  background-color: var(--game-background);
   position: relative;
 }
 
@@ -113,9 +117,9 @@ p {
   align-items: center;
   height: var(--status-line-height);
   padding: 0 20px;
-  background-color: #b0b0b0;
-  color: #101010;
-  font-size: 20px;
+  background-color: var(--game-status-background);
+  color: var(--game-status-text);
+  font-size: var(--game-font-size);
   line-height: 1;
 }
 
@@ -139,8 +143,8 @@ p {
   top: var(--status-line-height);
   left: 0;
   width: 100%;
-  background-color: #101010;
-  border-bottom: 1px solid #b0b0b0;
+  background-color: var(--game-background);
+  border-bottom: 1px solid var(--game-text);
   padding: 4px;
   display: flex;
   justify-content: center;
@@ -158,21 +162,16 @@ p {
   margin-bottom: 5px;
 }
 
-#terminal-history {
-  background-color: #202020;
-  color: #b0b0b0 !important;
-}
-
 #terminal-history .text-primary {
-  color: #3b7ddc !important;
+  color: var(--game-description) !important;
 }
 
 #terminal-history .text-secondary {
-  color: #efcd8d !important;
+  color: var(--game-pages) !important;
 }
 
 #terminal-history .text-light {
-  color: #e0e0e0 !important;
+  color: var(--game-highlight) !important;
 }
 
 #terminal-history .text-info {
@@ -180,11 +179,11 @@ p {
 }
 
 #terminal-history .text-success {
-  color: darkgreen !important;
+  color: var(--game-success) !important;
 }
 
 #terminal-history .text-danger {
-  color: darkred !important;
+  color: var(--game-error) !important;
 }
 
 #terminal-history {
@@ -193,13 +192,21 @@ p {
   overflow-y: scroll;
   padding-left: 20px;
   padding-right: 20px;
-  background-color: #101010;
-  font-size: 20px;
+  background-color: var(--game-background);
+  color: var(--game-text);
+  scrollbar-color: var(--game-text) var(--game-background);
+  font-size: var(--game-font-size);
 }
 
 /* the texts are plain, with their own line breaks */
 #terminal-history p {
   white-space: pre-wrap;
+}
+
+/* the lines drawn with characters, such as the separators */
+#terminal-history .fixed-width {
+  font-family: var(--game-fixed-font);
+  font-size: var(--game-fixed-font-size);
 }
 
 .picture-padding {
@@ -210,23 +217,24 @@ p {
   width: var(--terminal-width);
   height: var(--terminal-prompt-height);
   overflow-y: scroll;
-  background-color: #101010;
-  font-size: 20px;
+  background-color: var(--game-background);
+  scrollbar-color: var(--game-text) var(--game-background);
+  font-size: var(--game-font-size);
 }
 
 #terminal-prompt-cta {
+  flex: none;
   margin-left: 20px;
   margin-right: 10px;
-  font-size: 20px;
-  color: #b0b0b0;
+  color: var(--game-text);
 }
 
 #terminal-prompt-input {
-  width: 800px;
+  flex: 1;
+  min-width: 0;
   border: 0;
-  background-color: #101010 !important;
-  font-size: 20px;
-  color: #b0b0b0;
+  background-color: transparent;
+  color: var(--game-text);
 }
 
 #terminal-prompt-input:focus-visible {
@@ -245,6 +253,7 @@ p {
   border-radius: 6px;
   background-color: #101010;
   color: #e0e0e0;
+  font-family: "VT323", verdana, arial, sans-serif; /* not the one of the story */
   font-size: 18px;
 }
 

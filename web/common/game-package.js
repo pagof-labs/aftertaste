@@ -8,6 +8,7 @@ export const GAME_FILES = [
   "LICENSE",
   "resources/brew/reserved.json",
   "web/common/debug-controls.css",
+  "web/common/fonts.css",
   "web/game/css/app.css",
   "web/game/css/fonts/PixelifySans-OFL.txt",
   "web/game/css/fonts/PixelifySans-Regular.ttf",

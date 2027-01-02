@@ -107,6 +107,8 @@ class Story {
   statusLine = {};
   // The words of the automatic variables, by name: see variable-words.js. Replace it, never change it
   automaticWords = {};
+  // The font, the colors and the images of the game: see story-style.js. Replace it, never change it
+  style = {};
   // The automatic variable: a new number for each command. It is not saved, because loading a game is a command too
   chance = rollChance(DEFAULT_CHANCE_MAX);
   // The maximum of `chance`, which the author can change
@@ -126,6 +128,7 @@ class Story {
     this.locationPositions = {};
     this.statusLine = {};
     this.automaticWords = {};
+    this.style = {};
     this.chanceMax = DEFAULT_CHANCE_MAX;
     this._stats = new StoryStats();
   }
@@ -207,7 +210,7 @@ class Story {
   /** What the builder shows of the story, besides its entities */
   getInfo() {
     const { descriptor, introId, intro, locale, mainCharacterName } = this;
-    const { folderExpansion, locationPositions, statusLine, automaticWords, chanceMax } = this;
+    const { folderExpansion, locationPositions, statusLine, automaticWords, chanceMax, style } = this;
     return {
       descriptor,
       introId,
@@ -219,6 +222,7 @@ class Story {
       statusLine,
       automaticWords,
       chanceMax,
+      style,
     };
   }
 
@@ -235,7 +239,8 @@ class Story {
       optional(this.locationPositions),
       optional(this.statusLine),
       optional(this.automaticWords),
-      this.chanceMax === DEFAULT_CHANCE_MAX ? undefined : this.chanceMax
+      this.chanceMax === DEFAULT_CHANCE_MAX ? undefined : this.chanceMax,
+      optional(this.style)
     );
   }
 }

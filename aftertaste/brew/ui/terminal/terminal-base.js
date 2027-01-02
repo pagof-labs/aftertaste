@@ -66,7 +66,7 @@ module.exports = class TerminalBase {
   }
 
   async separator() {
-    await this.hilight(this._separatorString());
+    await this.print(this._separatorString(), ["text-light", "fixed-width"]);
   }
 
   _separatorString() {
@@ -113,6 +113,15 @@ module.exports = class TerminalBase {
 
   async clearStatusLine() {
     sendToWeb("terminal-status-line", null);
+  }
+
+  /** The page shows the style of the story until the view is closed */
+  async showStyle() {
+    sendToWeb("story-style", story.style);
+  }
+
+  async clearStyle() {
+    sendToWeb("story-style", null);
   }
 
   async openInput() {

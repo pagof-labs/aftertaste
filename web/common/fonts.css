@@ -1,0 +1,15 @@
+/* The fonts which a story can have, besides those of the device. The browser loads only those which are used */
+@font-face {
+  font-family: "Press Start 2P";
+  src: url("../game/css/fonts/PressStart2P-Regular.ttf");
+}
+
+@font-face {
+  font-family: "Pixelify Sans";
+  src: url("../game/css/fonts/PixelifySans-Regular.ttf");
+}
+
+@font-face {
+  font-family: "VT323";
+  src: url("../game/css/fonts/VT323-Regular.ttf");
+}

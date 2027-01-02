@@ -22,6 +22,7 @@ const { StoryDescriptor, StoryRefId } = require("../../../brew/engine/game/story
 const reservedWords = require("../../../brew/engine/archiving/loader/reserved-words");
 const { normalizeChanceMax } = require("../../../brew/engine/utils/random-numbers");
 const { normalizeStatusLine } = require("../../../brew/engine/utils/status-line");
+const { normalizeStyle } = require("../../../brew/engine/utils/story-style");
 const { updateLocationPositions } = require("./entities/location-positions");
 
 /** The word of the name of an entity of a new story */
@@ -35,6 +36,7 @@ function getStoryChangeLabel(data) {
   const fields = Object.keys(data);
   if (fields.length === 1 && fields[0] === "locale") return "language of the story";
   if (fields.length === 1 && fields[0] === "mainCharacterName") return "main character";
+  if (fields.length === 1 && fields[0] === "style") return "style of the story";
   return "data of the story";
 }
 
@@ -70,8 +72,9 @@ function registerStoryHandlers(services) {
 
   // from builder view
   // Returns the zip of the new story, which the page must load. The open story does not change.
-  // `chanceMax` is the maximum of the variable `chance`, and the default one if it is missing
-  onStory("create-new-story", async ({ chanceMax } = {}) => {
+  // `chanceMax` is the maximum of the variable `chance`, and the default one if it is missing.
+  // `style` is its style: see story-style.js
+  onStory("create-new-story", async ({ chanceMax, style } = {}) => {
     const previousData = ADB._d;
     const previousStory = { ...story };
     let saveInfo;
@@ -175,6 +178,7 @@ function registerStoryHandlers(services) {
       story.intro = [introText.text];
       story.mainCharacterName = heroCharacter.name;
       story.chanceMax = normalizeChanceMax(chanceMax);
+      story.style = normalizeStyle(style);
 
       saveInfo = story.saveInfo();
     } finally {
@@ -207,6 +211,7 @@ function registerStoryHandlers(services) {
       );
       if (data.introId !== undefined) story.introId = data.introId;
       if (data.statusLine !== undefined) story.statusLine = normalizeStatusLine(data.statusLine);
+      if (data.style !== undefined) story.style = normalizeStyle(data.style);
 
       if (story.descriptor.locale !== current.locale) {
         story.locale = story.descriptor.locale;

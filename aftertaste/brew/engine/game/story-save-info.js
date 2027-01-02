@@ -13,6 +13,7 @@ class StorySaveInfo {
    * @param {{ left?: string, center?: string, right?: string }} [statusLine] - The texts which are always visible in the game
    * @param {{ turns?: Object[], chance?: Object[] }} [automaticWords] - The words of the automatic variables
    * @param {number} [chanceMax] - The maximum of the automatic variable `chance`, if it is not the default one
+   * @param {Object} [style] - The font, the colors and the images of the game: see story-style.js
    */
   constructor(
     descriptor,
@@ -24,7 +25,8 @@ class StorySaveInfo {
     locationPositions,
     statusLine,
     automaticWords,
-    chanceMax
+    chanceMax,
+    style
   ) {
     this.descriptor = descriptor;
     this.introId = introId;
@@ -36,6 +38,7 @@ class StorySaveInfo {
     this.statusLine = statusLine;
     this.automaticWords = automaticWords;
     this.chanceMax = chanceMax;
+    this.style = style;
   }
 
   /**
@@ -56,6 +59,7 @@ class StorySaveInfo {
       statusLine: this.statusLine,
       automaticWords: this.automaticWords,
       chanceMax: this.chanceMax,
+      style: this.style,
     };
   }
 
@@ -75,7 +79,8 @@ class StorySaveInfo {
       json.locationPositions,
       json.statusLine,
       json.automaticWords,
-      json.chanceMax
+      json.chanceMax,
+      json.style
     );
   }
 }
