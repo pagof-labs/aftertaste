@@ -6,6 +6,8 @@ are summarized.
 
 ## [Unreleased]
 
+## [2.11.0] - 2027-01-02
+
 ### Added
 
 - Game: in a dark place the player sees nothing without a light, such as a lamp or a glowing character.
@@ -344,7 +346,8 @@ are summarized.
 
 - First version for the browser: the engine and the game in the browser.
 
-[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.10.0...devel
+[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.11.0...devel
+[2.11.0]: https://github.com/pagof-labs/aftertaste/compare/2.10.0...2.11.0
 [2.10.0]: https://github.com/pagof-labs/aftertaste/compare/2.9.0...2.10.0
 [2.9.0]: https://github.com/pagof-labs/aftertaste/compare/2.8.1...2.9.0
 [2.8.1]: https://github.com/pagof-labs/aftertaste/compare/2.8.0...2.8.1
