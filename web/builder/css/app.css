@@ -55,7 +55,7 @@
   outline: none !important;
 }
 
-/* Of the navbar, as its logo, and of the title of the story under it: see BuilderEditor.svelte */
+/* Of the navbar, and of the title of the story under it: see BuilderEditor.svelte */
 :root {
   --header-height: 48px;
 }
