@@ -33,6 +33,9 @@ const { isNumberValid, parseRandom, readNumber } = require("../utils/random-numb
  *
  * `variableOperations` is the table of what a consequence can do to its target, if it is a variable.
  */
+/** Only 0 is a multiple of 0 */
+const isMultiple = (a, b) => (b === 0 ? a === 0 : a % b === 0);
+
 const COMPARISONS = {
   ">=": (a, b) => a >= b,
   "<=": (a, b) => a <= b,
@@ -40,6 +43,8 @@ const COMPARISONS = {
   "<": (a, b) => a < b,
   "=": (a, b) => a === b,
   "!=": (a, b) => a !== b,
+  "multiple-of": isMultiple,
+  "not-multiple-of": (a, b) => !isMultiple(a, b),
 };
 
 const COMPARISON_LABELS = {
@@ -49,7 +54,13 @@ const COMPARISON_LABELS = {
   "<": "< less than",
   "=": "= equal to",
   "!=": "≠ different from",
+  "multiple-of": "is a multiple of",
+  "not-multiple-of": "is not a multiple of",
 };
+
+/** An operator and its value, as the builder shows them after a number */
+const describeComparison = ({ operator, value }) =>
+  ` ${operator.endsWith("multiple-of") ? COMPARISON_LABELS[operator] : operator} ${value}`;
 
 /** A condition on the current status of a thing, a character or a location, wherever it is */
 const createStatusCondition = (kind, name) => ({
@@ -80,14 +91,14 @@ const conditionTypes = Object.freeze({
       const current = getValue(VariableId);
       return current !== undefined && COMPARISONS[operator](current, readNumber(value));
     },
-    describe: ({ VariableId, operator, value }) => [{ type: "variable", id: VariableId }, ` ${operator} ${value}`],
+    describe: ({ VariableId, ...comparison }) => [{ type: "variable", id: VariableId }, describeComparison(comparison)],
   },
   turns: {
     relations: [],
     operators: COMPARISON_LABELS,
     hasValue: true,
     test: ({ operator, value }, { getTurns }) => COMPARISONS[operator](getTurns(), readNumber(value)),
-    describe: ({ operator, value }) => [{ type: "automatic", name: "turns" }, ` ${operator} ${value}`],
+    describe: (condition) => [{ type: "automatic", name: "turns" }, describeComparison(condition)],
   },
   chance: {
     relations: [],
@@ -95,7 +106,7 @@ const conditionTypes = Object.freeze({
     hasValue: true,
     isByChance: true,
     test: ({ operator, value }, { getChance }) => COMPARISONS[operator](getChance(), readNumber(value)),
-    describe: ({ operator, value }) => [{ type: "automatic", name: "chance" }, ` ${operator} ${value}`],
+    describe: (condition) => [{ type: "automatic", name: "chance" }, describeComparison(condition)],
   },
   random: {
     relations: [],
@@ -104,7 +115,7 @@ const conditionTypes = Object.freeze({
     hasRandom: true,
     isByChance: true,
     test: ({ random, operator, value }) => COMPARISONS[operator](readNumber(random), readNumber(value)),
-    describe: ({ random, operator, value }) => [`${random} ${operator} ${value}`],
+    describe: (condition) => [`${condition.random}${describeComparison(condition)}`],
   },
   // since when what has the consequence is in its current status: 0 in the turn in which the status begins
   "status-turns": {
@@ -113,7 +124,7 @@ const conditionTypes = Object.freeze({
     hasValue: true,
     isOnlyTimed: true,
     test: ({ operator, value }, { getStatusTurns }) => COMPARISONS[operator](getStatusTurns(), readNumber(value)),
-    describe: ({ operator, value }) => [`turns in this status ${operator} ${value}`],
+    describe: (condition) => [`turns in this status${describeComparison(condition)}`],
   },
   // how much of a variable is received: only the consequences of who receives it can have it
   given: {
@@ -122,7 +133,7 @@ const conditionTypes = Object.freeze({
     hasValue: true,
     isOnlyReceived: true,
     test: ({ operator, value }, { getGiven }) => COMPARISONS[operator](getGiven(), readNumber(value)),
-    describe: ({ operator, value }) => [`amount received ${operator} ${value}`],
+    describe: (condition) => [`amount received${describeComparison(condition)}`],
   },
   location: {
     relations: [{ name: "Location", type: "location" }],

@@ -241,3 +241,20 @@ test("a character wanders or follows: the author writes it, and a verb cannot ha
   await expect(group(again)).not.toContainText("only in");
   await builder.save();
 });
+
+test("something happens every two turns", async ({ builder }, testInfo) => {
+  await builder.edit("goblin", "character");
+  const actions = await builder.openStatus("initial", "Consequences");
+  await addTimed(actions);
+  await field(actions, "Target").selectOption({ label: "this" });
+  await button(actions, "Add condition on a variable").click();
+  const condition = actions.getByRole("group", { name: "only if 1" });
+  await field(condition, "Variable").selectOption({ label: "turns" });
+  await field(condition, "Operation").selectOption({ label: "is a multiple of" });
+  await field(condition, "Value").fill("2");
+  await button(actions, "Done").click();
+  await builder.save();
+
+  await builder.reopen("goblin", testInfo, "character");
+  await expect(await builder.openStatus("initial", "Consequences")).toContainText("turns is a multiple of 2");
+});

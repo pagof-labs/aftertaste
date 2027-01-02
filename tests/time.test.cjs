@@ -896,3 +896,39 @@ test("a movement: what is wrong is refused, and its locations cannot be deleted"
   assert.equal(row().within, null);
   await deleteEntity("location", ids.attic);
 });
+
+test("is a multiple of: something happens every few turns, such as a slow character who follows", async () => {
+  await loadInBuilder(zip);
+  const hero = Character.findAll()[0];
+  const { id: startId } = Location.findByName("start");
+  const hall = await save("location", { name: "hall" });
+  const id = await save("character", { name: "snail", LocationId: startId, visible: true });
+  const { StatusId } = Character.findById(id);
+  const conditions = [{ type: "turns", operator: "multiple-of", value: 2 }];
+  const row = { moment: "turn", StatusId, BeforeStatusId: StatusId };
+  await save("time-character-on-character", { ...row, movement: "follow", conditions });
+  const count = async (name, condition) => {
+    const VariableId = await save("variable", { name, value: 0 });
+    const change = { moment: "turn", StatusId, VariableId, operator: "+", value: 1 };
+    await save("time-character-on-variable", { ...change, conditions: [condition] });
+  };
+  await count("others", { type: "turns", operator: "not-multiple-of", value: 3 });
+  await count("zero", { type: "turns", operator: "multiple-of", value: 0 });
+  const start = Location.findById(startId);
+  const exit = { statusId: start.StatusId, directionId: Word.findByText("north").id, locationId: hall, verbId: null };
+  await page.invoke("save-changes", [{ action: "set-direction", ...exit }]);
+  assert.equal(hero.LocationId, startId);
+
+  await playStory();
+  const snail = Character.findByName("snail");
+  await play("north");
+  assert.equal(story.turns, 1);
+  assert.equal(snail.LocationId, startId);
+  await play("wait");
+  assert.equal(snail.LocationId, hall);
+  await play("wait. wait. wait. wait");
+  assert.equal(story.turns, 6);
+  // 1, 2, 4 and 5
+  assert.equal(Variable.findByName("others").value, 4);
+  assert.equal(Variable.findByName("zero").value, 0);
+});

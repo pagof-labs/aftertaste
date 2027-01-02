@@ -9,6 +9,7 @@ are summarized.
 ### Added
 
 - Builder: a condition on whether the location of a thing or character needs a light, e.g. for guards with torches.
+- Builder: conditions "is a multiple of" and "is not a multiple of", e.g. for what happens every other turn.
 
 ### Fixed
 
