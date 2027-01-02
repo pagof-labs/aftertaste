@@ -12,6 +12,7 @@ are summarized.
 - Game: `me` and `myself` are the main character: `examine me` shows its description.
 - Game: `help`, or `?`, explains how to play.
 - Game: `take all from chest` and `put all in chest`.
+- Game: a command can have more names, as `take key and lamp` or `put key, lamp in chest`.
 - Builder: on the map, the list of the things of a location includes those in its containers and inventories.
 - Builder: the lists of things, also in the forms, include the amounts which can be taken, such as coins.
 - Builder: "Download web bundle", "Play" and "Debug" are also next to "Edit", in the header of the story.

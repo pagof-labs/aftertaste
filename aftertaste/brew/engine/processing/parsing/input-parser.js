@@ -5,6 +5,7 @@ const { getKinds } = require("../../adb/word-kinds");
 const { mainLog } = require("../../utils/log");
 const { DrinkBeerExecutor } = require("../execution/base/drink-beer-executor");
 const { AllActionExecutor } = require("../execution/actions/one/all-action-executor");
+const { ListActionExecutor } = require("../execution/actions/one/list-action-executor");
 const { AskObjectExecutor } = require("../execution/base/ask-object-executor");
 const { DispatchExecutor } = require("../execution/base/executor");
 const { HelpExecutor } = require("../execution/commands/help-executor");
@@ -52,7 +53,7 @@ class AsciiTokenizer {
   static tokenize(str, isKnown = () => true) {
     const find = (...tokens) => Word.findKnownByTokens(isKnown, ...tokens);
     let results = new TokenizeResults();
-    let inputTokens = str.split(" ");
+    let inputTokens = AsciiTokenizer.splitCommas(str).split(" ");
     const maxLength = Math.max(1, ...Word.findAll().map(({ text }) => text?.split(" ").length ?? 0));
     for (let i = 0; i < inputTokens.length; i++) {
       let word;
@@ -76,6 +77,13 @@ class AsciiTokenizer {
     }
 
     return results;
+  }
+
+  /** The commas become tokens, unless they are in a name of the story */
+  static splitCommas(str) {
+    const text = str.toLowerCase();
+    const isInName = Word.findAll().some((word) => word.text?.includes(",") && text.includes(word.text.toLowerCase()));
+    return isInName ? str : str.replace(/\s*,\s*/g, " , ").trim();
   }
 
   static isInteger(str) {
@@ -202,6 +210,9 @@ class JapaneseTokenizer {
 // 箱から: see one-action-from-take.js
 const SOURCE_PARTICLE = "から";
 
+// 鍵とランプ: と between two names
+const LIST_PARTICLE = "と";
+
 // 5枚, and also in 5枚のコイン: what follows a number, which the game ignores
 const COUNTER = /^[枚個本つ匹冊円杯]?の?$/;
 
@@ -210,6 +221,7 @@ const SPECIAL_WORDS = {
   [ParseLocale.ASCII]: {
     again: ["again", "g"],
     all: ["all", "everything"],
+    and: ["and", ","],
     help: ["help", "?"],
     it: ["it", "them"],
     me: ["me", "myself"],
@@ -219,6 +231,7 @@ const SPECIAL_WORDS = {
   [ParseLocale.JAPANESE]: {
     again: ["もう一度", "もういちど"],
     all: ["全部", "ぜんぶ", "すべて", "全て"],
+    and: [], // see _addJapaneseList
     help: ["ヘルプ", "へるぷ", "使い方", "つかいかた", "遊び方", "あそびかた", "help", "?"],
     it: ["それ"],
     me: ["自分", "私", "わたし"],
@@ -246,6 +259,9 @@ const isOnlyCharacter = (word) => getKinds(word).join() === WordEntityType.chara
 
 const isQuantity = (word) => word?.type == WordType.number || Boolean(word?.isAll);
 const toQuantity = (word) => (word.isAll ? ALL : Number.parseInt(word.text));
+const isName = (word) => word?.type == WordType.name;
+const isActionVerb = (word) => [WordType._1_action, WordType._2_action].includes(word?.type);
+const createList = (names) => Object.assign(Object.create(names[0]), { names });
 const isOtherParticle = (word) => word?.type == WordType.particle && word.text != OBJECT_PARTICLE;
 const isNameOrIt = (word) => word != null && (word.type == WordType.name || Boolean(word.isIt));
 const withQuantity = (name, quantity = null) => Object.assign(name, { quantity });
@@ -338,10 +354,60 @@ module.exports = class InputParser {
       if (!referent) return new MessageExecutor(terminal, "unknown_referent", words.find(({ isIt }) => isIt).text);
       words = words.map((word) => (word.isIt ? withQuantity(createName(referent.name, referent.entity), word.quantity) : word));
     }
+    words = i18n.isJapanese ? InputParser._addJapaneseList(words) : InputParser._addList(words);
+    // "and" somewhere else
+    if (words.some(({ isAnd }) => isAnd)) return null;
     const ambiguousWord = words.find((word) => !word.isAll && word.getCanonical() == null);
     if (ambiguousWord) return executorFactory.getAmbiguousTokenExecutor(terminal, ambiguousWord.text);
     if (words.some(({ isAll }) => isAll)) return InputParser._parseAll(terminal, words);
+    if (words.some(({ names }) => names)) return InputParser._parseList(terminal, words, results.toBeConfirmed);
     return executorFactory.get(terminal, new WordMap(words), results.toBeConfirmed);
+  }
+
+  /** "key and lamp", after the verb, becomes only one name with the list of all of them in `names` */
+  static _addList(words) {
+    if (!isActionVerb(words[0]) || !isName(words[1]) || !words[2]?.isAnd) return words;
+    const names = [words[1]];
+    let end = 2;
+    while (words[end]?.isAnd) {
+      // "key, and lamp"
+      while (words[end]?.isAnd) end++;
+      if (!isName(words[end])) return words;
+      names.push(words[end++]);
+    }
+    return [words[0], createList(names), ...words.slice(end)];
+  }
+
+  /**
+   * The same for 鍵とランプを取る, and also 鍵、ランプを取る, whose comma is ignored by the tokenizer. In 商人と鍵を交換する, where there
+   * is no other name, と is the particle of the merchant
+   */
+  static _addJapaneseList(words) {
+    const verb = words.at(-1);
+    const end = words.findIndex((word, i) => word.text == OBJECT_PARTICLE && isName(words[i - 1]));
+    if (!isActionVerb(verb) || end < 0) return words;
+    const names = [words[end - 1]];
+    let start = end - 1;
+    while (start > 0) {
+      const index = words[start - 1].text == LIST_PARTICLE ? start - 2 : start - 1;
+      if (!isName(words[index])) break;
+      names.unshift(words[index]);
+      start = index;
+    }
+    const others = [...words.slice(0, start), ...words.slice(end)];
+    const isMissingOne = verb.type == WordType._2_action && !others.some(isName);
+    if (names.length == 1 || isMissingOne) return words;
+    return [...words.slice(0, start), createList(names), ...words.slice(end)];
+  }
+
+  /** A command for each name of a list */
+  static _parseList(terminal, words, toBeConfirmed) {
+    const { names } = words.find((word) => word.names);
+    const executors = names.map((name) =>
+      // a new array for each one, because the word map changes it
+      executorFactory.get(terminal, new WordMap(words.map((word) => (word.names ? name : word))), toBeConfirmed),
+    );
+    return executors.every(Boolean) ? new ListActionExecutor(terminal, executors) : null;
   }
 
   /** "5 coins" and "all coins" become only one name, with its quantity */
@@ -381,6 +447,7 @@ module.exports = class InputParser {
       if (word.isUnknown) {
         if (isSpecial("it", word.text)) return { text: word.text, isIt: true };
         if (isSpecial("all", word.text)) return { text: word.text, isAll: true };
+        if (isSpecial("and", word.text)) return { text: word.text, isAnd: true };
         return word;
       }
       if (word.type != WordType.name) return word;

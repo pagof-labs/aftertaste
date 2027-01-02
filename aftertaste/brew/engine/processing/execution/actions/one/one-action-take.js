@@ -24,8 +24,12 @@ class OneActionTake extends OneActionDo {
     return results;
   }
 
+  resolveAmount() {
+    return resolveAmount(this, { isTaking: true });
+  }
+
   executeAmount() {
-    const { amount, sources, results } = resolveAmount(this, { isTaking: true });
+    const { amount, sources, results } = this.resolveAmount();
     if (results) return results;
     moveFrom(this.complement, sources, this.subject.InventoryId, amount);
     this.doable = true;

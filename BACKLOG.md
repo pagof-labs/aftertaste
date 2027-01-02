@@ -4,7 +4,7 @@ Known problems and improvements which are not scheduled yet. Longer entries have
 
 - **Game: `transcript` command.** Saves in a text file all that was typed and printed, for example to know what the testers of a
   story tried to do.
-- **Game: more things or commands in one line.** `take key and lamp`, and `take lamp. look` or `take lamp then look`, as in Zork.
+- **Game: more commands in one line.** `take lamp. look` or `take lamp then look`, as in Zork.
   To decide: what happens to the rest of the line after a failure, a question or a transition.
 - **Darkness.** (Zork) Locations where the player sees nothing without a light. To decide: whether the
   conditions on the status are enough, or the locations and the things need attributes of their own.

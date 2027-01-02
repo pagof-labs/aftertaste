@@ -135,16 +135,16 @@ class DispatchExecutor extends Executor {
   }
 
   async execute() {
+    return (await this.createExecutor()?.execute()) ?? null;
+  }
+
+  /** The executor of the verb, or null if it has none */
+  createExecutor() {
     let commandWord = Word.findByText(this.wordMap.getVerb().text);
 
     const className = this.prefix + ucFirst(commandWord.getCanonical().text);
     const executorClass = this.resolver.resolveExecutor(className);
-    if (executorClass) {
-      let executor = new executorClass(this.terminal, this.wordMap, this.toBeConfirmed);
-      return await executor.execute();
-    }
-
-    return null;
+    return executorClass ? new executorClass(this.terminal, this.wordMap, this.toBeConfirmed) : null;
   }
 }
 

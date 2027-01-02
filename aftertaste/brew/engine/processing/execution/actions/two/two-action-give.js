@@ -20,9 +20,13 @@ class TwoActionGive extends TwoActionDo {
     );
   }
 
+  resolveAmount() {
+    return this.canReceive() ? resolveAmount(this) : null;
+  }
+
   executeMain() {
     if (!this.canReceive()) return super.executeMain();
-    const { amount, sources, results } = resolveAmount(this);
+    const { amount, sources, results } = this.resolveAmount();
     return results ?? receiveAmount(this, { amount, sources, toId: this.supplement.InventoryId });
   }
 }

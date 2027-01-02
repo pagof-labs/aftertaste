@@ -1,5 +1,6 @@
 const { i18n } = require("../../../../../../../core/i18n");
 const { Location } = require("../../../../../adb/entities/location");
+const { ExecutionResults } = require("../../../base/executor");
 const { ZeroActionExecutor } = require("../../zero/base/zero-action-executor");
 const { ucFirst } = require("../../../../../utils/utils");
 const { WordEntityType, WordPosition } = require("../../../../../adb/entities/word");
@@ -51,6 +52,23 @@ class OneActionExecutor extends ZeroActionExecutor {
   getReference(character) {
     if (character !== this.subject) return character.getReference();
     return character.getWrittenReference() ?? i18n.__("yourself");
+  }
+
+  /** What the player would be asked, without doing anything: the results of the question, or null */
+  findQuestion() {
+    try {
+      this.executePreamble();
+    } catch (results) {
+      if (!(results instanceof ExecutionResults)) throw results;
+      return results.question ? results : null;
+    }
+    const amount = this.complement instanceof Variable ? this.resolveAmount() : null;
+    return amount?.results?.question ? amount.results : null;
+  }
+
+  /** For the verbs which move the amounts of the variables: see amount.js. Null if it cannot be done */
+  resolveAmount() {
+    return null;
   }
 
   resolveComplement() {

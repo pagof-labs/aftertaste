@@ -51,10 +51,13 @@ class TwoActionPut extends TwoActionDo {
     return super.executeMain();
   }
 
+  resolveAmount() {
+    return this.canMove() ? resolveAmount(this, { exceptId: this.supplement.ContentsId }) : null;
+  }
+
   executeAmount() {
-    const { ContentsId } = this.supplement;
-    const { amount, sources, results } = resolveAmount(this, { exceptId: ContentsId });
-    return results ?? receiveAmount(this, { amount, sources, toId: ContentsId });
+    const { amount, sources, results } = this.resolveAmount();
+    return results ?? receiveAmount(this, { amount, sources, toId: this.supplement.ContentsId });
   }
 
   executeVerb() {

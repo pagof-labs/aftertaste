@@ -246,10 +246,11 @@ class Terminal extends TerminalBase {
       if (executor.builtInName) commandIsBuiltIn(executor.builtInName);
       const snapshot = takeSnapshot();
       results = await executor.execute();
-      if (results?.question) {
-        // nothing has been done yet: the answer runs the same command again
-        conversation.question = { ...results.question, executor };
-      } else if (!executor.builtInName && results.success) {
+      const question = results?.question;
+      // the answer runs the same command again, or only the last one of its steps
+      if (question) conversation.question = { ...question, executor: question.executor ?? executor };
+      // a question takes no turn, because nothing has been done yet, unless it comes after other steps
+      if (!executor.builtInName && results.success && (!question || results.steps?.length > 1)) {
         story.incActions();
         // what happens by itself waits until the player has read the results: see consumeResults
         results.snapshot = snapshot;

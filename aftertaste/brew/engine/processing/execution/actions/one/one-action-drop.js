@@ -23,8 +23,12 @@ class OneActionDrop extends OneActionDo {
     return results;
   }
 
+  resolveAmount() {
+    return resolveAmount(this);
+  }
+
   executeAmount() {
-    const { amount, sources, results } = resolveAmount(this);
+    const { amount, sources, results } = this.resolveAmount();
     if (results) return results;
     moveFrom(this.complement, sources, this.subject.LocationId, amount);
     this.doable = true;

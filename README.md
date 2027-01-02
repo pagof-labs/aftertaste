@@ -44,6 +44,7 @@ A story to try is [test.zip](resources/brew/stories/test.zip).
 | A direction, alone or with a verb of movement  | `north`, `go north`, `fly up`                |
 | A verb and a name                              | `examine door`, `take key`                   |
 | A verb, a name, a preposition and another name | `unlock door with key`, `give hammer to imp` |
+| More names, for the same verb                  | `take key and lamp`, `drop key, lamp, ring`  |
 | `take` or `drop`, with `all` or `everything`   | `take all`, `drop everything`                |
 | `put` or `take`, with what contains the thing  | `put lamp in chest`, `take lamp from chest`  |
 | The same with `all`                            | `put all in chest`, `take all from chest`    |
@@ -307,9 +308,9 @@ complement…", "New verb, 1 complement…" and "New verb, 2 complements…" are
 `take all` and `drop all` are like a command for each thing which is visible and can be taken or dropped, one after the
 other, with its consequences. They stop at a transition or a finale, if the main character moves, or if a possibility forbids
 the verb. `take all` also takes the things which no description mentions. `take all from chest` and `put all in chest` work in the same
-way.
+way. So does a list, such as `take key and lamp`, which also stops at the first thing which fails.
 
-`it`, `them`, `all`, `everything`, `again`, `g` and, in an answer, `one` need no words. If a story has a word with one of
+`it`, `them`, `me`, `myself`, `all`, `everything`, `and`, `help`, `again`, `g` and, in an answer, `one` need no words. If a story has a word with one of
 these texts, that word comes first.
 
 ## Containers

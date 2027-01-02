@@ -14,14 +14,16 @@ class StepsExecutor extends Executor {
     const subject = story.getMainCharacter();
     const locationId = subject.LocationId;
     const done = [];
+    let last = null;
     for (const createExecutor of steps) {
       const executor = createExecutor();
       if (!executor) continue;
+      last = executor;
       const results = await executor.execute();
       done.push(results);
       // only one text group can be shown
       const isInterrupted = this.terminal.findFinale(results) || this.terminal.findTransition(results);
-      if (!results.success || isInterrupted || subject.LocationId !== locationId) break;
+      if (!results.success || results.question || isInterrupted || subject.LocationId !== locationId) break;
     }
     if (done.length === 0) return null;
 
@@ -29,6 +31,9 @@ class StepsExecutor extends Executor {
     const refresh = done.some((results) => results.refresh);
     const results = this.buildResults({ success: done.some(({ success }) => success), refresh, transition, finale });
     results.steps = done;
+    // a step can ask something which was not ambiguous before the others. Its answer is only about that step
+    const { question } = done.at(-1);
+    if (question) results.question = { ...question, executor: last };
     return results;
   }
 }
