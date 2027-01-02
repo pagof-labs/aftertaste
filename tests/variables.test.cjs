@@ -922,7 +922,9 @@ test("chance maximum: it is in the zip and in the steps of undo, and wrong ones 
   assert.equal(loaded.story.chanceMax, 60);
 });
 
-test("chance maximum: a new story can have another one", async () => {
+test("chance maximum: a new story can have another one", async (t) => {
+  // the following tests need the things of the shared story
+  t.after(() => open(zip));
   const create = async (options) => (await loadInBuilder(await page.invoke("create-new-story", options))).story.chanceMax;
   assert.equal(await create({ chanceMax: 100 }), 100);
   assert.equal(await create({ chanceMax: "wrong" }), 60);
