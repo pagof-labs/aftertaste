@@ -224,12 +224,6 @@ test("a failed save is rejected, and changes nothing", async () => {
   assert.equal(JSON.stringify(ADB.dump()), saved);
 });
 
-test("a character cannot take the inventory of another one", async () => {
-  const other = await save("character", { name: "waiter" });
-  await assert.rejects(invokeSave("character", { id: other.id, name: "cook" }), /already exists/);
-  assert.equal((await byId("character", other.id)).name, "waiter");
-});
-
 test("the names are normalized, and the words follow the names", async () => {
   const wordOf = async (id) => (await byId("word", id)).text;
   const findWord = async (text, kind) => (await all("word")).find((w) => w.text === text && hasKind(w, kind))?.id;

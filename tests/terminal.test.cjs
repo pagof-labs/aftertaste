@@ -1,7 +1,6 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
-const JSZip = require("jszip");
-const { page, nextMessage, startEngine, readStory } = require("./helper.cjs");
+const { page, nextMessage, startEngine, readStory, editStory, playStory } = require("./helper.cjs");
 
 const MARKUP = '<img src=x onerror="alert(1)"> & <b>bold</b>';
 const printed = [];
@@ -19,16 +18,11 @@ before(async () => {
   page.on("terminal-print", (text) => printed.push(text));
   page.on("terminal-press-enter", () => page.send("keypress-enter"));
 
-  const zip = await JSZip.loadAsync(readStory("test.zip"));
-  const [file] = zip.file(/story.json$/);
-  const content = JSON.parse(await file.async("string"));
-  for (const status of Object.values(content.db.tables.LocationStatus.by.id)) status.description = MARKUP;
-  content.db.tables.Text.by.id[1].text = `${MARKUP}\n\n`;
-  zip.file(file.name, JSON.stringify(content));
-
-  const prompt = nextMessage("terminal-open-input");
-  await page.invoke("load-memory-zip", await zip.generateAsync({ type: "arraybuffer" }));
-  await prompt;
+  const data = await editStory(readStory("test.zip"), ({ db: { tables } }) => {
+    for (const status of Object.values(tables.LocationStatus.by.id)) status.description = MARKUP;
+    tables.Text.by.id[1].text = `${MARKUP}\n\n`;
+  });
+  await playStory(data);
 });
 
 test("the texts of a story are sent as they are written, without the line breaks at the end", async () => {

@@ -1,7 +1,7 @@
 // "take key and lamp": more names for the same verb
 const { test, before, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { page, startEngine, loadInBuilder, saveEntity, findEntity, nextMessage, pressEnter, play } = require("./helper.cjs");
+const { page, startEngine, loadInBuilder, saveEntity, findEntity, pressEnter, play, playStory } = require("./helper.cjs");
 const story = require("../aftertaste/brew/engine/game/story");
 const knowledge = require("../aftertaste/brew/engine/processing/parsing/knowledge");
 const { Thing } = require("../aftertaste/brew/engine/adb/entities/thing");
@@ -33,20 +33,12 @@ beforeEach(async () => {
   await add("coin", chest.ContentsId);
 });
 
-async function startGame() {
-  const zip = await page.invoke("save-story-zip");
-  page.send("set-pauses", false); // the header is printed slowly
-  const prompt = nextMessage("terminal-open-input");
-  await page.invoke("load-memory-zip", zip);
-  await prompt;
-}
-
 const namesIn = (locationId) => Thing.findAllByWhere({ LocationId: locationId }).map(({ name }) => name).sort();
 const carried = () => namesIn(hero.InventoryId);
 const NOT_UNDERSTOOD = ["I can't understand."];
 
 test("a list is one action, with and, commas or both", async () => {
-  await startGame();
+  await playStory();
   const inputs = ["key and lamp", "key, lamp", "the key,lamp", "key , and the lamp", "KEY AND LAMP"];
   for (const input of inputs) {
     const { turns } = story;
@@ -61,7 +53,7 @@ test("a list is one action, with and, commas or both", async () => {
 });
 
 test("a list with two names, and with a container", async () => {
-  await startGame();
+  await playStory();
   await play("take key and lamp");
   assert.deepEqual(await play("put key and lamp in chest"), ["You put the key in the chest.", "You put the lamp in the chest."]);
   assert.deepEqual(await play("take coin, key from chest"), ["You take the coin.", "You take the key."]);
@@ -69,7 +61,7 @@ test("a list with two names, and with a container", async () => {
 });
 
 test("it stops at the first failure, and what was done takes a turn", async () => {
-  await startGame();
+  await playStory();
   const { turns } = story;
   assert.deepEqual(await play("take key and chest and lamp"), ["You take the key.", "You can't take the chest."]);
   assert.deepEqual([carried(), story.turns], [["key"], turns + 1]);
@@ -78,7 +70,7 @@ test("it stops at the first failure, and what was done takes a turn", async () =
 });
 
 test("an unknown name refuses the whole command", async () => {
-  await startGame();
+  await playStory();
   for (const input of ["take key and moon", "take moon, key"]) {
     assert.deepEqual(await play(input), ["I don't know what you're talking about."], input);
   }
@@ -88,7 +80,7 @@ test("an unknown name refuses the whole command", async () => {
 test("and can be a part of a name, and so can a comma", async () => {
   await add("salt and pepper", hero.LocationId);
   await add("bread, stale", hero.LocationId);
-  await startGame();
+  await playStory();
   assert.deepEqual(await play("take salt and pepper"), ["You take the salt and pepper."]);
   assert.deepEqual(await play("take key and salt and pepper"), ["You take the key.", "You already own the salt and pepper."]);
   assert.deepEqual(await play("take bread, stale"), ["You take the bread, stale."]);
@@ -97,7 +89,7 @@ test("and can be a part of a name, and so can a comma", async () => {
 test("the questions come before anything is done", async () => {
   await addSynonym("tool", "lamp");
   await addSynonym("tool", "ring");
-  await startGame();
+  await playStory();
   const { turns } = story;
   assert.match((await play("take key and tool"))[0], /^Which one do you mean: the lamp or the ring\?/);
   assert.deepEqual([carried(), story.turns], [[], turns]);
@@ -107,7 +99,7 @@ test("the questions come before anything is done", async () => {
 
 test("the amounts in a list, whose question comes first too", async () => {
   await save("variable", { name: "money", value: 5, itemName: "coins", inventoryText: "{money} gold coins", amounts: { [hero.LocationId]: 3 } });
-  await startGame();
+  await playStory();
   assert.deepEqual(await play("take key and 2 coins"), ["You take the key.", "You take 2 gold coins."]);
   for (const command of ["drop key and coins", "put key and coins in chest"]) {
     assert.deepEqual(await play(command), ["How many?"], command);
@@ -125,7 +117,7 @@ test("a question which comes only after a step is about that step", async () => 
   await save("thing-on-thing", { ActionId: (await findWord("open")).id, ...status });
   await addSynonym("metal", "coin");
   await addSynonym("metal", "ring");
-  await startGame();
+  await playStory();
   knowledge.read("a coin"); // otherwise the metal can only be the ring, until the next command
   const { turns } = story;
   const reply = await play("open chest and metal");
@@ -135,7 +127,7 @@ test("a question which comes only after a step is about that step", async () => 
 });
 
 test("what is not a list", async () => {
-  await startGame();
+  await playStory();
   const inputs = ["take key and", "take and key", "look and", "take all and key", "key and lamp", "put key in chest and ring"];
   for (const input of inputs) assert.deepEqual(await play(input), NOT_UNDERSTOOD, input);
   assert.deepEqual(carried(), []);
@@ -149,7 +141,7 @@ test("in Japanese", async () => {
   const swap = await save("word", { text: "swap", type: "_2_action" });
   await save("word", { text: "交換する", type: "_2_action", CanonicalId: swap.id });
   await page.invoke("update-story-descriptor", { locale: "japanese" });
-  await startGame();
+  await playStory();
   for (const input of ["鍵と時計を取る", "鍵、時計を取って", "鍵と 時計を 取る"]) {
     const { turns } = story;
     assert.deepEqual(await play(input), ["鍵を手に入れました。", "時計を手に入れました。"], input);

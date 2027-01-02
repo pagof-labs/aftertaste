@@ -1,7 +1,7 @@
 // The feedback of the directions where the player cannot go
 const { test, before, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { page, nextMessage, startEngine, loadInBuilder, saveChanges, saveEntity, play } = require("./helper.cjs");
+const { page, startEngine, loadInBuilder, saveChanges, saveEntity, play, playStory } = require("./helper.cjs");
 const { Location } = require("../aftertaste/brew/engine/adb/entities/location");
 const { LocationXLocation } = require("../aftertaste/brew/engine/adb/entities/location-x-location");
 const { Word } = require("../aftertaste/brew/engine/adb/entities/word");
@@ -28,13 +28,6 @@ const set = (statusId, direction, { locationId = null, verb = null, ...options }
 const findRow = (statusId, direction) =>
   LocationXLocation.findAllByWhere({ FromStatusId: statusId, DirectionId: wordId(direction) })[0];
 
-/** Saves the story and starts it */
-async function start() {
-  const prompt = nextMessage("terminal-open-input");
-  await page.invoke("load-memory-zip", await page.invoke("save-story-zip"));
-  await prompt;
-}
-
 const enter = (label) => {
   const room = Location.findByName("start");
   room.update({ StatusId: ids[label] });
@@ -57,7 +50,7 @@ beforeEach(async () => {
 test("without an exit it replaces the message, whatever the verb is", async () => {
   await save("variable", { name: "walls", value: 4 });
   await set(ids.initial, "north", { feedback: "One of {walls} walls." });
-  await start();
+  await playStory();
   for (const input of ["north", "n", "go north", "fly north"]) {
     assert.deepEqual(await play(input), ["One of 4 walls."], input);
   }
@@ -68,7 +61,7 @@ test("without an exit it replaces the message, whatever the verb is", async () =
 
 test("with a verb it is for who does not use it", async () => {
   await set(ids.initial, "north", { locationId: ids.cellar, verb: "fly", feedback: "Too wide." });
-  await start();
+  await playStory();
   assert.deepEqual(await play("north"), ["Too wide."]);
   assert.deepEqual(await play("go north"), ["Too wide."]);
   assert.ok(!(await play("fly north")).includes("Too wide."));
@@ -88,7 +81,7 @@ test("a status inherits it, and can replace it or have none", async () => {
   await set(ids.initial, "west", { locationId: ids.cellar });
   await set(ids.night, "east", { negated: true });
   await set(ids.night, "west", { negated: true, feedback: "The door is locked." });
-  await start();
+  await playStory();
   enter("night");
   assert.deepEqual(await play("north"), ["A wall."]);
   assert.deepEqual(await play("east"), [CANT_GO]);

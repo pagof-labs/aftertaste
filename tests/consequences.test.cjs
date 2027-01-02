@@ -1,7 +1,7 @@
 // Plays test-consequences.zip, which has one consequence for each type. They depend on each other, so the order matters
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
-const { page, nextMessage, startEngine, readStory, play } = require("./helper.cjs");
+const { page, nextMessage, startEngine, readStory, play, playStory } = require("./helper.cjs");
 const { consequenceTypes } = require("../aftertaste/brew/engine/adb/consequence-types");
 
 const { Thing } = require("../aftertaste/brew/engine/adb/entities/thing");
@@ -322,9 +322,7 @@ let initialState;
 before(async () => {
   await startEngine();
   page.on("terminal-press-enter", () => page.send("keypress-enter"));
-  const prompt = nextMessage("terminal-open-input");
-  await page.invoke("load-memory-zip", readStory("test-consequences.zip"));
-  await prompt;
+  await playStory(readStory("test-consequences.zip"));
   initialState = getState();
 });
 

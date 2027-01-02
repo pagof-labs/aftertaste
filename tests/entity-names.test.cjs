@@ -1,7 +1,6 @@
 // The names of the things, the locations and the characters, and the words which the player types for them
 const { test, before, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const JSZip = require("jszip");
 const helper = require("./helper.cjs");
 const { page, startEngine, startGame, play, answerNext, loadInBuilder, readStory, storyFiles } = helper;
 const { saveChanges, saveEntity, deleteEntity } = helper;
@@ -154,11 +153,7 @@ test.describe("in the game", () => {
       { action: "save", type: "character", data: { name: "little.john", visible: true, LocationId: savedId } },
       { action: "save", type: "character", data: { id: idOf("character", "lazlo"), LocationId: savedId } },
     );
-    const prompt = helper.nextMessage("terminal-open-input");
-    page.on("terminal-press-enter", helper.pressEnter);
-    await page.invoke("load-memory-zip", await page.invoke("save-story-zip"));
-    await prompt;
-    page.off("terminal-press-enter", helper.pressEnter);
+    await helper.playStory();
     assert.match((await play("examine big lake"))[0], /^You examine the big lake\./);
     assert.match((await play("examine old red garden shed key"))[0], /^You examine the old red garden shed key\./);
     assert.match((await play("examine little john"))[0], /^You examine Little john\./);
@@ -235,10 +230,8 @@ test.describe("the files in another format", () => {
     await loadInBuilder(readStory("test-map.zip"));
     const title = story.descriptor.title;
     for (const [format, error] of [[undefined, /old format/], [1, /old format/], [3, /newer version/]]) {
-      const zip = await JSZip.loadAsync(readStory("test.zip"));
-      const [file] = zip.file(/story\.json$/);
-      zip.file(file.name, JSON.stringify({ ...JSON.parse(await file.async("string")), format }));
-      await assert.rejects(loadInBuilder(await zip.generateAsync({ type: "arraybuffer" })), error);
+      const other = await helper.editStory(readStory("test.zip"), (content) => Object.assign(content, { format }));
+      await assert.rejects(loadInBuilder(other), error);
       assert.equal((await page.invoke("fetch-story")).descriptor.title, title);
     }
     // what is saved can be loaded

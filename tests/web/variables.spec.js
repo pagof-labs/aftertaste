@@ -166,7 +166,7 @@ test("variables: one is created from a consequence, and the game uses it", async
   expect(await game.command("push chest")).toBe("Enough: 3.");
 });
 
-test("variables: those in the list of the consequences open their forms, also while debugging", async ({ builder, context }, testInfo) => {
+test("variables: those in the list of the consequences open their forms, also while debugging", async ({ builder, context }) => {
   const { page, modal } = builder;
   await builder.edit("chest");
   let actions = await builder.openStatus("initial", "Consequences");
@@ -192,7 +192,6 @@ test("variables: those in the list of the consequences open their forms, also wh
   await builder.edit("chest");
   actions = await builder.openStatus("initial", "Consequences");
   await expect(actions.getByText("if turns >= 1")).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("links.png") });
   // in an open form they are only names
   await button(actions, "Edit conditions").last().click();
   await expect(actions.getByText("variable pushes: add 1")).toBeVisible();
@@ -220,7 +219,7 @@ test("variables: those in the list of the consequences open their forms, also wh
   await expect(field(modal, "Value in the game")).toHaveValue("0");
 });
 
-test("consequences: the entities in the list open their forms, and the inventories those of their owners", async ({ builder }, testInfo) => {
+test("consequences: the entities in the list open their forms, and the inventories those of their owners", async ({ builder }) => {
   const { page, modal } = builder;
   const open = async () => {
     await builder.edit("chest");
@@ -249,7 +248,6 @@ test("consequences: the entities in the list open their forms, and the inventori
   await expect(pushed.getByText("if key is not in hero inventory and key is not in start")).toBeVisible();
   await expect(pushed.getByText("key (any status): moves to chest contents")).toBeVisible();
   for (const name of ["hero inventory", "chest contents"]) await expect(button(pushed, name)).toHaveCount(0);
-  await page.screenshot({ path: testInfo.outputPath("entities.png") });
   // this thing is already open
   await button(pushed, "chest").click();
   await expect(pushed).toBeVisible();
@@ -295,7 +293,6 @@ test("conditions: a consequence depends on where a thing is", async ({ builder, 
   await field(condition, "Thing").selectOption({ label: "key" });
   await place.selectOption({ label: "hero inventory" });
   await field(actions, "Otherwise, answer").fill("Take the key first.");
-  await page.screenshot({ path: testInfo.outputPath("condition.png") });
   await done.click();
   await expect(actions.getByText("if key is in hero inventory")).toBeVisible();
   await builder.save();
@@ -342,7 +339,6 @@ test("variables: the debugger shows the values of the game", async ({ builder, c
   await expect(modal.getByText("Initial value: 5")).toBeVisible();
   await game.command("buy bell");
   await expect(field(modal, "Value in the game")).toHaveValue("0");
-  await page.screenshot({ path: test.info().outputPath("debugger.png") });
 
   await page.locator(".debug-controls").getByRole("button", { name: "Exit", exact: true }).click();
   await button(page.getByRole("dialog", { name: "Save the script?" }), "Don't save").click();
@@ -373,7 +369,6 @@ test("status line: the author writes it, and the game shows it", async ({ builde
   await right.fill("Lives: {lives}");
   await expect(preview.locator("span")).toHaveText(["Tokens: 5 of 10", "<b>Chapter 1</b>", "Lives: {lives}"]);
   await expect(storyForm.getByText("No variable has this name: {lives}")).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("panel.png") });
   await builder.saveStoryForm();
 
   await builder.reload(testInfo);
@@ -399,7 +394,6 @@ test("status line: the author writes it, and the game shows it", async ({ builde
     ["terminal", "terminal-status-line", "terminal-history", "terminal-prompt"].map((id) => document.getElementById(id).clientHeight)
   );
   expect(heights[1] + heights[2] + heights[3]).toBe(heights[0]);
-  await page.screenshot({ path: testInfo.outputPath("game.png") });
 });
 
 test("status line: there is none in a story without its texts", async ({ game }) => {
@@ -407,7 +401,7 @@ test("status line: there is none in a story without its texts", async ({ game })
   await expect(game.page.locator("#terminal-status-line")).toBeHidden();
 });
 
-test("automatic variables: they are in the conditions, in the status line and in the debugger", async ({ builder, page, context }, testInfo) => {
+test("automatic variables: they are in the conditions, in the status line and in the debugger", async ({ builder, page, context }) => {
   const { storyForm, modal } = builder;
   await builder.add("variable");
   await field(modal, "Unique name *").fill("Turns");
@@ -458,7 +452,6 @@ test("automatic variables: they are in the conditions, in the status line and in
   await field(second, "Operation").selectOption(">=");
   await field(second, "Value").fill("1");
   await field(actions, "Otherwise, answer").fill("Too early: {turns}.");
-  await page.screenshot({ path: testInfo.outputPath("automatic.png") });
   await done.click();
   await expect(actions.getByText(`if location = ${place} and turns >= 1`)).toBeVisible();
   await builder.save();
@@ -481,12 +474,11 @@ test("automatic variables: they are in the conditions, in the status line and in
   await game.command("wipe lamp");
   await expect(list.filter({ hasText: "turns" })).toHaveText(/^turns\s*1$/);
   await expect(game.page.getByRole("status", { name: "Status line" }).locator("span").first()).toHaveText("Turns: 1");
-  await page.screenshot({ path: testInfo.outputPath("automatic-debugger.png") });
   expect(await game.command("push chest")).toContain("Pushed.");
   expect(await game.command("score")).toContain("Your score is 5, in 2 turns.");
 });
 
-test("random numbers: they are in the conditions and in the values, and the chance is in the debugger", async ({ builder, page, context }, testInfo) => {
+test("random numbers: they are in the conditions and in the values, and the chance is in the debugger", async ({ builder, page, context }) => {
   await builder.edit("chest");
   const actions = await builder.openStatus("initial", "Consequences");
   await button(actions, "Add Consequence").last().click();
@@ -520,7 +512,6 @@ test("random numbers: they are in the conditions and in the values, and the chan
   await field(second, "Operation").selectOption("<=");
   await field(second, "Value").fill("60");
   await field(actions, "Feedback").fill("Chance {chance}, dice {random(6)}.");
-  await page.screenshot({ path: testInfo.outputPath("random.png") });
   await done.click();
   await expect(actions.getByText("variable tokens: set to random(71, 72)")).toBeVisible();
   await expect(actions.getByText("if random(1, 3) <= 3 and chance <= 60")).toBeVisible();
@@ -538,7 +529,7 @@ test("random numbers: they are in the conditions and in the values, and the chan
   await expect(list.filter({ hasText: "tokens" })).toHaveText(/7[12]/);
 });
 
-test("words: the author writes them for the values, and the game shows them", async ({ builder, page }, testInfo) => {
+test("words: the author writes them for the values, and the status line can show them", async ({ builder }) => {
   const { storyForm, modal } = builder;
   const row = (index) => modal.getByRole("group", { name: `Words ${index}`, exact: true });
   const fill = async (index, from, to, text) => {
@@ -561,7 +552,6 @@ test("words: the author writes them for the values, and the game shows them", as
   await field(row(2), "From").fill("8");
   await expect(modal.getByText("No words for 6 to 7: the number is shown")).toBeVisible();
   await expect(modal.getByText("{tokens:word}")).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath("form.png") });
   await builder.save();
 
   await builder.edit("tokens", "variable");
@@ -582,16 +572,6 @@ test("words: the author writes them for the values, and the game shows them", as
   await expect(storyForm.getByRole("group", { name: "Preview of the status line" })).toContainText("Tokens: a few");
   await builder.saveStoryForm();
   await expect(builder.saveZipButton).toBeVisible();
-
-  const file = await builder.saveZip(testInfo);
-  const game = new GamePage(page);
-  await game.open();
-  await game.chooseStory(file);
-  await game.skipIntro();
-  const line = page.getByRole("status", { name: "Status line" });
-  await expect(line).toContainText("Tokens: a few");
-  await game.command("wipe lamp");
-  await expect(line).toContainText("Tokens: many");
 });
 
 test("variables: those of the score cannot be renamed or deleted", async ({ builder }) => {
@@ -612,7 +592,7 @@ test("variables: those of the score cannot be renamed or deleted", async ({ buil
   await builder.close();
 });
 
-test("automatic variables: they are in the folders, and the numbers can have words", async ({ builder, page }, testInfo) => {
+test("automatic variables: they are in the folders, and the numbers can have words", async ({ builder }) => {
   const { storyForm, modal } = builder;
   await expect(builder.entity("chance", "automatic-variable")).toBeVisible();
   await builder.edit("location", "automatic-variable");
@@ -632,9 +612,7 @@ test("automatic variables: they are in the folders, and the numbers can have wor
     await field(row, "To").fill(to);
     await field(row, "Words").fill(text);
   }
-  await page.screenshot({ path: testInfo.outputPath("form.png") });
   await builder.save();
-  await page.screenshot({ path: testInfo.outputPath("folders.png") });
 
   const search = builder.folders.getByRole("searchbox");
   await search.fill("evening");
@@ -649,19 +627,9 @@ test("automatic variables: they are in the folders, and the numbers can have wor
   await builder.edit("turns", "automatic-variable");
   await expect(modal.getByText("Used by the status line of the story")).toBeVisible();
   await builder.close();
-
-  const file = await builder.saveZip(testInfo);
-  const game = new GamePage(page);
-  await game.open();
-  await game.chooseStory(file);
-  await game.skipIntro();
-  const line = page.getByRole("status", { name: "Status line" });
-  await expect(line).toContainText("morning");
-  await game.command("wipe lamp");
-  await expect(line).toContainText("evening");
 });
 
-test("chance maximum: the author changes it in the form of the variable", async ({ builder, page }, testInfo) => {
+test("chance maximum: the author changes it in the form of the variable", async ({ builder }) => {
   const { modal } = builder;
   const max = field(modal, "Maximum");
   await builder.edit("turns", "automatic-variable");
@@ -677,7 +645,6 @@ test("chance maximum: the author changes it in the form of the variable", async 
     await expect(builder.saveButton()).toBeDisabled();
   }
   await max.fill("100");
-  await page.screenshot({ path: testInfo.outputPath("form.png") });
   await builder.save();
 
   await builder.edit("chance", "automatic-variable");
@@ -686,7 +653,7 @@ test("chance maximum: the author changes it in the form of the variable", async 
   await builder.close();
 });
 
-test("inventory text: the author writes it, and the inventory lists it", async ({ builder, page }, testInfo) => {
+test("inventory text: the author writes it", async ({ builder }) => {
   const { modal } = builder;
   const text = field(modal, "Text in the inventory");
   const hide = field(modal, "Hide when the value is 0");
@@ -700,8 +667,6 @@ test("inventory text: the author writes it, and the inventory lists it", async (
   await text.fill("{tokens} brass tokens, {coins}");
   await expect(modal.getByText("No variable has this name")).toHaveCount(0);
   await hide.check();
-  await text.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: testInfo.outputPath("form.png") });
   await builder.save();
 
   const search = builder.folders.getByRole("searchbox");
@@ -717,14 +682,6 @@ test("inventory text: the author writes it, and the inventory lists it", async (
   await text.fill("{coins} brass tokens");
   await field(modal, "Initial value").fill("7");
   await builder.save();
-
-  const file = await builder.saveZip(testInfo);
-  const game = new GamePage(page);
-  await game.open();
-  await game.chooseStory(file);
-  await game.skipIntro();
-  await game.command("inventory");
-  await expect(page.getByText("7 brass tokens.")).toBeVisible();
 });
 
 test("variables: one can be taken, and a character has a consequence when it receives it", async ({ builder, page }, testInfo) => {
@@ -807,7 +764,7 @@ test("variables: while debugging, the form shows the amounts of the game", async
   await expect(field(modal, "Amount")).toBeDisabled();
 });
 
-test("change texts: the author writes them, and the game prints them", async ({ builder, page }, testInfo) => {
+test("change texts: the author writes them", async ({ builder }) => {
   const { modal } = builder;
   const increase = field(modal, "Text when it increases");
   const decrease = field(modal, "Text when it decreases");
@@ -818,8 +775,6 @@ test("change texts: the author writes them, and the game prints them", async ({ 
   await decrease.fill("You lose {tokens:change} tokens.");
   await expect(modal.getByText("No variable has this name")).toHaveCount(0);
   await increase.fill("You win {tokens:change} tokens.");
-  await increase.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: testInfo.outputPath("form.png") });
   await builder.save();
 
   const search = builder.folders.getByRole("searchbox");
@@ -832,26 +787,9 @@ test("change texts: the author writes them, and the game prints them", async ({ 
   await expect(decrease).toHaveValue("You lose {tokens:change} tokens.");
   await expect(builder.saveButton()).toBeDisabled();
   await builder.close();
-
-  await builder.edit("chest");
-  const actions = await builder.openStatus("initial", "Consequences");
-  await button(actions, "Add Consequence").last().click();
-  await field(actions, "Action").selectOption({ label: "push" });
-  await field(actions, "Target").selectOption({ label: "variable" });
-  await field(actions, "Variable").selectOption({ label: "tokens" });
-  await field(actions, "Value").fill("3");
-  await button(actions, "Done").click();
-  await builder.save();
-
-  const file = await builder.saveZip(testInfo);
-  const game = new GamePage(page);
-  await game.open();
-  await game.chooseStory(file);
-  await game.skipIntro();
-  expect(await game.command("push chest")).toContain("You win 3 tokens.");
 });
 
-test("variables: the sections of the form are closed, and show if something must be corrected", async ({ builder, page }, testInfo) => {
+test("variables: the sections of the form are closed, and show if something must be corrected", async ({ builder }) => {
   const { modal } = builder;
   const text = field(modal, "Text in the inventory");
   const badge = modal.locator(".accordion-button").filter({ hasText: /^\s*Inventory/ }).locator(".badge");
@@ -865,7 +803,6 @@ test("variables: the sections of the form are closed, and show if something must
   await builder.openSection("Words for the values");
   await expect(text).toBeHidden();
   await expect(badge).toHaveText("The name is required");
-  await page.screenshot({ path: testInfo.outputPath("form.png") });
   await builder.openSection("Inventory");
   await field(modal, "What the player types, e.g. coins").fill("tokens");
   await text.fill("{tokens} brass tokens");

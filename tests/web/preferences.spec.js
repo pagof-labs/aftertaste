@@ -136,7 +136,7 @@ test("the panel stays open if the preferences cannot be saved", async ({ builder
   await expectShown(builder, { inventories: false, reservedWords: false });
 });
 
-test("chance maximum: the preference is for the new stories, and not for the open one", async ({ builder, page }, testInfo) => {
+test("chance maximum: the preference is for the new stories, and not for the open one", async ({ builder, page }) => {
   const panel = preferences(builder);
   const max = panel.getByRole("textbox", { name: "Maximum of the variable chance in the new stories" });
   const save = panel.getByRole("button", { name: "Save", exact: true });
@@ -150,7 +150,6 @@ test("chance maximum: the preference is for the new stories, and not for the ope
   await max.fill("1");
   await expect(panel.getByText("A whole number is required, at least 2")).toBeVisible();
   await expect(save).toBeDisabled();
-  await page.screenshot({ path: testInfo.outputPath("wrong.png") });
   await max.fill("100");
   await closePreferences(builder, "Save");
   await expectInStory("60");
@@ -182,34 +181,17 @@ test("damaged preferences are replaced by the default ones", async ({ builder })
   await expect(preference(builder, INVENTORIES)).not.toBeChecked();
 });
 
-test.describe("reverse directions", () => {
-  const target = (status, direction) => status.locator(`#directionLocation_${direction}`);
-  const targetName = (status, direction) => target(status, direction).locator("option:checked");
-
-  /** Makes the east of the garden lead to the toolshed, and returns the directions of the toolshed */
-  async function connect(builder) {
-    await builder.edit("toolshed");
-    await expect(targetName(await builder.openStatus("initial", "Directions"), "W")).toHaveText("");
-    await builder.close();
-
-    await builder.edit("garden");
-    await target(await builder.openStatus("initial", "Directions"), "E").selectOption({ label: "toolshed" });
-    await builder.save();
-
-    await builder.edit("garden");
-    await expect(targetName(await builder.openStatus("initial", "Directions"), "E")).toHaveText("toolshed");
-    await builder.close();
-    await builder.edit("toolshed");
+// how it is disabled is in new-location.spec.js
+test("a direction creates also the one which leads back, by default", async ({ builder }) => {
+  const openDirections = async (name) => {
+    await builder.edit(name);
     return builder.openStatus("initial", "Directions");
-  }
+  };
+  const west = (status) => status.locator("#directionLocation_W option:checked");
+  await expect(west(await openDirections("toolshed"))).toHaveText("");
+  await builder.close();
 
-  test("a direction creates also the one which leads back", async ({ builder }) => {
-    // it is enabled if the user has not changed it
-    await expect(targetName(await connect(builder), "W")).toHaveText("garden");
-  });
-
-  test("a direction does not create the reverse one if it is disabled", async ({ builder }) => {
-    await setPreferences(builder, { [REVERSE_DIRECTIONS]: false });
-    await expect(targetName(await connect(builder), "W")).toHaveText("");
-  });
+  await (await openDirections("garden")).locator("#directionLocation_E").selectOption({ label: "toolshed" });
+  await builder.save();
+  await expect(west(await openDirections("toolshed"))).toHaveText("garden");
 });

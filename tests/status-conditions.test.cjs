@@ -1,7 +1,7 @@
 // The conditions on the current status of a thing, a character or a location
 const { test, before, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { page, nextMessage, startEngine, loadInBuilder, saveEntity, saveChanges, deleteEntity, play } = require("./helper.cjs");
+const { page, startEngine, loadInBuilder, saveEntity, saveChanges, deleteEntity, play, playStory } = require("./helper.cjs");
 const { Character } = require("../aftertaste/brew/engine/adb/entities/character");
 const { Location } = require("../aftertaste/brew/engine/adb/entities/location");
 const { Thing } = require("../aftertaste/brew/engine/adb/entities/thing");
@@ -15,7 +15,6 @@ let ids;
 /** A ring to rub, and a lamp, a guard and a cellar with two statuses each */
 before(async () => {
   await startEngine();
-  page.send("set-pauses", false);
   await loadInBuilder(await page.invoke("create-new-story"));
   ids = { start: Location.findByName("start").id };
   ids.cellar = await save("location", { name: "cellar" });
@@ -47,14 +46,6 @@ const addRub = (condition, data = {}) =>
     ...data,
   });
 
-/** Opens the story as it is now, as the game does: what is changed after this is a change during the game */
-async function startGame() {
-  const data = await page.invoke("save-story-zip");
-  const prompt = nextMessage("terminal-open-input");
-  await page.invoke("load-memory-zip", data);
-  await prompt;
-}
-
 const rub = async () => (await play("rub ring")).at(-1);
 
 test("status condition: on a thing, a character and a location, wherever they are", async () => {
@@ -69,7 +60,7 @@ test("status condition: on a thing, a character and a location, wherever they ar
     ]) {
       await loadInBuilder(zip);
       await addRub({ type, [column]: id, operator, StatusId: statusId });
-      await startGame();
+      await playStory();
       assert.equal(await rub(), before, `${type} ${operator}`);
       Entity.findById(id).update({ StatusId: statusId });
       assert.equal(await rub(), after, `${type} ${operator}`);
@@ -81,7 +72,7 @@ test("status condition: it is checked before the action changes the status", asy
   const condition = isLit({ operator: "is-not" });
   await addRub(condition, { BeforeStatusId: Thing.findById(ids.lamp).StatusId, AfterStatusId: ids.lit });
   await addRub(condition, { afterText: "The ring shines." });
-  await startGame();
+  await playStory();
   const printed = await play("rub ring");
   assert.ok(printed.includes("Yes.") && printed.includes("The ring shines."), printed.join());
   assert.equal(await rub(), "No.");
@@ -89,7 +80,7 @@ test("status condition: it is checked before the action changes the status", asy
 
 test("status condition: who inherits the consequence does not change the status of its condition", async () => {
   await addRub({ type: "thing-status", ThingId: ids.ring, operator: "is", StatusId: ids.ringInitial });
-  await startGame();
+  await playStory();
   assert.equal(await rub(), "Yes.");
   Thing.findById(ids.ring).update({ StatusId: ids.worn });
   assert.equal(await rub(), "No.");

@@ -5,6 +5,7 @@ const {
   startEngine,
   storyFiles,
   readStory,
+  editStory,
   loadInBuilder,
   saveChanges,
   saveEntity,
@@ -46,28 +47,18 @@ test("x is a synonym of examine in all the stories, and in the new ones", async 
 });
 
 test("a file with wrong indexes is repaired", async () => {
-  const zip = await JSZip.loadAsync(readStory("test.zip"));
-  const [file] = zip.file(/story.json$/);
-  const content = JSON.parse(await file.async("string"));
-  const { by } = content.db.tables.Thing;
-  // a duplicate, a row which was moved, and a relation which did not exist yet
-  by.LocationId = { 1: [1, 1, 1], 99: [1] };
-  delete by.StatusId;
-  zip.file(file.name, JSON.stringify(content));
-
-  await loadInBuilder(await zip.generateAsync({ type: "arraybuffer" }));
+  const wrong = await editStory(readStory("test.zip"), ({ db }) => {
+    const { by } = db.tables.Thing;
+    // a duplicate, a row which was moved, and a relation which did not exist yet
+    by.LocationId = { 1: [1, 1, 1], 99: [1] };
+    delete by.StatusId;
+  });
+  await loadInBuilder(wrong);
   assertIndexes(ADB.dump());
   assert.ok(ADB.dump().tables.Thing.by.StatusId);
 
   const saved = await JSZip.loadAsync(await page.invoke("save-story-zip"));
   assertIndexes(JSON.parse(await saved.file(/story.json$/)[0].async("string")).db);
-});
-
-test("a new story can be saved and loaded", async () => {
-  await loadInBuilder(await page.invoke("create-new-story"));
-  const story = await page.invoke("fetch-story");
-  assert.equal(story.descriptor.title, "New Story");
-  assert.equal(story.mainCharacterName, "hero");
 });
 
 const fileNames = (zip) => Object.values(zip.files).filter((file) => !file.dir).map((file) => file.name).toSorted();
@@ -141,12 +132,7 @@ test("the stats of the builder are not saved in the story", async () => {
 const readStoryJson = async (zip) => JSON.parse(await zip.file(/story.json$/)[0].async("string"));
 
 /** The story as if it was saved before the optional node existed: the builder adds it when the story is saved again. */
-const readStoryWithout = async (node, name) => {
-  const zip = await JSZip.loadAsync(readStory(name));
-  const { [node]: _, ...content } = await readStoryJson(zip);
-  zip.file(zip.file(/story.json$/)[0].name, JSON.stringify(content));
-  return zip.generateAsync({ type: "arraybuffer" });
-};
+const readStoryWithout = (node, name) => editStory(readStory(name), (content) => delete content[node]);
 
 test("which folders are expanded is saved in an optional node of the story", async () => {
   const setStatuses = (statuses) => saveChanges({ action: "set-folder-expansion", statuses });
@@ -184,10 +170,8 @@ test("wrong statuses of the folders are ignored", async () => {
     ["wrong", {}],
     [{ story: false, "story/locations": "no", "story/characters": null }, { story: false }],
   ]) {
-    const zip = await JSZip.loadAsync(readStory("test-consequences.zip"));
-    const [file] = zip.file(/story.json$/);
-    zip.file(file.name, JSON.stringify({ ...(await readStoryJson(zip)), folderExpansion }));
-    const { story } = await loadInBuilder(await zip.generateAsync({ type: "arraybuffer" }));
+    const wrong = await editStory(readStory("test-consequences.zip"), (content) => Object.assign(content, { folderExpansion }));
+    const { story } = await loadInBuilder(wrong);
     assert.deepEqual(story.folderExpansion, expected);
   }
 });
@@ -208,10 +192,8 @@ test("the positions of the locations are saved in an optional node of the story"
 
   // a wrong position is the same as a missing one
   for (const locationPositions of [null, "wrong", { [id]: null }, { [id]: { x: "1", y: 2, layer: 0 } }]) {
-    const zip = await JSZip.loadAsync(readStory("test.zip"));
-    const [file] = zip.file(/story.json$/);
-    zip.file(file.name, JSON.stringify({ ...(await readStoryJson(zip)), locationPositions }));
-    const loaded = await loadInBuilder(await zip.generateAsync({ type: "arraybuffer" }));
+    const wrong = await editStory(readStory("test.zip"), (content) => Object.assign(content, { locationPositions }));
+    const loaded = await loadInBuilder(wrong);
     assert.deepEqual(loaded.story.locationPositions, story.locationPositions);
   }
 });
@@ -220,13 +202,7 @@ test("a file saved before a table existed can be loaded", async () => {
   await loadInBuilder(readStory("test.zip"));
   const names = Object.keys(ADB.dump().tables).filter((name) => !["Location", "Character"].includes(name));
   for (const name of names) {
-    const zip = await JSZip.loadAsync(readStory("test.zip"));
-    const [file] = zip.file(/story.json$/);
-    const content = JSON.parse(await file.async("string"));
-    delete content.db.tables[name];
-    zip.file(file.name, JSON.stringify(content));
-
-    await loadInBuilder(await zip.generateAsync({ type: "arraybuffer" }));
+    await loadInBuilder(await editStory(readStory("test.zip"), ({ db }) => delete db.tables[name]));
     assertIndexes(ADB.dump());
     assert.ok(ADB.dump().tables[name].by.id, name);
     if (name === "Word") {
@@ -255,13 +231,7 @@ test("a file without the name of the main character can be loaded", async (t) =>
   ];
   for (const [name, mainCharacter, isGuess] of cases) {
     warnings.length = 0;
-    const zip = await JSZip.loadAsync(readStory(name));
-    const [file] = zip.file(/story.json$/);
-    const content = JSON.parse(await file.async("string"));
-    delete content.mainCharacterName;
-    zip.file(file.name, JSON.stringify(content));
-
-    const { story } = await loadInBuilder(await zip.generateAsync({ type: "arraybuffer" }));
+    const { story } = await loadInBuilder(await readStoryWithout("mainCharacterName", name));
     assert.equal(story.mainCharacterName, mainCharacter, name);
     assert.equal(warnings.some((text) => text.includes(`Using first character '${mainCharacter}'`)), isGuess, name);
   }

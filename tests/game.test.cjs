@@ -1,7 +1,6 @@
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
-const JSZip = require("jszip");
-const { page, nextMessage, startEngine, readStory, play } = require("./helper.cjs");
+const { page, nextMessage, startEngine, readStory, editStory, playStory, play } = require("./helper.cjs");
 
 before(startEngine);
 
@@ -12,19 +11,16 @@ test("a story can be played from the intro to the first command, and restarted",
   const views = [];
   page.on("set-current-view", (view) => views.push(view));
   page.on("terminal-press-enter", () => page.send("keypress-enter"));
+  // as a player does: the header is printed slowly
+  page.send("set-pauses", true);
   const prompt = nextMessage("terminal-open-input");
   await page.invoke("load-memory-zip", readStory("test.zip"));
   assert.deepEqual(views, ["terminal"]);
-  // the header is printed slowly
   await prompt;
+  page.send("set-pauses", false);
 
-  const command = async (text) => {
-    const next = nextMessage("terminal-open-input");
-    page.send("terminal-input", text);
-    await next;
-  };
-  await command("look");
-  await command("xyzzy");
+  await play("look");
+  await play("xyzzy");
 
   page.on("terminal-confirm", () => page.send("terminal-confirm-response", answer));
   const restarted = nextMessage("terminal-print", (text) => /restarted/i.test(text));
@@ -36,11 +32,6 @@ test("a story can be played from the intro to the first command, and restarted",
 });
 
 test("a new game starts with empty stats, and a saved one goes on with its own", async () => {
-  const command = async (text) => {
-    const next = nextMessage("terminal-open-input");
-    page.send("terminal-input", text);
-    await next;
-  };
   let saved;
   page.on("save-game", (name, contents) => {
     saved = contents;
@@ -49,23 +40,19 @@ test("a new game starts with empty stats, and a saved one goes on with its own",
   page.on("load-saved-game", () => saved);
 
   // older files contain the stats of the builder
-  const zip = await JSZip.loadAsync(readStory("test.zip"));
-  const [file] = zip.file(/story.json$/);
-  const content = JSON.parse(await file.async("string"));
-  content.stats = { ...content.stats, enteredInputsNumber: 50, totalPlayTime: 1000 };
-  zip.file(file.name, JSON.stringify(content));
-  const prompt = nextMessage("terminal-open-input");
-  await page.invoke("load-memory-zip", await zip.generateAsync({ type: "arraybuffer" }));
-  await prompt;
+  const older = await editStory(readStory("test.zip"), ({ stats }) =>
+    Object.assign(stats, { enteredInputsNumber: 50, totalPlayTime: 1000 }),
+  );
+  await playStory(older);
 
-  await command("save");
+  await play("save");
   const { stats } = JSON.parse(saved);
   assert.equal(stats.enteredInputsNumber, 1);
   assert.ok(stats.totalPlayTime < 100, `${stats.totalPlayTime} seconds`);
 
   saved = JSON.stringify({ ...JSON.parse(saved), stats: { ...stats, enteredInputsNumber: 20, totalPlayTime: 500 } });
-  await command("load");
-  await command("save");
+  await play("load");
+  await play("save");
   assert.equal(JSON.parse(saved).stats.enteredInputsNumber, 21);
   assert.ok(JSON.parse(saved).stats.totalPlayTime >= 500);
 });

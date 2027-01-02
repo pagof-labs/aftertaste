@@ -96,21 +96,7 @@ test.describe("story files", () => {
     await expect(header).toContainText(`(${fileName})`);
   });
 
-  test("the changes are in the saved zip", async ({ builder }, testInfo) => {
-    await builder.start("test.zip");
-    await builder.setTitle("A new title");
-    await expect(builder.saveZipButton).toBeVisible();
-
-    const file = await builder.saveZip(testInfo);
-    expect(file).toMatch(/test\.zip$/);
-    await expect(builder.saveZipButton).toBeHidden();
-
-    await builder.open();
-    await builder.chooseStory(file);
-    await expect(builder.title).toHaveValue("A new title");
-  });
-
-  test("the button next to the title saves the changes, and disappears", async ({ builder }, testInfo) => {
+  test("the button next to the title saves the changes, and disappears", async ({ builder }) => {
     await builder.start("test.zip");
     await builder.setTitle("A new title");
     const warning = builder.page.locator("#bwc-editor-header").getByText("You have unsaved changes");
@@ -127,10 +113,8 @@ test.describe("story files", () => {
       expect(save.y).toBeCloseTo(edit.y, 0);
     };
     await checkPositions();
-    await builder.page.screenshot({ path: testInfo.outputPath("header.png") });
     await builder.setTitle("A very long title ".repeat(20).trim());
     await checkPositions();
-    await builder.page.screenshot({ path: testInfo.outputPath("long.png") });
 
     const downloading = builder.page.waitForEvent("download");
     await builder.saveZipButton.click();
@@ -139,13 +123,12 @@ test.describe("story files", () => {
     await expect(warning).toBeHidden();
   });
 
-  test("the toolbar next to the title downloads the web bundle, plays and debugs the story", async ({ builder, page }, testInfo) => {
+  test("the toolbar next to the title downloads the web bundle, plays and debugs the story", async ({ builder, page }) => {
     await builder.start("test.zip");
     const toolbar = page.getByRole("toolbar", { name: "Story", exact: true });
     await expect(toolbar.getByRole("button")).toHaveText(["Edit", "Download web bundle", "Play", "Debug"]);
     await builder.setTitle("A new title");
     await expect(builder.saveZipButton).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath("toolbar.png") });
 
     const downloading = page.waitForEvent("download");
     await toolbar.getByRole("button", { name: "Download web bundle", exact: true }).click();
@@ -330,32 +313,27 @@ test("the navbar is as high as the title of the story", async ({ page, builder }
   expect(header.y).toBe(navbar.height);
 });
 
-test("the navbar stays at the top when the page scrolls", async ({ page, builder }) => {
+test("the navbar, the title and the tabs stay in their place when the page scrolls", async ({ page, builder }) => {
   await page.setViewportSize({ width: 1280, height: 400 });
   await builder.start("test.zip");
   await builder.openFolders();
-  await page.mouse.move(640, 300);
-  await page.mouse.wheel(0, 500);
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
-
-  expect((await page.locator("#builderNavbar").boundingBox()).y).toBe(0);
-  // its menus are above the editor
-  await builder.menu("Builder", "About");
-  await expect(page.locator("#aboutModalCanvas")).toBeVisible();
-});
-
-test("the tabs on the left stay in their place when the page scrolls", async ({ page, builder }) => {
-  await page.setViewportSize({ width: 1280, height: 400 });
-  await builder.start("test.zip");
-  await builder.openFolders();
-  const tabs = page.locator("#bwc-editor-tablist");
-  const before = await tabs.boundingBox();
+  const title = page.getByRole("heading", { level: 1 });
+  const fixed = [page.locator("#builderNavbar"), title, page.locator("#bwc-editor-tablist")];
+  const getBoxes = () => Promise.all(fixed.map((locator) => locator.boundingBox()));
+  const before = await getBoxes();
+  expect(before[0].y).toBe(0);
   await page.mouse.move(640, 300);
   await page.mouse.wheel(0, 5000);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
-  expect(await tabs.boundingBox()).toEqual(before);
+  expect(await getBoxes()).toEqual(before);
+
+  // what is there can be used: the editor does not cover it
+  await builder.setTitle("Another title");
+  await expect(title).toHaveText("Another title (test.zip)");
   await builder.openMap();
   await expect(page.locator(".location-map")).toBeVisible();
+  await builder.menu("Builder", "About");
+  await expect(page.locator("#aboutModalCanvas")).toBeVisible();
 });
 
 test("the key bindings are listed, also without a story", async ({ builder, page }) => {

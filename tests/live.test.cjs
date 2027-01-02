@@ -1,7 +1,7 @@
 // The state which the engine sends to the live mode of the builder
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
-const { page, nextMessage, startEngine, startGame, readStory, play, answerNext, pressEnter } = require("./helper.cjs");
+const { page, nextMessage, startEngine, startGame, playStory, readStory, play, answerNext, pressEnter } = require("./helper.cjs");
 const { Thing } = require("../aftertaste/brew/engine/adb/entities/thing");
 const { Character } = require("../aftertaste/brew/engine/adb/entities/character");
 
@@ -143,7 +143,7 @@ test("nothing is sent after the game is not watched any more", async () => {
   assert.deepEqual([states, results], [[], []]);
 });
 
-test("without pauses the texts are all printed without ENTER, except at the end of a finale", async () => {
+test("without pauses the texts are all printed without ENTER, except at the end of a finale", async (t) => {
   const lines = [];
   const enters = [];
   page.on("terminal-print", (text) => lines.push(text));
@@ -157,10 +157,17 @@ test("without pauses the texts are all printed without ENTER, except at the end 
 
   // the header, the intro, and the first picture
   const prompt = nextMessage("terminal-open-input");
-  const start = performance.now();
+  const delays = [];
+  const { setTimeout } = globalThis;
+  t.mock.method(globalThis, "setTimeout", (callback, ms) => {
+    delays.push(ms);
+    return setTimeout(callback, ms);
+  });
   await page.invoke("load-memory-zip", readStory("test.zip"));
   await prompt;
-  assert.ok(performance.now() - start < 1500);
+  t.mock.restoreAll();
+  // only the animation while the story is loading
+  assert.deepEqual(delays.filter((ms) => ms !== 100), []);
   const intro = lines.join("\n");
   assert.match(intro, /emerging from a deep slumber/);
   assert.match(intro, /a dull ache/);
@@ -202,15 +209,14 @@ test("without pauses the texts are all printed without ENTER, except at the end 
   assert.equal(lines.filter((line) => /press ENTER/i.test(line)).length, 1);
 
   page.send("watch-game", false);
-  page.send("set-pauses", true);
 });
 
 test("the Japanese commands have the same canonical names", async () => {
-  page.on("terminal-press-enter", pressEnter);
+  // the state is sent as soon as the game is watched: before, it would be the one of the previous game
+  await playStory(readStory("test_ja.zip"));
+  const state = nextMessage("game-state");
   page.send("watch-game", true);
-  const prompt = nextMessage("game-state", ({ waitsFor }) => waitsFor === "prompt");
-  await page.invoke("load-memory-zip", readStory("test_ja.zip"));
-  await prompt;
+  await state;
   results.length = 0;
   answerNext(true);
   await step("やり直す");
@@ -219,11 +225,10 @@ test("the Japanese commands have the same canonical names", async () => {
 });
 
 test("the state has the turns and the chance, for the automatic variables", async () => {
-  page.on("terminal-press-enter", pressEnter);
+  await playStory(readStory("test.zip"));
+  const state = nextMessage("game-state");
   page.send("watch-game", true);
-  const prompt = nextMessage("game-state", ({ waitsFor }) => waitsFor === "prompt");
-  await page.invoke("load-memory-zip", readStory("test.zip"));
-  assert.equal((await prompt)[0].turns, 0);
+  assert.equal((await state)[0].turns, 0);
   assert.equal((await step("look")).turns, 0);
   const { turns, chance } = await step("take cans of paint");
   assert.equal(turns, 1);

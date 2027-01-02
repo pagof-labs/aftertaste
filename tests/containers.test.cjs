@@ -9,9 +9,9 @@ const {
   saveEntity,
   deleteEntity,
   findEntity,
-  nextMessage,
   play,
   answerNext,
+  playStory,
 } = require("./helper.cjs");
 const { ADB } = require("../aftertaste/adb/adb");
 const containers = require("../aftertaste/brew/engine/adb/containers");
@@ -186,18 +186,6 @@ test("the containers around a place, also if they are in a circle", () => {
 
 const { ACCESS } = containers;
 
-/** Plays the story which was prepared in the builder, from its beginning */
-async function startGame() {
-  const zip = await page.invoke("save-story-zip");
-  const pressEnter = () => page.send("keypress-enter");
-  page.on("terminal-press-enter", pressEnter);
-  page.send("set-pauses", false); // the header is printed slowly
-  const prompt = nextMessage("terminal-open-input");
-  await page.invoke("load-memory-zip", zip);
-  await prompt;
-  page.off("terminal-press-enter", pressEnter);
-}
-
 const placeOf = (name) => Thing.findByName(name).getLocation().name;
 
 /** What is printed after the first line, which repeats what the engine did */
@@ -237,7 +225,7 @@ async function createThings({ closed = ACCESS.hidden, chest: chestData = {} } = 
 
 test("the contents of a closed container are unknown until it is opened", async () => {
   await createThings();
-  await startGame();
+  await playStory();
   assert.match((await play("take lamp")).join(), /don't know what you're talking about/);
   assert.deepEqual(await playTexts("examine chest"), ["A big chest."]);
   assert.deepEqual(await playTexts("open chest"), ["It creaks.", "In the chest: a lamp, a bag.", "In the bag: a coin."]);
@@ -254,7 +242,7 @@ test("the contents of a closed container are unknown until it is opened", async 
 test("what is in a glass case can only be examined", async () => {
   const { lamp } = await createThings({ closed: ACCESS.visible });
   await save("thing-status", { id: lamp.StatusId, description: "It shines." });
-  await startGame();
+  await playStory();
   assert.deepEqual(await playTexts("examine lamp"), ["It shines."]);
   assert.deepEqual(await play("take lamp"), ["You can't reach the lamp."]);
   // also what is in an open container inside it
@@ -269,7 +257,7 @@ test("what is in a glass case can only be examined", async () => {
 
 test("a surface shows what is on it, and says when it is empty", async () => {
   await createThings({ chest: { container: "on" } });
-  await startGame();
+  await playStory();
   assert.deepEqual(await playTexts("examine chest"), ["A big chest.", "On the chest: a lamp, a bag.", "In the bag: a coin."]);
   await play("take lamp");
   await play("take bag");
@@ -278,7 +266,7 @@ test("a surface shows what is on it, and says when it is empty", async () => {
 
 test("what is in a carried container can be dropped and taken out, unless it is closed", async () => {
   const { sack } = await createThings();
-  await startGame();
+  await playStory();
   assert.deepEqual((await play("inventory")).join("\n").split("\n").at(-1), "In the sack: a ring.");
   assert.deepEqual(await play("take ring"), ["You take the ring."]);
   assert.equal(placeOf("ring"), "hero inventory");
@@ -295,7 +283,7 @@ test("what is in a carried container can be dropped and taken out, unless it is 
 
 test("take all and drop all ignore what is inside, which moves with its container", async () => {
   await createThings({ closed: ACCESS.reachable });
-  await startGame();
+  await playStory();
   // the can of beer is in every new story
   assert.deepEqual(await play("take all"), ["You take the can of beer."]);
   assert.deepEqual((await play("drop all")).sort(), ["You drop the can of beer.", "You drop the sack."]);
@@ -305,7 +293,7 @@ test("take all and drop all ignore what is inside, which moves with its containe
 
 test("it can mean what is in a container", async () => {
   await createThings({ closed: ACCESS.reachable });
-  await startGame();
+  await playStory();
   await play("examine coin");
   assert.deepEqual(await play("take it"), ["You take the coin."]);
   assert.deepEqual(await play("drop it"), ["You drop the coin."]);
@@ -329,7 +317,7 @@ test("what is in a carried container has the same effects as what is in the inve
     possible: false,
     feedback: "The ring blinds you.",
   });
-  await startGame();
+  await playStory();
   assert.deepEqual(await playTexts("hum"), ["It glows."]);
   assert.deepEqual(await playTexts("examine chest"), ["The ring blinds you."]);
   await play("drop sack");
@@ -346,7 +334,7 @@ test("a consequence cannot put a container inside itself", async () => {
     ToLocationId: bag.ContentsId,
     afterText: "It shakes.",
   });
-  await startGame();
+  await playStory();
   assert.deepEqual(await playTexts("close chest"), ["It shakes."]);
   assert.equal(placeOf("chest"), "start");
 });
@@ -362,13 +350,13 @@ test("an action with two names also shows the contents of the container which it
     BeforeStatusId: chest.StatusId,
     AfterStatusId: open.id,
   });
-  await startGame();
+  await playStory();
   assert.deepEqual(await playTexts("unlock chest with ring"), ["In the chest: a lamp, a bag.", "In the bag: a coin."]);
 });
 
 test("a saved game and a restart restore where the contents are", async () => {
   await createThings({ closed: ACCESS.reachable });
-  await startGame();
+  await playStory();
   await play("take bag");
   await play("take coin");
   const saved = SaveGame.saveFileContents();
@@ -383,7 +371,7 @@ test("a saved game and a restart restore where the contents are", async () => {
 
 test("put moves a carried thing in a container, also from another one", async () => {
   await createThings({ closed: ACCESS.reachable });
-  await startGame();
+  await playStory();
   assert.deepEqual(await play("put ring in chest"), ["You put the ring in the chest."]);
   assert.equal(placeOf("ring"), "chest contents");
   assert.deepEqual(await play("put coin in sack"), ["You do not possess the coin."]);
@@ -397,7 +385,7 @@ test("put moves a carried thing in a container, also from another one", async ()
 
 test("put on a surface wants its preposition", async () => {
   await createThings({ chest: { container: "on" } });
-  await startGame();
+  await playStory();
   assert.deepEqual(await play("put ring in chest"), ["You can't do that."]);
   assert.deepEqual(await play("put ring on chest"), ["You put the ring on the chest."]);
   assert.equal(placeOf("ring"), "chest contents");
@@ -407,7 +395,7 @@ test("put on a surface wants its preposition", async () => {
 test("nothing can be put in a closed container, in itself or if it cannot be dropped", async () => {
   const { ring } = await createThings();
   await save("thing", { id: ring.id, droppable: false });
-  await startGame();
+  await playStory();
   assert.deepEqual(await play("put sack in chest"), ["You can't put anything in the chest."]);
   await play("open chest");
   assert.deepEqual(await play("put ring in chest"), ["You can't drop the ring."]);
@@ -433,7 +421,7 @@ test("the consequences of put happen after the move, and their conditions stop i
   const conditions = [{ type: "variable", VariableId: money.id, operator: ">=", value: 1 }];
   const text = { afterText: "The chest eats it.", otherwiseText: "The chest is not hungry." };
   const eat = await add("thing-thing-on-thing", { BeforeStatusId: ring.StatusId, conditions, ...text });
-  await startGame();
+  await playStory();
   assert.deepEqual(await play("put ring in chest"), ["The chest is not hungry."]);
   assert.equal(placeOf("ring"), "sack contents");
   const { Variable } = require("../aftertaste/brew/engine/adb/entities/variable");
@@ -462,7 +450,7 @@ test("put with something which is not a container, or is closed, only has the co
       afterText: "It clicks.",
     });
   }
-  await startGame();
+  await playStory();
   for (const name of ["stone", "chest"]) {
     assert.deepEqual(await play(`put ring in ${name}`), [`You put the ring in the ${name}.`, "It clicks."]);
     assert.equal(placeOf("ring"), "sack contents");
@@ -500,7 +488,7 @@ test("put in Japanese, with the two names in both orders", async () => {
   await page.invoke("update-story-descriptor", { locale: "japanese" });
   const { sack, ring, chest } = await createThings({ closed: ACCESS.reachable });
   for (const [{ id }, name] of [[ring, "指輪"], [chest, "箱"], [sack, "袋"]]) await save("thing", { id, name });
-  await startGame();
+  await playStory();
   const ringPlace = () => Thing.findByName("指輪").getLocation().name;
   for (const [input, place] of [
     ["箱に指輪を入れる", "箱 contents"],
@@ -518,7 +506,7 @@ test("put in Japanese, with the two names in both orders", async () => {
 
 test("take from a container takes only what is inside it, at any depth", async () => {
   await createThings({ closed: ACCESS.reachable });
-  await startGame();
+  await playStory();
   assert.deepEqual(await play("take ring from chest"), ["You can't see any ring in the chest."]);
   assert.deepEqual(await play("take can of beer from chest"), ["You can't see any can of beer in the chest."]);
   assert.deepEqual(await play("take coin from chest"), ["You take the coin."]);
@@ -531,7 +519,7 @@ test("take from a container takes only what is inside it, at any depth", async (
 test("take from what is closed, out of reach, not here or not a container", async () => {
   const { chest, lamp } = await createThings();
   await save("thing", { name: "stone", LocationId: chest.LocationId, visible: true });
-  await startGame();
+  await playStory();
   await play("open chest");
   Thing.findByName("chest").getStatus().update({ contents: ACCESS.hidden });
   // it does not say if the lamp is there
@@ -555,7 +543,7 @@ test("take from chooses between two things with the same synonym, and between tw
   };
   for (const thingWithSynonym of [lamp, coin, ring]) await addSynonym("treasure", thingWithSynonym);
   for (const container of [chest, bag]) await addSynonym("box", container);
-  await startGame();
+  await playStory();
   assert.match((await play("take treasure")).join(), /^Which one do you mean/);
   assert.deepEqual(await play("take treasure from sack"), ["You take the ring."]);
   assert.match((await play("take treasure from box")).join(), /^Which one do you mean: the chest or the bag\?/);
@@ -570,7 +558,7 @@ test("take from has the consequences and the possibilities of take", async () =>
     BeforeStatusId: lamp.StatusId,
     afterText: "It is hot!",
   });
-  await startGame();
+  await playStory();
   await play("examine chest");
   assert.deepEqual(await play("take ring from it"), ["You can't see any ring on the chest."]);
   await play("examine chest");
@@ -579,7 +567,7 @@ test("take from has the consequences and the possibilities of take", async () =>
 
 test("the other verbs with one name do not accept a second one", async () => {
   await createThings({ closed: ACCESS.reachable });
-  await startGame();
+  await playStory();
   for (const input of ["examine lamp from chest", "take lamp with chest", "drop ring in chest"]) {
     assert.deepEqual(await play(input), ["I can't understand."], input);
   }
@@ -589,7 +577,7 @@ test("take from in Japanese, with the two names in both orders", async () => {
   await page.invoke("update-story-descriptor", { locale: "japanese" });
   const { ring, chest, lamp } = await createThings({ closed: ACCESS.reachable });
   for (const [{ id }, name] of [[ring, "指輪"], [chest, "箱"], [lamp, "鍵"]]) await save("thing", { id, name });
-  await startGame();
+  await playStory();
   assert.deepEqual(await play("箱から指輪を取る"), ["箱の中に指輪はありません。"]);
   for (const input of ["箱から鍵を取る", "鍵を箱から取って"]) {
     await play(input);
@@ -634,7 +622,7 @@ test("place condition: a thing is in a container, a location or an inventory, at
   const things = await createThings({ closed: ACCESS.reachable });
   const { hero, chest, coin, bag } = things;
   const { id } = await addRub(things, coin, chest.ContentsId);
-  await startGame();
+  await playStory();
   const { ThingOnThing } = require("../aftertaste/brew/engine/adb/entities/thing-on-thing");
   /** Whether the coin is in each place, which must be the opposite of "is not in" */
   const getPlaces = async () => {
@@ -671,7 +659,7 @@ test("place condition: it sees where the thing is before the action moves it", a
     afterText: "It is warm.",
     otherwiseText: "Again?",
   });
-  await startGame();
+  await playStory();
   assert.equal((await play("take lamp")).at(-1), "It is warm.");
   assert.equal(placeOf("lamp"), "hero inventory");
 });

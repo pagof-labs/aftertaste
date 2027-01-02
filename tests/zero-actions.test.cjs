@@ -1,8 +1,7 @@
 // The consequences of the verbs used alone
 const { test, before, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const JSZip = require("jszip");
-const { page, nextMessage, startEngine, readStory, loadInBuilder, saveEntity, play } = require("./helper.cjs");
+const { page, startEngine, readStory, loadInBuilder, saveEntity, play, playStory, editStory } = require("./helper.cjs");
 const { zeroActionConsequences } = require("../aftertaste/brew/engine/adb/entities/zero-action-consequences");
 const { Character } = require("../aftertaste/brew/engine/adb/entities/character");
 const { CharacterStatusPossibility } = require("../aftertaste/brew/engine/adb/entities/character-status-possibility");
@@ -43,9 +42,7 @@ before(async () => {
   ids.guard = Character.findById(guard).StatusId;
   ids.hero = story.getMainCharacter().StatusId;
   ids.heroTired = await save("character-status", { label: "tired", CharacterId: story.getMainCharacter().id });
-  const prompt = nextMessage("terminal-open-input");
-  await page.invoke("load-memory-zip", await page.invoke("save-story-zip"));
-  await prompt;
+  await playStory();
 });
 
 beforeEach(() => {
@@ -132,12 +129,10 @@ test("the new location is shown when an action moves the main character", async 
 });
 
 test("a story which was saved without these consequences can have them", async () => {
-  const zip = await JSZip.loadAsync(readStory("test.zip"));
-  const [file] = zip.file(/story.json$/);
-  const content = JSON.parse(await file.async("string"));
-  for (const table of Object.keys(zeroActionConsequences)) delete content.db.tables[table];
-  zip.file(file.name, JSON.stringify(content));
-  await loadInBuilder(await zip.generateAsync({ type: "arraybuffer" }));
+  const older = await editStory(readStory("test.zip"), ({ db }) => {
+    for (const table of Object.keys(zeroActionConsequences)) delete db.tables[table];
+  });
+  await loadInBuilder(older);
   const { StatusId } = story.getMainCharacter();
   const ActionId = await save("word", { text: "rest", type: "_0_action" });
   const id = await save("zero-character-on-character", { ActionId, StatusId, BeforeStatusId: StatusId });

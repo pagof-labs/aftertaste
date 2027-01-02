@@ -6,6 +6,7 @@ const TOOLSHED = "You find yourself in a cramped and cluttered toolshed.";
 test("a story is played from its zip", async ({ game }) => {
   await game.start("test.zip");
   await expect(game.page.locator("#start")).toBeHidden();
+  await expect(game.page.locator("#version")).toBeHidden();
   await expect(game.input).toBeFocused();
   await expect(game.history).toContainText("Never let a water imp drive you home");
   await expect(game.history).toContainText(TOOLSHED);
@@ -13,6 +14,13 @@ test("a story is played from its zip", async ({ game }) => {
 
   expect(await game.command("look")).toContain(TOOLSHED);
   expect(await game.command("xyzzy")).toContain('I don\'t know how to "xyzzy".');
+
+  // an empty input is ignored: if it had been sent, its answer would come before the next one
+  const lines = await game.history.locator("p").count();
+  await game.type("   ");
+  await expect(game.input).toHaveValue("");
+  await game.command("look");
+  expect((await game.history.locator("p").allTextContents())[lines]).toContain("look");
 });
 
 test("the picture leaves its room to the texts at the next command, until look", async ({ game }) => {
@@ -37,18 +45,6 @@ test("the start page shows the version", async ({ game }) => {
     "href",
     `${packageJson.homepage}/tree/${packageJson.version}`,
   );
-  await game.start("test.zip");
-  await expect(version).toBeHidden();
-});
-
-test("an empty input is ignored", async ({ game }) => {
-  await game.start("test.zip");
-  const lines = await game.history.locator("p").count();
-  await game.type("   ");
-  await expect(game.input).toHaveValue("");
-  // if it had been sent, its answer would come before this one
-  await game.command("look");
-  expect((await game.history.locator("p").allTextContents())[lines]).toContain("look");
 });
 
 test("the arrows show the commands already typed", async ({ game }) => {

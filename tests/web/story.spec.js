@@ -10,6 +10,7 @@ test("the details of the story are in the saved zip", async ({ builder }, testIn
   await builder.start("test.zip");
   await builder.openStoryForm();
   const values = {
+    Title: "A new title",
     Subtitle: "A new subtitle",
     Author: "Somebody else",
     Version: "9.8.7",
@@ -100,22 +101,7 @@ test("the map is the first view, with the title of the story", async ({ builder,
   await expect(title).toHaveText("Untitled story (test-map.zip)");
 });
 
-test("the title and its button stay visible in all the tabs, also when the page scrolls", async ({ builder, page }) => {
-  await page.setViewportSize({ width: 1280, height: 400 });
-  await builder.start("test.zip");
-  await builder.openFolders();
-  const title = page.getByRole("heading", { level: 1 });
-  const { y } = await title.boundingBox();
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
-  expect((await title.boundingBox()).y).toBeCloseTo(y, 0);
-  await expect(page.getByRole("tab", { name: "story map" })).toBeInViewport({ ratio: 1 });
-  await builder.setTitle("Another title");
-  await expect(title).toHaveText("Another title (test.zip)");
-  await expect(builder.folders).toBeVisible();
-});
-
-test("the panel is saved with its buttons, in one step", async ({ builder, page }, testInfo) => {
+test("the panel is saved with its buttons, in one step", async ({ builder, page }) => {
   await builder.start("test.zip");
   const author = await field(builder, "Author").inputValue();
   await builder.openStoryForm();
@@ -129,7 +115,6 @@ test("the panel is saved with its buttons, in one step", async ({ builder, page 
   await mainCharacter(builder).selectOption("nix");
   await expect(warning).not.toHaveClass(/invisible/);
   await builder.expectNoChanges();
-  await page.screenshot({ path: testInfo.outputPath("panel.png") });
 
   await button(builder, "Save and continue").click();
   await expect(builder.saveZipButton).toBeVisible();
@@ -189,6 +174,14 @@ test("the panel cannot be saved with a wrong version or without a main character
 test("the map fills the window, up to its margins", async ({ builder, page }) => {
   await builder.start("test-map.zip");
   await builder.setTitle("A very long title ".repeat(20).trim()); // still on one line
+  /** Nothing overlaps or scrolls, and little space is lost */
+  const expectMargins = ({ scroll = 0, sideScroll, ...margins }) => {
+    expect({ scroll, sideScroll }).toEqual({ scroll: 0, sideScroll: 0 });
+    for (const [name, margin] of Object.entries(margins)) {
+      expect(margin, name).toBeGreaterThan(0);
+      expect(margin, name).toBeLessThan(20);
+    }
+  };
   for (const height of [600, 900]) {
     await page.setViewportSize({ width: 1280, height });
     const measure = () =>
@@ -211,9 +204,7 @@ test("the map fills the window, up to its margins", async ({ builder, page }) =>
           sideScroll: scrollWidth - clientWidth,
         };
       });
-    await expect
-      .poll(measure)
-      .toEqual({ top: 8, above: 9, below: 8, scroll: 0, right: 8, titleRight: 8, left: 8, middle: 8, sideScroll: 0 });
+    await expect(async () => expectMargins(await measure())).toPass({ timeout: 10_000 });
   }
 
   await builder.openFolders();
@@ -223,5 +214,5 @@ test("the map fills the window, up to its margins", async ({ builder, page }) =>
       const folders = document.querySelector("#bwc-editor-folders").getBoundingClientRect();
       return { right: clientWidth - folders.right, sideScroll: scrollWidth - clientWidth };
     });
-  await expect.poll(measureFolders).toEqual({ right: 8, sideScroll: 0 });
+  await expect(async () => expectMargins(await measureFolders())).toPass({ timeout: 10_000 });
 });

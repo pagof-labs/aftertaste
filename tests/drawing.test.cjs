@@ -19,14 +19,18 @@ test("the pixels are sent in order, in few messages", async () => {
 });
 
 test("the speed of an animation does not depend on how long the timers last", async (t) => {
-  const { ms } = await draw(1000, true);
-  assert.ok(ms > 700 && ms < 1000, `${ms} ms`);
-
-  // timers of 90 ms, as in a busy browser
-  const { setTimeout } = globalThis;
-  t.mock.method(globalThis, "setTimeout", (callback) => setTimeout(callback, 90));
-  const slow = await draw(1000, true);
-  assert.ok(slow.ms > 600 && slow.ms < 1000, `${slow.ms} ms`);
+  // a clock which only the timers move: 90 ms at least is a busy browser
+  let now = 0;
+  let shortest = 0;
+  t.mock.method(performance, "now", () => now);
+  t.mock.method(globalThis, "setTimeout", (callback, ms) => {
+    now += Math.max(ms, shortest);
+    setImmediate(callback);
+  });
+  for (shortest of [0, 90]) {
+    const { ms } = await draw(1000, true);
+    assert.ok(ms > 700 && ms < 900, `${ms} ms`);
+  }
 });
 
 const SIZE = 'viewBox="0 0 400 225"';

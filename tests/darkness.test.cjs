@@ -10,6 +10,7 @@ const {
   nextMessage,
   pressEnter,
   play,
+  playStory,
 } = require("./helper.cjs");
 const { Character } = require("../aftertaste/brew/engine/adb/entities/character");
 const { Location } = require("../aftertaste/brew/engine/adb/entities/location");
@@ -97,19 +98,11 @@ before(async () => {
   page.on("terminal-press-enter", pressEnter);
 });
 
-async function startGame() {
-  const zip = await page.invoke("save-story-zip");
-  page.send("set-pauses", false);
-  const prompt = nextMessage("terminal-open-input");
-  await page.invoke("load-memory-zip", zip);
-  await prompt;
-}
-
 /** The answers, without the empty lines */
 const ask = async (input) => (await play(input)).filter((text) => text.trim() && text !== "\u00a0");
 
 test("a dark place has the text of the engine, or the one of the author, and no picture", async () => {
-  await startGame();
+  await playStory();
   const pictures = [];
   const listener = () => pictures.push("hide");
   page.on("hide-picture", listener);
@@ -124,7 +117,7 @@ test("a dark place has the text of the engine, or the one of the author, and no 
 test("the text of the author is filled, inherited and replaced", async () => {
   await setCave({ darkDescription: "Drops, {turns}." });
   const id = await save("location-status", { LocationId: cave.id, label: "other", description: "Other." });
-  await startGame();
+  await playStory();
   assert.equal((await ask("north")).at(-1), "Drops, 1.");
   const location = Location.findByName("cave");
   location.update({ StatusId: id });
@@ -138,7 +131,7 @@ test("the text of the author is filled, inherited and replaced", async () => {
 
 test("in the dark only what is carried can be used, and nothing can be examined", async () => {
   await addThing("coin", hero.LocationId);
-  await startGame();
+  await playStory();
   await play("take coin");
   await play("north");
   const { turns } = story;
@@ -156,7 +149,7 @@ test("in the dark only what is carried can be used, and nothing can be examined"
 });
 
 test("the place is described when the light changes", async () => {
-  await startGame();
+  await playStory();
   await play("take lamp");
   await play("north");
   const seen = `${CAVE}\nYou see: a key.`;
@@ -180,7 +173,7 @@ test("where a light must be", async () => {
   const glass = { container: "in" };
   const box = await addThing("box", hero.LocationId, glass, { contents: "hidden" });
   const guard = await addCharacter("guard", cave.id);
-  await startGame();
+  await playStory();
   await play("north");
   const light = thing("lamp");
   light.update({ StatusId: lit });
@@ -222,7 +215,7 @@ test("a status inherits the light, unless it says something else", async () => {
   await save("thing-status", { id: lamp.StatusId, ThingId: lamp.id, label: "initial", light: true });
   const broken = await save("thing-status", { ThingId: lamp.id, label: "broken", light: false });
   const red = await save("thing-status", { ThingId: lamp.id, label: "red" });
-  await startGame();
+  await playStory();
   await play("take lamp");
   await play("north");
   assert.equal(isDarkHere(), false);
@@ -244,7 +237,7 @@ test("a lamp which burns out: its text is read, and the place becomes dark", asy
     conditions: [{ type: "status-turns", operator: ">=", value: 3 }],
     afterText: "The lamp goes out.",
   });
-  await startGame();
+  await playStory();
   await play("take lamp. north. ignite lamp. drop lamp");
   assert.equal(isDarkHere(), false);
   await play("wait");
@@ -257,7 +250,7 @@ const follow = ({ StatusId }) =>
 
 test("who arrives in the dark is not announced, unless it gives light", async () => {
   await follow(await addCharacter("guard", hero.LocationId));
-  await startGame();
+  await playStory();
   assert.deepEqual(await ask("north"), ["You go north.", DARK]);
   assert.equal(Character.findByName("guard").getLocation().name, "cave");
   assert.deepEqual(await ask("x guard"), [TOO_DARK]);
@@ -270,7 +263,7 @@ test("a character who gives light shows the dark places where it arrives, and ta
     brief: "It glows.",
   });
   await follow(firefly);
-  await startGame();
+  await playStory();
   const printed = await ask("north");
   assert.deepEqual(printed.slice(0, 3), ["You go north.", DARK, "A firefly arrives."]);
   assert.match(printed[3], /^A wet cave\.\nA firefly is here\. It glows\.\nYou see: a key\.$/);
@@ -292,7 +285,7 @@ test("who leaves with the light is seen, and then it is dark", async () => {
     ToLocationId: startId,
     conditions: [{ type: "turns", operator: ">=", value: 2 }],
   });
-  await startGame();
+  await playStory();
   assert.match((await ask("north")).at(-1), /^A wet cave/);
   assert.deepEqual(await ask("wait"), ["Time passes.", "Firefly leaves.", DARK]);
 });
@@ -307,13 +300,13 @@ test("what happens in the place is read also in the dark", async () => {
     afterText: "Something growls.",
   };
   await save("time-location-on-location", row);
-  await startGame();
+  await playStory();
   await play("north");
   assert.ok((await ask("wait")).includes("Something growls."));
 });
 
 test("a saved game remembers the light", async () => {
-  await startGame();
+  await playStory();
   await play("take lamp. north. ignite lamp");
   const contents = SaveGame.saveFileContents();
   await play("extinguish lamp");
@@ -337,7 +330,7 @@ test("an action can need the light, or the dark", async () => {
     save("zero-character-on-character", { ...row, conditions: [{ type: "light", operator: "is" }] }),
     /wrong conditions/,
   );
-  await startGame();
+  await playStory();
   await play("take lamp");
   assert.equal((await ask("pray")).at(-1), "Nobody answers.");
   await play("north");
@@ -369,7 +362,7 @@ async function addFear() {
 
 test("the dark is dangerous, until there is a light", async () => {
   const getFear = await addFear();
-  await startGame();
+  await playStory();
   await play("take lamp");
   assert.equal(getFear(), 0);
   assert.deepEqual(await ask("north"), ["You go north.", DARK, "Something breathes."]);
@@ -387,7 +380,7 @@ test("the dark is dangerous, until there is a light", async () => {
 
 test("the dark can end the story", async () => {
   await addFear();
-  await startGame();
+  await playStory();
   await play("north. wait");
   const end = nextMessage("terminal-print", (text) => text.includes("You are eaten."));
   page.send("terminal-input", "wait");
@@ -407,7 +400,7 @@ test("the values of the light are checked, and null by default", async () => {
 
 test("in Japanese", async () => {
   await page.invoke("update-story-descriptor", { locale: "japanese" });
-  await startGame();
+  await playStory();
   assert.equal((await ask("北")).at(-1), "真っ暗で、何も見えません。");
   assert.deepEqual(await ask("自分を調べる"), ["暗くて見えません。"]);
 });

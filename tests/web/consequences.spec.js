@@ -400,7 +400,7 @@ test("a hint says what the consequences are, until there is one", async ({ build
   await expect(hint).toHaveCount(0);
 });
 
-test("status condition: a consequence depends on the status of a thing and of a location", async ({ builder }, testInfo) => {
+test("status condition: a consequence depends on the status of a thing and of a location", async ({ builder }) => {
   let actions = await openActions(builder, "lever");
   await button(actions, "Add Consequence").click();
   await choose(actions, { Action: "push", Target: "this" });
@@ -426,7 +426,6 @@ test("status condition: a consequence depends on the status of a thing and of a 
   await expect(field(second, "Check").locator("option")).toHaveText(["status is", "status is not"]);
   await expect(field(second, "Location").locator("option", { hasText: "inventory" })).toHaveCount(0);
   await choose(second, { Location: "start", Status: "loc2" });
-  await actions.page().screenshot({ path: testInfo.outputPath("status-conditions.png") });
   await done.click();
   await builder.save();
 

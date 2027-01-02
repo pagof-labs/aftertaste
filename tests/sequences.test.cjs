@@ -11,6 +11,7 @@ const {
   pressEnter,
   play,
   answerNext,
+  playStory,
 } = require("./helper.cjs");
 const story = require("../aftertaste/brew/engine/game/story");
 const { Thing } = require("../aftertaste/brew/engine/adb/entities/thing");
@@ -60,12 +61,10 @@ beforeEach(async () => {
   words = await page.invoke("fetch-entities", "word");
 });
 
-async function startGame({ hasPauses = false, zip = null } = {}) {
-  zip ??= await page.invoke("save-story-zip");
-  page.send("set-pauses", false); // the header is printed slowly
-  const prompt = nextMessage("terminal-open-input");
-  await page.invoke("load-memory-zip", zip);
-  await prompt;
+/** Without the pauses of the header, which are only useful once the game has started */
+async function startGame({ hasPauses = false, zip } = {}) {
+  page.send("set-pauses", false);
+  await playStory(zip);
   page.send("set-pauses", hasPauses);
 }
 

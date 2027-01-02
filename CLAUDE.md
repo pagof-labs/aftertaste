@@ -25,7 +25,7 @@ npm run watch           # development (same as ./start-dev.sh): builds each bund
 npm run build-main      # engine worker; also build-game, build-builder
 ```
 
-- `npm test` runs the engine tests in `tests/` with Node's test runner. `tests/helper.cjs` starts the worker code in the same process, and `page.invoke` talks to it as the page does. There is no linter. Formatting is Prettier with a print width of 120.
+- `npm test` runs the engine tests in `tests/` with Node's test runner. `tests/helper.cjs` starts the worker code in the same process, and `page.invoke` talks to it as the page does. Use its `playStory` to open a story in the game, and `editStory` to change the `story.json` of a zip. It turns the pauses off, because the header of each story would take more than one second: a test about them enables them with `set-pauses`. There is no linter. Formatting is Prettier with a print width of 120.
 - **When you add a feature with its tests, run ONLY the new tests, not the existing suites.** `npm version` runs both suites; otherwise run a whole suite (`npm test`, `npm run test:web`, `npm run coverage`) only when the user asks. Select the new tests by file and name:
   - Engine: `nvm use && node --test --test-name-pattern="<name>" tests/<file>.test.cjs`
   - Web: `nvm use && npx playwright test tests/web/<file>.spec.js -g "<name>"`
@@ -33,6 +33,7 @@ npm run build-main      # engine worker; also build-game, build-builder
 - `npm run test:web` tests both pages in Chromium with Playwright (`tests/web/*.spec.js`); `npm run test:web:ui` opens its interactive mode, and `npm run test:web:report` the last report. The browser is installed once with `npx playwright install chromium`.
   - The tests use the bundles as they are: build them first, unless `npm run watch` is running. They use the server on port 5500, and start one only if there is none.
   - Import `test` from `tests/web/fixtures.js`: it has the actions of the user (`game`, `builder`), and makes a test fail if a page has an uncaught error or shows a dialog which was not announced with `dialogs.expect(/message/, answer)`.
+  - What the author writes is checked in the form opened again after saving. Play the story only for what the engine tests cannot see, such as the page of the game or the debugger. Do not leave screenshots which no check uses.
   - Keep the output in `node_modules/.cache/playwright`: anywhere else, Live Server reloads the open pages at each run.
 - `npm run coverage` runs both suites and measures what they execute, merged; the report is in `node_modules/.cache/coverage/report`. It builds its own bundles, so it does not touch those in the root. It fails if a test fails, or if the total is below the `THRESHOLDS` of `scripts/coverage.js`.
 - GitHub runs the build and `npm run coverage` only when the workflow is started by hand (`.github/workflows/tests.yml`; the trigger on the tags is commented out), and keeps the reports if they fail.

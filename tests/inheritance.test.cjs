@@ -1,10 +1,8 @@
 // What the statuses inherit from the initial one, in the game and when the story is saved
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
-const JSZip = require("jszip");
 const {
   page,
-  nextMessage,
   startEngine,
   readStory,
   loadInBuilder,
@@ -13,6 +11,8 @@ const {
   findEntity,
   findStatusId,
   play,
+  playStory,
+  editStory,
 } = require("./helper.cjs");
 const { resolveInherited, retargetThis } = require("../aftertaste/brew/engine/adb/inheritance");
 const { Location } = require("../aftertaste/brew/engine/adb/entities/location");
@@ -93,9 +93,7 @@ async function startRoom() {
     BeforeStatusId: ids.lamp,
     afterText: "Ding.",
   });
-  const prompt = nextMessage("terminal-open-input");
-  await page.invoke("load-memory-zip", await page.invoke("save-story-zip"));
-  await prompt;
+  await playStory();
   return ids;
 }
 
@@ -311,13 +309,12 @@ test("negations are kept in the file, and an older one has none", async () => {
   const directions = await page.invoke("fetch-entities", "location-x-location");
   assert.equal(directions.filter(({ FromStatusId, negated }) => FromStatusId === statusId && negated).length, 1);
 
-  const zip = await JSZip.loadAsync(readStory("test.zip"));
-  const [file] = zip.file(/story.json$/);
-  const content = JSON.parse(await file.async("string"));
-  const rows = Object.values(content.db.tables.LocationXLocation.by.id);
-  for (const row of rows) delete row.negated;
-  zip.file(file.name, JSON.stringify(content));
-  await loadInBuilder(await zip.generateAsync({ type: "arraybuffer" }));
+  let rows;
+  const older = await editStory(readStory("test.zip"), ({ db }) => {
+    rows = Object.values(db.tables.LocationXLocation.by.id);
+    for (const row of rows) delete row.negated;
+  });
+  await loadInBuilder(older);
   const status = Location.findByName("garden").getStatus();
   const exits = rows.filter(({ FromStatusId }) => FromStatusId === status.id);
   assert.ok(exits.length > 0);

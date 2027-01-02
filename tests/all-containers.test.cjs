@@ -1,7 +1,7 @@
 // "take all from chest" and "put all in chest"
 const { test, before, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { page, startEngine, loadInBuilder, saveEntity, findEntity, nextMessage, pressEnter, play } = require("./helper.cjs");
+const { page, startEngine, loadInBuilder, saveEntity, findEntity, pressEnter, play, playStory } = require("./helper.cjs");
 const story = require("../aftertaste/brew/engine/game/story");
 const { Thing } = require("../aftertaste/brew/engine/adb/entities/thing");
 
@@ -32,14 +32,6 @@ beforeEach(async () => {
   await add("sack", hero.InventoryId, { container: "in" });
 });
 
-async function startGame() {
-  const zip = await page.invoke("save-story-zip");
-  page.send("set-pauses", false); // the header is printed slowly
-  const prompt = nextMessage("terminal-open-input");
-  await page.invoke("load-memory-zip", zip);
-  await prompt;
-}
-
 const namesIn = (locationId) => Thing.findAllByWhere({ LocationId: locationId }).map(({ name }) => name).sort();
 const carried = () => namesIn(hero.InventoryId);
 const inChest = () => namesIn(chest.ContentsId);
@@ -47,7 +39,7 @@ const addMoney = (data) =>
   save("variable", { name: "money", value: 5, itemName: "coins", inventoryText: "{money} gold coins", ...data });
 
 test("take all from: what is directly inside, as one action", async () => {
-  await startGame();
+  await playStory();
   const { turns } = story;
   assert.deepEqual(await play("take all from chest"), ["You take the lamp.", "You take the bag."]);
   assert.deepEqual([carried(), inChest()], [["bag", "lamp", "ring", "sack"], []]);
@@ -59,7 +51,7 @@ test("take all from: what is directly inside, as one action", async () => {
 });
 
 test("put all: what is directly in the inventory, as one action", async () => {
-  await startGame();
+  await playStory();
   const { turns } = story;
   assert.deepEqual(await play("put all in chest"), ["You put the ring in the chest.", "You put the sack in the chest."]);
   assert.deepEqual([carried(), inChest()], [[], ["bag", "lamp", "ring", "sack"]]);
@@ -69,7 +61,7 @@ test("put all: what is directly in the inventory, as one action", async () => {
 });
 
 test("put all: not the container itself, nor what it is in", async () => {
-  await startGame();
+  await playStory();
   assert.deepEqual(await play("put all in sack"), ["You put the ring in the sack."]);
   await play("take bag");
   await play("put bag in sack");
@@ -80,7 +72,7 @@ test("put all: not the container itself, nor what it is in", async () => {
 
 test("a container which is closed, out of reach, missing or not a container", async () => {
   await save("thing-status", { id: chest.StatusId, contents: "hidden" });
-  await startGame();
+  await playStory();
   assert.deepEqual(await play("take all from chest"), ["You can't take anything from the chest."]);
   assert.deepEqual(await play("put all in chest"), ["You can't put anything in the chest."]);
   assert.deepEqual(await play("take all from ring"), ["You can't do that."]);
@@ -92,7 +84,7 @@ test("a container which is closed, out of reach, missing or not a container", as
 
 test("a glass case, and things which cannot be taken", async () => {
   await save("thing-status", { id: chest.StatusId, contents: "visible" });
-  await startGame();
+  await playStory();
   assert.deepEqual(await play("take all from chest"), ["You can't reach the lamp."]);
   for (const name of ["lamp", "bag"]) Thing.findByName(name).update({ takeable: false });
   assert.deepEqual(await play("take all from chest"), ["You can't take anything from the chest."]);
@@ -100,7 +92,7 @@ test("a glass case, and things which cannot be taken", async () => {
 
 test("the amounts come after the things", async () => {
   await addMoney({ amounts: { [chest.ContentsId]: 10 } });
-  await startGame();
+  await playStory();
   assert.equal((await play("take all from chest")).at(-1), "You take 10 gold coins.");
   assert.equal((await play("put all in chest")).at(-1), "You put 15 gold coins in the chest.");
   for (const name of inChest()) Thing.findByName(name).update({ takeable: false });
@@ -113,7 +105,7 @@ test("the game asks which container only once, and goes on with the answer", asy
     const { id } = words.find(({ text }) => text === name);
     await saveEntity("word", { text: "box", type: "name", CanonicalId: id, isThing: true });
   }
-  await startGame();
+  await playStory();
   const { turns } = story;
   assert.match((await play("put all in box"))[0], /^Which one do you mean: the chest or the bag\?/);
   assert.deepEqual([carried(), story.turns], [["ring", "sack"], turns]);
@@ -126,13 +118,13 @@ test("it stops at the first failure", async () => {
   const put = (await page.invoke("fetch-entities", "word")).find(({ text }) => text === "put");
   const possibility = { ActionId: put.id, possible: false, important: true, feedback: "It is sticky." };
   await saveEntity("thing-status-possibility", { StatusId: ring.StatusId, ...possibility });
-  await startGame();
+  await playStory();
   assert.deepEqual(await play("put all in chest"), ["You can't do that.", "It is sticky."]);
   assert.deepEqual(carried(), ["ring", "sack"]);
 });
 
 test("the other verbs and prepositions", async () => {
-  await startGame();
+  await playStory();
   const onlySome = ["You can only take, drop or put everything."];
   assert.deepEqual(await play("give all to chest"), onlySome);
   assert.deepEqual(await play("examine all"), onlySome);
@@ -147,7 +139,7 @@ test("in Japanese, in any order", async () => {
     await saveEntity("thing", { id: Thing.findByName(name).id, name: japanese });
   }
   await page.invoke("update-story-descriptor", { locale: "japanese" });
-  await startGame();
+  await playStory();
   const TAKES = ["箱から全部取る", "箱から全部を取って", "全部を箱から取る", "全部箱から取る"];
   const PUTS = ["箱に全部入れる", "箱に全部を入れて", "全部を箱に入れる", "全部箱に入れる"];
   for (const [i, take] of TAKES.entries()) {

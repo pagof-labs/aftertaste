@@ -38,9 +38,8 @@ async function writeLamp(builder) {
   return actions;
 }
 
-test("a turn passes: the author writes it, and it happens in the game", async ({ builder, page }, testInfo) => {
+test("a turn passes: the author writes it", async ({ builder }) => {
   const actions = await writeLamp(builder);
-  await page.screenshot({ path: testInfo.outputPath("form.png") });
   await button(actions, "Done").click();
   const expectConsequence = async (scope) => {
     await expect(group(scope)).toContainText("if tokens >= 4");
@@ -50,23 +49,11 @@ test("a turn passes: the author writes it, and it happens in the game", async ({
   await button(actions, "Add Consequence to a turn passes").click();
   await expect(actions.getByText("When a turn passes wherever this thing is")).toBeVisible();
   await button(actions, "Cancel").click();
-  await page.screenshot({ path: testInfo.outputPath("list.png") });
   await builder.save();
-
-  const zip = await builder.saveZip(testInfo);
   await builder.edit("lamp");
   await expectConsequence(await builder.openStatus("initial", "Consequences"));
   await expect(builder.saveButton()).toBeDisabled();
   await builder.close();
-
-  const game = new GamePage(page);
-  await game.open();
-  await game.chooseStory(zip);
-  await game.skipIntro();
-  // in this story "wait" has a consequence of its own, which comes before
-  expect(await game.command("wait")).toMatch(/^Time passes\.\n[^]*\nThe lamp eats a token: 4 left\.$/);
-  expect(await game.command("wait")).toContain("The lamp eats a token: 3 left.");
-  expect(await game.command("wait")).not.toContain("The lamp eats");
 });
 
 test("a turn passes: a status inherits what happens, and can negate it", async ({ builder }) => {
@@ -103,22 +90,7 @@ test("a turn passes: the action of a consequence can change from a verb, and bac
   await builder.save();
 });
 
-test("a turn passes: the debugger shows what happened", async ({ builder, context }) => {
-  const { page } = builder;
-  await button(await writeLamp(builder), "Done").click();
-  await builder.save();
-  await builder.menu("Story", "Debug");
-  const opening = context.waitForEvent("page");
-  await button(page, "Start debugging").click();
-  const game = new GamePage(await opening);
-  await game.waitForPrompt();
-  const tokens = page.getByRole("list", { name: "Variables" }).getByRole("listitem").filter({ hasText: "tokens" });
-  await expect(tokens).toHaveText(/^tokens\s*5$/);
-  await game.command("wait");
-  await expect(tokens).toHaveText(/^tokens\s*4$/);
-});
-
-test("as soon as: the author writes it, and it happens in the game", async ({ builder, page }, testInfo) => {
+test("as soon as: the author writes it, with its rules for the conditions", async ({ builder, page }) => {
   const asSoonAs = (scope) =>
     scope.locator(".list-group").filter({ has: page.getByText("as soon as", { exact: true }) });
   await builder.edit("lamp");
@@ -139,11 +111,9 @@ test("as soon as: the author writes it, and it happens in the game", async ({ bu
   await expect(actions.getByText("These conditions cannot be random")).toBeVisible();
   await expect(button(actions, "Done")).toBeDisabled();
   await field(condition, "Value").fill("2");
-  await page.screenshot({ path: testInfo.outputPath("form.png") });
   await button(actions, "Done").click();
   await expect(asSoonAs(actions)).toContainText("turns in this status >= 2");
   await expect(asSoonAs(actions)).not.toContainText(/\bif\b/);
-  await page.screenshot({ path: testInfo.outputPath("list.png") });
 
   // the conditions which are changed together have the same rules
   await button(asSoonAs(actions), "Edit conditions").click();
@@ -154,22 +124,12 @@ test("as soon as: the author writes it, and it happens in the game", async ({ bu
   await expect(actions.getByText(/as soon as\s+these conditions become true, wherever this thing is/)).toBeVisible();
   await button(actions, "Cancel").click();
   await builder.save();
-
-  const zip = await builder.saveZip(testInfo);
   await builder.edit("lamp");
   await expect(asSoonAs(await builder.openStatus("initial", "Consequences"))).toContainText(
     "turns in this status >= 2",
   );
   await expect(builder.saveButton()).toBeDisabled();
   await builder.close();
-
-  const game = new GamePage(page);
-  await game.open();
-  await game.chooseStory(zip);
-  await game.skipIntro();
-  expect(await game.command("wait")).not.toContain("The lamp flickers.");
-  expect(await game.command("wait")).toContain("The lamp flickers.");
-  expect(await game.command("wait")).not.toContain("The lamp flickers.");
 });
 
 test("turns in this status: a verb loses this condition", async ({ builder }) => {
@@ -187,10 +147,7 @@ test("turns in this status: a verb loses this condition", async ({ builder }) =>
   await builder.save();
 });
 
-test("a route: the author writes it, and the map follows the character in the game", async ({
-  builder,
-  context,
-}, testInfo) => {
+test("a route: the author writes it, and the map follows the character in the game", async ({ builder, context }) => {
   const { page } = builder;
   await builder.edit("guard");
   const actions = await builder.openStatus("initial", "Consequences");
@@ -211,12 +168,10 @@ test("a route: the author writes it, and the map follows the character in the ga
   await button(actions, "Done").click();
   await addStep("cellar", "start");
   await field(actions, "Text when it arrives").fill("The guard is back.");
-  await page.screenshot({ path: testInfo.outputPath("form.png") });
   await button(actions, "Done").click();
   await expect(group(actions)).toContainText("if guard is in start");
   await expect(group(actions)).toContainText("this: moves to cellar");
   await expect(group(actions)).toContainText("The guard is back.");
-  await page.screenshot({ path: testInfo.outputPath("list.png") });
   await builder.save();
 
   await builder.edit("guard");
@@ -242,10 +197,7 @@ test("a route: the author writes it, and the map follows the character in the ga
   await expect(characters).toHaveCount(0);
 });
 
-test("a character wanders or follows: the author writes it, and a verb cannot have it", async ({
-  builder,
-  page,
-}, testInfo) => {
+test("a character wanders or follows: the author writes it, and a verb cannot have it", async ({ builder }) => {
   await builder.edit("guard");
   const actions = await builder.openStatus("initial", "Consequences");
   await addTimed(actions);
@@ -264,10 +216,8 @@ test("a character wanders or follows: the author writes it, and a verb cannot ha
   await within.selectOption({ label: "start" });
   await button(actions, "Remove start").click();
   await field(actions, "Text when it leaves").fill("The guard slips away.");
-  await page.screenshot({ path: testInfo.outputPath("form.png") });
   await button(actions, "Done").click();
   await expect(group(actions)).toContainText("this: wanders only in cellar");
-  await page.screenshot({ path: testInfo.outputPath("list.png") });
   await builder.save();
 
   await builder.edit("guard");

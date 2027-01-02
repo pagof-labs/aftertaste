@@ -2,6 +2,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const JSZip = require("jszip");
 
 const ROOT = path.join(__dirname, "..");
 const STORIES = path.join(ROOT, "resources/brew/stories");
@@ -54,6 +55,8 @@ async function startEngine() {
   await started;
   console.log = log;
   setLogLevel(LogLevel.ERROR);
+  // otherwise the header of each story takes more than one second. The tests of the pauses enable them again
+  page.send("set-pauses", false);
 }
 
 /** Only the stories for the tests: the others can change at any time */
@@ -61,6 +64,16 @@ const storyFiles = () => fs.readdirSync(STORIES).filter((file) => /^test.*\.zip$
 
 /** The contents of a zip, in the format in which the page sends them */
 const readStory = (file) => new Uint8Array(fs.readFileSync(path.join(STORIES, file))).buffer;
+
+/** A copy of a story, after `edit` has changed the contents of its story.json */
+async function editStory(data, edit) {
+  const zip = await JSZip.loadAsync(data);
+  const [file] = zip.file(/\/story\.json$/);
+  const content = JSON.parse(await file.async("string"));
+  edit(content);
+  zip.file(file.name, JSON.stringify(content));
+  return zip.generateAsync({ type: "arraybuffer" });
+}
 
 const loadInBuilder = (data) => page.invoke("load-memory-zip", data, "builder");
 
@@ -104,22 +117,28 @@ function answerNext(answer) {
   page.on("terminal-confirm", listener);
 }
 
+/** Opens a story in the game, until the first prompt. By default the one which is open in the builder */
+async function playStory(data) {
+  data ??= await page.invoke("save-story-zip");
+  const prompt = nextMessage("terminal-open-input");
+  await page.invoke("load-memory-zip", data);
+  await prompt;
+}
+
 let playedFile;
 const pressEnter = () => page.send("keypress-enter");
 
 /** Plays a story from the beginning, until the first prompt */
 async function startGame(file) {
   if (file === playedFile) {
-    // much faster: the header is not printed again
+    // faster: the story is not loaded again
     answerNext(true);
     await play("restart");
     return;
   }
   if (!playedFile) page.on("terminal-press-enter", pressEnter);
   playedFile = file;
-  const prompt = nextMessage("terminal-open-input");
-  await page.invoke("load-memory-zip", readStory(file));
-  await prompt;
+  await playStory(readStory(file));
 }
 
 /** Checks that the foreign key indexes of an ADB dump contain exactly the rows which have those values */
@@ -143,6 +162,7 @@ module.exports = {
   startEngine,
   storyFiles,
   readStory,
+  editStory,
   loadInBuilder,
   saveChanges,
   saveEntity,
@@ -151,6 +171,7 @@ module.exports = {
   findStatusId,
   play,
   answerNext,
+  playStory,
   startGame,
   pressEnter,
   assertIndexes,

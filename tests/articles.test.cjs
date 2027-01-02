@@ -1,7 +1,7 @@
 // What comes before the names of the things in the lists
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
-const { page, startEngine, loadInBuilder, saveEntity, findEntity, nextMessage, pressEnter, play } = require("./helper.cjs");
+const { page, startEngine, loadInBuilder, saveEntity, findEntity, pressEnter, play, playStory } = require("./helper.cjs");
 
 before(async () => {
   await startEngine();
@@ -33,9 +33,7 @@ async function startWithThings({ locale, inChest = false } = {}) {
   }
   for (const [data] of THINGS) await saveEntity("thing", { ...data, LocationId, ...flags });
   const zip = await page.invoke("save-story-zip");
-  const prompt = nextMessage("terminal-open-input");
-  await page.invoke("load-memory-zip", zip.data ?? zip);
-  await prompt;
+  await playStory(zip.data ?? zip);
 }
 
 const LIST = THINGS.map(([, text]) => text).join(", ");

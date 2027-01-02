@@ -59,13 +59,10 @@ test("the words used by the engine are locked", async ({ builder }) => {
   await expect(saveButton(builder)).toBeEnabled();
   await panel(builder).getByRole("button", { name: "Discard changes" }).click();
   await expect(saveButton(builder)).toBeDisabled();
-});
 
-test("wait is among the verbs without an object, and is locked", async ({ builder }) => {
-  await openPanel(builder);
-  const section = await openSection(builder, "Verbs without an object");
-  await expect(wordIn(rowOf(section, "wait"))).toBeDisabled();
-  await expect(section.getByLabel("Synonyms of wait", { exact: true })).toHaveValue("z");
+  const others = await openSection(builder, "Verbs without an object");
+  await expect(wordIn(rowOf(others, "wait"))).toBeDisabled();
+  await expect(others.getByLabel("Synonyms of wait", { exact: true })).toHaveValue("z");
 });
 
 test("words are added, renamed and deleted, and new stories have them", async ({ builder }) => {

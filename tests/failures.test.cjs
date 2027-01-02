@@ -6,6 +6,7 @@ const {
   nextMessage,
   startEngine,
   readStory,
+  editStory,
   loadInBuilder,
   saveChanges,
   saveEntity,
@@ -21,20 +22,14 @@ before(async () => {
   console.error = () => {};
 });
 
-async function changedStory(change) {
-  const zip = await JSZip.loadAsync(readStory("test.zip"));
-  const path = Object.keys(zip.files).find((name) => name.endsWith("/story.json"));
-  const content = JSON.parse(await zip.file(path).async("string"));
-  zip.file(path, JSON.stringify(change(content)));
-  return zip.generateAsync({ type: "arraybuffer" });
-}
+const changedStory = (change) => editStory(readStory("test.zip"), change);
 
 const INVALID = {
   "a file which is not a zip": async () => new TextEncoder().encode("not a zip").buffer,
-  "a story without its data": () => changedStory(({ db, ...others }) => others),
-  "a story with broken tables": () => changedStory((content) => ({ ...content, db: { tables: { Thing: { by: { id: { 1: null } } } } } })),
-  "a story without an artifact id": () => changedStory((content) => ({ ...content, descriptor: { title: "x" } })),
-  "a story with an empty db": () => changedStory((content) => ({ ...content, db: {} })),
+  "a story without its data": () => changedStory((content) => delete content.db),
+  "a story with broken tables": () => changedStory((content) => (content.db = { tables: { Thing: { by: { id: { 1: null } } } } })),
+  "a story without an artifact id": () => changedStory((content) => (content.descriptor = { title: "x" })),
+  "a story with an empty db": () => changedStory((content) => (content.db = {})),
 };
 
 test("saving without a story is rejected", async () => {

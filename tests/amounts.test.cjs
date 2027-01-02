@@ -10,8 +10,8 @@ const {
   saveEntity,
   deleteEntity,
   findEntity,
-  nextMessage,
   play,
+  playStory,
 } = require("./helper.cjs");
 const { ADB } = require("../aftertaste/adb/adb");
 const { consequenceTypes, RECEIVE_VERBS } = require("../aftertaste/brew/engine/adb/consequence-types");
@@ -56,18 +56,6 @@ beforeEach(async () => {
 before(startEngine);
 afterEach(() => assertIndexes(ADB.dump()));
 
-/** Plays the story which was prepared in the builder, from its beginning */
-async function startGame() {
-  const zip = await page.invoke("save-story-zip");
-  const pressEnter = () => page.send("keypress-enter");
-  page.on("terminal-press-enter", pressEnter);
-  page.send("set-pauses", false); // the header is printed slowly
-  const prompt = nextMessage("terminal-open-input");
-  await page.invoke("load-memory-zip", zip);
-  await prompt;
-  page.off("terminal-press-enter", pressEnter);
-}
-
 /** [carried, in the room, in the chest, in the purse, of the merchant] */
 const getAmounts = () => {
   const { value, amounts } = Variable.findByName("money");
@@ -90,7 +78,7 @@ async function addReceive(data) {
 }
 
 test("the amounts are described where they are", async () => {
-  await startGame();
+  await playStory();
   const lines = (await play("look")).join("\n").split("\n");
   assert.ok(lines.some((line) => /^You see: .*7 gold coins\.$/.test(line)), lines.join("\n"));
   assert.ok(lines.includes("In the chest: 10 gold coins."));
@@ -99,7 +87,7 @@ test("the amounts are described where they are", async () => {
 });
 
 test("take: all of them, some, one, or from a container", async () => {
-  await startGame();
+  await playStory();
   assert.deepEqual(await play("take 2 coins"), ["You take 2 gold coins."]);
   assert.deepEqual(getAmounts(), [5, 5, 10, 20, 0]);
   assert.deepEqual(await play("take coin"), ["You take a gold coin."]);
@@ -115,7 +103,7 @@ test("take: all of them, some, one, or from a container", async () => {
 });
 
 test("drop: a number, or the game asks how many", async () => {
-  await startGame();
+  await playStory();
   assert.deepEqual(await play("drop 2 coins"), ["You drop 2 gold coins."]);
   assert.deepEqual(getAmounts(), [1, 9, 10, 20, 0]);
   assert.deepEqual(await play("drop coins"), ["How many?"]);
@@ -139,7 +127,7 @@ test("drop: a number, or the game asks how many", async () => {
 });
 
 test("take all and drop all: only what is directly here", async () => {
-  await startGame();
+  await playStory();
   assert.deepEqual(await play("take all"), ["You take the can of beer.", "You take 7 gold coins."]);
   assert.deepEqual(getAmounts(), [10, 0, 10, 20, 0]);
   assert.equal((await play("drop all")).at(-1), "You drop 10 gold coins.");
@@ -151,7 +139,7 @@ test("take all and drop all: only what is directly here", async () => {
 
 test("a debt and things cannot be counted", async () => {
   await save("variable", { id: money.id, value: -5, amounts: {} });
-  await startGame();
+  await playStory();
   await play("take can of beer");
   assert.deepEqual(await play("drop coins"), ["I don't know what you're talking about."]);
   assert.deepEqual(await play("drop 2 can of beer"), ["The can of beer can't be counted."]);
@@ -159,7 +147,7 @@ test("a debt and things cannot be counted", async () => {
 });
 
 test("put: in an open container, also if it is carried", async () => {
-  await startGame();
+  await playStory();
   assert.deepEqual(await play("put 2 coins in chest"), ["You put 2 gold coins in the chest."]);
   assert.deepEqual(getAmounts(), [1, 7, 12, 20, 0]);
   assert.deepEqual(await play("put coins in purse"), ["You put a gold coin in the purse."]);
@@ -175,7 +163,7 @@ test("put: in an open container, also if it is carried", async () => {
 });
 
 test("other verbs cannot do anything with them", async () => {
-  await startGame();
+  await playStory();
   for (const input of ["open coins", "close coins", "put chest in coins", "put can of beer in coins", "give 2 coins to merchant"]) {
     const before = getAmounts();
     const [reply] = await play(input);
@@ -190,7 +178,7 @@ test("what was never seen is unknown, and a thing can have the same synonym", as
   await save("thing", { name: "medal", LocationId: room.id, visible: true, takeable: true });
   await save("word", { text: "gold", type: "name", isThing: true, CanonicalId: Word.findNameWord("medal", "thing").id });
   await save("word", { text: "gold", type: "name", isVariable: true, CanonicalId: Word.findNameWord("coins", "variable").id });
-  await startGame();
+  await playStory();
   assert.deepEqual(await play("take coins"), ["I don't know what you're talking about."]);
   Thing.findByName("chest").getStatus().update({ contents: "reachable" });
   await play("look");
@@ -209,7 +197,7 @@ test("a saved game has the amounts, by name", async () => {
   page.on("save-game", onSave);
   page.on("load-saved-game", onLoad);
   page.on("terminal-confirm", onConfirm);
-  await startGame();
+  await playStory();
   await play("put 2 coins in chest");
   await play("save");
   assert.deepEqual(JSON.parse(saved).deltas.Variable.money.amounts, { [room.name]: 7, "chest contents": 12, "purse contents": 20 });
@@ -234,7 +222,7 @@ test("in Japanese", async () => {
     await save("character", { id: merchant.id, name: "商人" });
     await save("character-status", { id: merchant.StatusId, reference: "商人", presence: "商人" });
     await addReceive({ afterText: "ありがとう。" });
-    await startGame();
+    await playStory();
     for (const input of ["コインを2枚取る", "2枚のコインを取って", "コインを2取る"]) {
       assert.deepEqual(await play(input), ["コイン2枚を手に入れました。"], input);
     }
@@ -311,7 +299,7 @@ test("a consequence changes the amount in a location", async () => {
   await save("thing-on-variable", { ...data, LocationId: room.id, operator: "-", value: 100 });
   await save("thing-on-variable", { ...data, LocationId: hero.InventoryId, operator: "+", value: 1 });
   await save("thing-on-variable", { ...data, operator: "+", value: 1 });
-  await startGame();
+  await playStory();
   await play("open chest");
   assert.deepEqual(getAmounts(), [5, 0, 10, 20, 0]);
 });
@@ -320,7 +308,7 @@ test("a consequence changes the amount in a location", async () => {
 
 test("a character receives an amount only if it is enough", async () => {
   await addReceive({ conditions: [{ type: "given", operator: ">=", value: 3 }], otherwiseText: "It costs 3 coins." });
-  await startGame();
+  await playStory();
   const isHappy = () => Character.findByName("merchant").getStatus().label === "happy";
   assert.deepEqual(await play("give 2 coins to merchant"), ["It costs 3 coins."]);
   assert.deepEqual([getAmounts(), isHappy()], [[3, 7, 10, 20, 0], false]);
@@ -334,7 +322,7 @@ test("the verbs of the author may not require the amount to be carried, but it i
   await addReceive();
   for (const text of ["give", "put"]) Word.findByText(text).update({ complementPosition: null });
   await save("thing-status", { id: purse.StatusId, contents: "visible" });
-  await startGame();
+  await playStory();
   await play("give 1 coin to merchant");
   await play("put 1 coin in chest");
   assert.deepEqual(getAmounts(), [1, 7, 11, 20, 1]);
@@ -348,7 +336,7 @@ test("a status inherits what happens with what is received, or negates it", asyn
   const busy = await save("character-status", { CharacterId: merchant.id, label: "busy" });
   await save("character", { id: merchant.id, StatusId: busy.id });
   const zip = await page.invoke("save-story-zip");
-  await startGame();
+  await playStory();
   assert.equal((await play("give 1 coin to merchant")).at(-1), "Thank you.");
   assert.equal(getAmounts()[4], 1);
 
@@ -359,7 +347,7 @@ test("a status inherits what happens with what is received, or negates it", asyn
     BeforeStatusId: busy.id,
     negated: true,
   });
-  await startGame();
+  await playStory();
   assert.deepEqual(await play("give 1 coin to merchant"), ["You can't do that."]);
 });
 
@@ -377,7 +365,7 @@ for (const { type, owner, target } of consequenceTypes.filter(({ isReceive }) =>
     }
     await saveWith(type, data);
     await assert.rejects(deleteEntity("variable", money.id), /is used by a consequence/);
-    await startGame();
+    await playStory();
     const printed = await play(owner === "thing" ? "put 2 coins in chest" : "give 2 coins to merchant");
     assert.equal(printed[1], "Thank you.");
     if (target === "variable") {
@@ -405,12 +393,12 @@ test("change texts: an amount which is given is not counted, and neither is a ch
   await save("variable", { id: money.id, increaseText: "+{money:change}", decreaseText: "-{money:change}" });
   const change = { ActionId: wordId("give"), StatusId: merchant.StatusId, VariableId: money.id, operator: "+" };
   await saveWith("receive-character-on-variable", { ...change, value: 4, LocationId: room.id, afterText: "Some fall." });
-  await startGame();
+  await playStory();
   assert.deepEqual(await play("take 2 coins"), ["You take 2 gold coins."]);
   assert.deepEqual((await play("give 2 coins to merchant")).slice(1), ["Some fall."]);
 
   await loadInBuilder(await page.invoke("save-story-zip"));
   await saveWith("receive-character-on-variable", { ...change, value: 1, afterText: "A coin back." });
-  await startGame();
+  await playStory();
   assert.deepEqual((await play("give 2 coins to merchant")).slice(1), ["Some fall.", "A coin back.", "+1"]);
 });

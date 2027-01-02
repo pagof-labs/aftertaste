@@ -1,7 +1,7 @@
 // The consequences whose target can be in any status
 const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
-const { page, nextMessage, startEngine, loadInBuilder, saveEntity, findEntity, play } = require("./helper.cjs");
+const { page, startEngine, loadInBuilder, saveEntity, findEntity, play, playStory } = require("./helper.cjs");
 const { Character } = require("../aftertaste/brew/engine/adb/entities/character");
 const { Location } = require("../aftertaste/brew/engine/adb/entities/location");
 const { Thing } = require("../aftertaste/brew/engine/adb/entities/thing");
@@ -38,9 +38,7 @@ before(async () => {
   await save("thing-on-thing", { ...shared, ActionId: ids.mend, BeforeStatusId: ids.book, AfterStatusId: ids.book });
   await save("thing-on-character", { ...shared, ...onElf, ActionId: ids.bend, anyStatus: false });
 
-  const prompt = nextMessage("terminal-open-input");
-  await page.invoke("load-memory-zip", await page.invoke("save-story-zip"));
-  await prompt;
+  await playStory();
 });
 
 test("any status: it is saved in the story", async () => {
@@ -116,9 +114,7 @@ const addSupplements = async () => {
   await add("open4", "jammed", "rusty", { negated: true });
   await add("open5", "door", "elf", { ...any, VariableId: own.coins, operator: "+", value: 2, afterText: "Paid." }, "thing-character-on-variable");
 
-  const prompt = nextMessage("terminal-open-input");
-  await page.invoke("load-memory-zip", await page.invoke("save-story-zip"));
-  await prompt;
+  await playStory();
   return own;
 };
 

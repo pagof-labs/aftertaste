@@ -1,7 +1,6 @@
 // The turns, the verb which lets them pass, and what happens when they do
 const { test, before, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const JSZip = require("jszip");
 const {
   page,
   nextMessage,
@@ -11,6 +10,8 @@ const {
   deleteEntity,
   play,
   answerNext,
+  playStory,
+  editStory,
 } = require("./helper.cjs");
 const { consequenceTypes } = require("../aftertaste/brew/engine/adb/consequence-types");
 const { zeroActionConsequences } = require("../aftertaste/brew/engine/adb/entities/zero-action-consequences");
@@ -28,12 +29,6 @@ const save = async (type, data) => (await saveEntity(type, data)).savedId;
 const waitId = () => Word.findByText("wait").id;
 
 let zip;
-
-async function open(data) {
-  const prompt = nextMessage("terminal-open-input");
-  await page.invoke("load-memory-zip", data);
-  await prompt;
-}
 
 /** How many turns a command takes */
 async function turnsOf(input) {
@@ -53,7 +48,7 @@ before(async () => {
     await save("word", { text: "lamp", type: "name", isThing: true, CanonicalId: wordId });
   }
   zip = await page.invoke("save-story-zip");
-  await open(zip);
+  await playStory(zip);
 });
 
 beforeEach(() => {
@@ -106,7 +101,7 @@ test("wait in Japanese, which does not change the words of an older story", asyn
   await page.invoke("update-story-descriptor", { locale: "japanese" });
   assert.equal(Word.findByText("z").CanonicalId, zap);
 
-  await open(await page.invoke("save-story-zip"));
+  await playStory();
   assert.deepEqual(await play("待つ"), ["時間が過ぎていきます。"]);
   assert.equal(story.turns, 1);
 });
@@ -159,15 +154,13 @@ async function buildTimedStory() {
 
 /** Opens the story with the consequences which `write` adds */
 async function startTimed(write) {
-  // without the delays of the header
-  page.send("set-pauses", false);
   if (!timedZip) {
     await buildTimedStory();
     timedZip = await page.invoke("save-story-zip");
   }
   await loadInBuilder(timedZip);
   await write();
-  await open(await page.invoke("save-story-zip"));
+  await playStory();
 }
 
 const onTurn = (type, StatusId, data) => save(type, { moment: "turn", StatusId, ...data });
@@ -389,12 +382,10 @@ test("a turn passes: what is wrong is refused, and the author can undo", async (
 test("a turn passes: a story with a moment of a newer version is refused", async () => {
   await loadInBuilder(timedZip);
   await burn();
-  const archive = await JSZip.loadAsync(await page.invoke("save-story-zip"));
-  const [entry] = archive.file(/story.json$/);
-  const content = JSON.parse(await entry.async("string"));
-  for (const row of Object.values(content.db.tables.TimeThingOnVariable.by.id)) row.moment = "midnight";
-  archive.file(entry.name, JSON.stringify(content));
-  await assert.rejects(loadInBuilder(await archive.generateAsync({ type: "arraybuffer" })), /midnight/);
+  const newer = await editStory(await page.invoke("save-story-zip"), ({ db }) => {
+    for (const row of Object.values(db.tables.TimeThingOnVariable.by.id)) row.moment = "midnight";
+  });
+  await assert.rejects(loadInBuilder(newer), /midnight/);
 });
 
 test("a turn passes: an older story gets wait, and keeps its own word z", async () => {

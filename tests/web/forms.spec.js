@@ -57,51 +57,50 @@ test("the builder notes of a protected entity can be edited", async ({ builder }
   }
 });
 
-for (const name of ["garden", "pencil", "nix"]) {
-  test(`the statuses of ${name} are closed, and open while the mouse is over them`, async ({ builder }) => {
-    const { mouse } = builder.page;
-    await builder.edit(name);
-    await builder.addStatus("initial");
-    await builder.status().getByLabel("Label").fill("other");
-    await builder.save();
-    await builder.edit(name);
-    const status = builder.status("other");
-    const sections = status.locator(".accordion-button");
-    const title = status.getByRole("heading", { name: "other", exact: true, level: 6 });
-    const leave = async () => {
-      await mouse.move(0, 0);
-      await builder.page.waitForTimeout(600); // more than the delay before closing
-    };
-    await leave();
-    await expect(sections).toHaveCount(0);
+// the card of a status is the same for locations, things and characters
+test("the statuses are closed, and open while the mouse is over them", async ({ builder }) => {
+  const { mouse } = builder.page;
+  await builder.edit("garden");
+  await builder.addStatus("initial");
+  await builder.status().getByLabel("Label").fill("other");
+  await builder.save();
+  await builder.edit("garden");
+  const status = builder.status("other");
+  const sections = status.locator(".accordion-button");
+  const title = status.getByRole("heading", { name: "other", exact: true, level: 6 });
+  const leave = async () => {
+    await mouse.move(0, 0);
+    await builder.page.waitForTimeout(600); // more than the delay before closing
+  };
+  await leave();
+  await expect(sections).toHaveCount(0);
 
-    await title.hover();
-    await expect(sections.first()).toBeVisible();
-    await expect(status.locator('.accordion-button[aria-expanded="true"], .accordion-collapse.show')).toHaveCount(0);
-    await leave();
-    await expect(sections).toHaveCount(0);
+  await title.hover();
+  await expect(sections.first()).toBeVisible();
+  await expect(status.locator('.accordion-button[aria-expanded="true"], .accordion-collapse.show')).toHaveCount(0);
+  await leave();
+  await expect(sections).toHaveCount(0);
 
-    // an open section keeps it open, also after changing section, until it is closed
-    await title.hover();
-    await sections.first().click();
-    await sections.last().click();
-    await expect(status.locator(".collapsing")).toHaveCount(0);
-    await leave();
-    await expect(status.locator(".accordion-collapse.show")).toHaveCount(1);
-    await sections.last().click();
-    await expect(status.locator(".accordion-collapse.show, .collapsing")).toHaveCount(0);
-    await leave();
-    await expect(sections).toHaveCount(0);
+  // an open section keeps it open, also after changing section, until it is closed
+  await title.hover();
+  await sections.first().click();
+  await sections.last().click();
+  await expect(status.locator(".collapsing")).toHaveCount(0);
+  await leave();
+  await expect(status.locator(".accordion-collapse.show")).toHaveCount(1);
+  await sections.last().click();
+  await expect(status.locator(".accordion-collapse.show, .collapsing")).toHaveCount(0);
+  await leave();
+  await expect(sections).toHaveCount(0);
 
-    // so does a click on the title, until the next one
-    await status.getByRole("button", { name: "Expand status" }).click();
-    await leave();
-    await expect(sections.first()).toBeVisible();
-    await status.getByRole("button", { name: "Collapse status" }).click();
-    await expect(sections).toHaveCount(0);
-    await builder.close();
-  });
-}
+  // so does a click on the title, until the next one
+  await status.getByRole("button", { name: "Expand status" }).click();
+  await leave();
+  await expect(sections.first()).toBeVisible();
+  await status.getByRole("button", { name: "Collapse status" }).click();
+  await expect(sections).toHaveCount(0);
+  await builder.close();
+});
 
 test("the current status is open by default, also after changing it", async ({ builder }) => {
   const sections = (label) => builder.status(label).locator(".accordion-button");
@@ -577,31 +576,20 @@ test.describe("words", () => {
 });
 
 test.describe("locations", () => {
-  test("a new location gets its initial status, and the form stays open", async ({ builder }) => {
+  /** The buttons of the things or of the characters which are in the open location */
+  const contents = (builder, title) => builder.modal.getByRole("group", { name: `${title} in this location` });
+
+  test("a new location gets its initial status and its lists, and the form stays open", async ({ builder }) => {
     await builder.add("location", "garden");
+    await expect(contents(builder, "Things")).toHaveCount(0);
     await builder.modal.getByLabel("Unique name").fill("cellar");
     await builder.saveButton("Save and continue").click();
     await expect(builder.modal.getByRole("heading", { name: "initial" })).toBeVisible();
     await expect(builder.modal.getByText("You have unsaved changes")).toBeHidden();
     await expect(builder.saveButton()).toBeDisabled();
     await expect(builder.entity("cellar")).toHaveCount(1);
+    for (const title of ["Things", "Characters"]) await expect(contents(builder, title)).toContainText("None");
   });
-
-  test("closing a form discards its changes", async ({ builder, dialogs }) => {
-    await builder.edit("garden");
-    await builder.modal.getByLabel("Unique name").fill("park");
-    await expect(builder.modal.getByText("You have unsaved changes")).toBeVisible();
-    dialogs.expect(/You have unsaved changes/);
-    await builder.close();
-
-    await expect(builder.entity("park")).toHaveCount(0);
-    await builder.expectNoChanges();
-    await builder.edit("garden");
-    await expect(builder.modal.getByLabel("Unique name")).toHaveValue("garden");
-  });
-
-  /** The buttons of the things or of the characters which are in the open location */
-  const contents = (builder, title) => builder.modal.getByRole("group", { name: `${title} in this location` });
 
   test("the form lists what is in the location, and opens it", async ({ builder, page }) => {
     await builder.edit("garden");
@@ -635,6 +623,7 @@ test.describe("locations", () => {
   test("opening what is in the location asks before discarding the changes", async ({ builder, dialogs }) => {
     await builder.edit("garden");
     await field(builder, "Unique name").fill("park");
+    await expect(builder.modal.getByText("You have unsaved changes")).toBeVisible();
     dialogs.expect(/You have unsaved changes/, false);
     await builder.findEntity(builder.modal, "pencil").click();
     await expect(field(builder, "Unique name")).toHaveValue("park");
@@ -646,15 +635,6 @@ test.describe("locations", () => {
     await builder.expectNoChanges();
     await builder.edit("garden");
     await expect(field(builder, "Unique name")).toHaveValue("garden");
-  });
-
-  test("a new location has no lists until it is saved", async ({ builder }) => {
-    await builder.add("location", "garden");
-    await expect(contents(builder, "Things")).toHaveCount(0);
-    await field(builder, "Unique name").fill("cellar");
-    await builder.saveButton("Save and continue").click();
-    await expect(contents(builder, "Things")).toContainText("None");
-    await expect(contents(builder, "Characters")).toContainText("None");
   });
 
   test("a status is cloned, saved and deleted", async ({ builder }) => {

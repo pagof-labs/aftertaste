@@ -1,7 +1,6 @@
 // The variables, and the consequences which use them
 const { test, before, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
-const JSZip = require("jszip");
 const {
   page,
   nextMessage,
@@ -13,6 +12,8 @@ const {
   findEntity,
   play,
   answerNext,
+  playStory,
+  editStory,
 } = require("./helper.cjs");
 const { Location } = require("../aftertaste/brew/engine/adb/entities/location");
 const { Thing } = require("../aftertaste/brew/engine/adb/entities/thing");
@@ -56,13 +57,6 @@ const add = (ActionId, data = {}) =>
 const addOnVariable = (ActionId, data) =>
   save("thing-on-variable", { ActionId, ComplementStatusId: ids.sword, ...data });
 
-/** Opens in the game what the builder has */
-async function open(data) {
-  const prompt = nextMessage("terminal-open-input");
-  await page.invoke("load-memory-zip", data);
-  await prompt;
-}
-
 before(async () => {
   await startEngine();
   page.on("terminal-press-enter", () => page.send("keypress-enter"));
@@ -90,7 +84,7 @@ before(async () => {
   for (const text of ["take", "examine"]) ids[text] = Word.findByText(text).id;
   ids.with = Word.findByText("with").id;
   zip = await page.invoke("save-story-zip");
-  await open(zip);
+  await playStory(zip);
 });
 
 beforeEach(() => {
@@ -297,7 +291,7 @@ test("variables: the pages of the texts have the values", async () => {
   const printed = [];
   const listener = (text) => printed.push(text);
   page.on("terminal-print", listener);
-  await open(await page.invoke("save-story-zip"));
+  await playStory();
   page.off("terminal-print", listener);
   assert.ok(printed.includes("You start with 15."));
   assert.ok((await play("memory 1")).some((text) => text.includes("You start with 15.")));
@@ -359,14 +353,7 @@ test("variables: a new one can be saved together with the consequence which uses
 test("variables: a story without them can be opened, and one with unknown conditions is refused", async () => {
   await loadInBuilder(zip);
   const id = await add(ids.buy, { conditions: atLeast(1) });
-  const change = async (edit) => {
-    const files = await JSZip.loadAsync(await page.invoke("save-story-zip"));
-    const [file] = files.file(/story.json$/);
-    const content = JSON.parse(await file.async("string"));
-    edit(content.db.tables);
-    files.file(file.name, JSON.stringify(content));
-    return files.generateAsync({ type: "arraybuffer" });
-  };
+  const change = async (edit) => editStory(await page.invoke("save-story-zip"), ({ db }) => edit(db.tables));
   const older = await change((tables) => {
     delete tables.Variable;
     for (const table of Object.keys(variableConsequences)) delete tables[table];
@@ -394,11 +381,11 @@ const setStatusLine = (statusLine) => page.invoke("update-story-descriptor", { s
 test("status line: it has the current values at each prompt, and is not in the answers", async () => {
   await loadInBuilder(zip);
   await addOnVariable(ids.buy, { ...spend(10), afterText: "Paid." });
-  assert.deepEqual((await watchStatusLine(async () => open(await page.invoke("save-story-zip")))).at(-1), null);
+  assert.deepEqual((await watchStatusLine(playStory)).at(-1), null);
 
   await loadInBuilder(await page.invoke("save-story-zip"));
   await setStatusLine({ left: "Coins: {Money}", right: "{nothing} <b>" });
-  const sent = await watchStatusLine(async () => open(await page.invoke("save-story-zip")));
+  const sent = await watchStatusLine(playStory);
   // not during the intro
   assert.deepEqual(sent, [null, { left: "Coins: 15", right: "{nothing} <b>" }]);
 
@@ -427,7 +414,7 @@ test("status line: it has the last values before the pages of a transition and o
     await setStatusLine({ center: "{money}" });
     const group = await save("text-group", { name, texts: [{ text: "The page.", position: 0 }] });
     await addOnVariable(ids.buy, { ...spend(10), [relation]: group });
-    await open(await page.invoke("save-story-zip"));
+    await playStory();
     const events = [];
     const onLine = (statusLine) => events.push(statusLine?.center ?? null);
     const onPrint = (text) => text === "The page." && events.push(text);
@@ -455,10 +442,8 @@ test("status line: it is in the zip, and wrong values are ignored", async () => 
     ["wrong", {}],
     [{ left: 1, center: "C", right: null }, { center: "C" }],
   ]) {
-    const files = await JSZip.loadAsync(data);
-    const [file] = files.file(/story.json$/);
-    files.file(file.name, JSON.stringify({ ...JSON.parse(await file.async("string")), statusLine }));
-    const { story: loaded } = await loadInBuilder(await files.generateAsync({ type: "arraybuffer" }));
+    const wrong = await editStory(data, (content) => Object.assign(content, { statusLine }));
+    const { story: loaded } = await loadInBuilder(wrong);
     assert.deepEqual(loaded.statusLine, expected);
   }
 });
@@ -486,7 +471,7 @@ async function openTwoRooms(change = async () => {}) {
   await go(ids.room, "north", cellar);
   await go(cellarStatus, "south", start);
   await change({ cellar, cellarStatus, start });
-  await open(await page.invoke("save-story-zip"));
+  await playStory();
   return { cellar, cellarStatus, start };
 }
 
@@ -511,9 +496,9 @@ test("automatic variables: the texts and the status line have the location and t
   assert.deepEqual((await watchStatusLine(() => play("inventory"))).at(-1), { left: "cellar", right: "2" });
 });
 
-test("automatic variables: the turns alone do not describe the location again", async () => {
+test("automatic variables: the turns and the random numbers alone do not describe the location again", async () => {
   await openTwoRooms(async () => {
-    await save("location-status", { id: ids.room, description: "Turn {turns}, with {money}." });
+    await save("location-status", { id: ids.room, description: "Turn {turns}, {random(1000000)} {chance}, with {money}." });
     const effects = { BeforeStatusId: ids.room, AfterStatusId: ids.room };
     await save("thing-on-location", { ActionId: ids.buy, ComplementStatusId: ids.sword, ...effects });
   });
@@ -548,7 +533,7 @@ test("automatic variables: their names cannot be used, but an older story keeps 
   const { id } = Variable.create({ name: "turns", value: 70 });
   await save("variable", { id, name: "turns", value: 77 });
   await save("location-status", { id: ids.room, description: "Turn {turns}." });
-  await open(await page.invoke("save-story-zip"));
+  await playStory();
   assert.ok((await play("look")).some((text) => text.startsWith("Turn 77.")));
 });
 
@@ -623,19 +608,6 @@ test("random numbers: the wrong ones cannot be saved", async () => {
   }
 });
 
-test("random numbers: alone, they do not describe the location again", async () => {
-  await openTwoRooms(async () => {
-    await save("location-status", { id: ids.room, description: "Rolls {random(1000000)} {chance}, with {money}." });
-    const effects = { BeforeStatusId: ids.room, AfterStatusId: ids.room };
-    await save("thing-on-location", { ActionId: ids.buy, ComplementStatusId: ids.sword, ...effects });
-  });
-  const isDescribed = async () => (await play("buy sword")).some((text) => text.startsWith("Rolls "));
-  assert.equal(await isDescribed(), false);
-  setMoney(1);
-  assert.equal(await isDescribed(), true);
-  assert.equal(await isDescribed(), false);
-});
-
 test("automatic variables: the chance is the same for the whole command, and changes with the next one", async () => {
   await openTwoRooms(async () => {
     const when = (operator, afterText) =>
@@ -689,12 +661,7 @@ test("score: every story has its variables, which cannot be renamed or deleted",
   // an older story has none, or only one, also with other capital letters
   const data = await page.invoke("save-story-zip");
   const openWith = async (edit) => {
-    const files = await JSZip.loadAsync(data);
-    const [file] = files.file(/story.json$/);
-    const content = JSON.parse(await file.async("string"));
-    edit(content.db.tables.Variable.by.id);
-    files.file(file.name, JSON.stringify(content));
-    await loadInBuilder(await files.generateAsync({ type: "arraybuffer" }));
+    await loadInBuilder(await editStory(data, ({ db }) => edit(db.tables.Variable.by.id)));
     return Variable.findAll().map(({ name, value }) => [name, value]);
   };
   assert.deepEqual(await openWith(() => {}), [["score", 7], ["max_score", 0], ["money", 15]]);
@@ -712,7 +679,7 @@ test("score: the command in Japanese", async () => {
   await loadInBuilder(zip);
   await page.invoke("update-story-descriptor", { locale: "japanese" });
   await save("variable", { id: idOf("score"), value: 5 });
-  await open(await page.invoke("save-story-zip"));
+  await playStory();
   assert.deepEqual(await play("得点"), ["スコア：5（ターン：0）"]);
 });
 
@@ -794,7 +761,7 @@ test("words: the game shows them in the texts and in the status line", async () 
   await addOnVariable(ids.buy, { ...spend(1), afterText: "{money}: {money:word}." });
   const effects = { BeforeStatusId: ids.room, AfterStatusId: ids.room };
   await save("thing-on-location", { ActionId: ids.buy, ComplementStatusId: ids.sword, ...effects });
-  await open(await page.invoke("save-story-zip"));
+  await playStory();
 
   // the location is described again only when its words change
   setMoney(12);
@@ -832,12 +799,8 @@ test("words: they are saved in order, in the zip and in the steps of undo", asyn
 
   await loadInBuilder(data);
   assert.deepEqual(await words(), WEALTH);
-  const files = await JSZip.loadAsync(data);
-  const [file] = files.file(/story.json$/);
-  const content = JSON.parse(await file.async("string"));
-  content.db.tables.Variable.by.id[ids.money].words = "wrong";
-  files.file(file.name, JSON.stringify(content));
-  await assert.rejects(loadInBuilder(await files.generateAsync({ type: "arraybuffer" })), /"money": .*must be a list/);
+  const wrong = await editStory(data, ({ db }) => (db.tables.Variable.by.id[ids.money].words = "wrong"));
+  await assert.rejects(loadInBuilder(wrong), /"money": .*must be a list/);
   assert.deepEqual(await words(), WEALTH);
 });
 
@@ -881,12 +844,8 @@ test("automatic words: they are in the zip and in the steps of undo, and wrong o
   assert.deepEqual((await page.invoke("undo")).story.automaticWords, {});
   assert.deepEqual((await loadInBuilder(data)).story.automaticWords, { turns: WEALTH });
 
-  const files = await JSZip.loadAsync(data);
-  const [file] = files.file(/story.json$/);
-  const content = JSON.parse(await file.async("string"));
-  content.automaticWords = { turns: "wrong", chance: WEALTH, other: WEALTH };
-  files.file(file.name, JSON.stringify(content));
-  const loaded = await loadInBuilder(await files.generateAsync({ type: "arraybuffer" }));
+  const automaticWords = { turns: "wrong", chance: WEALTH, other: WEALTH };
+  const loaded = await loadInBuilder(await editStory(data, (content) => Object.assign(content, { automaticWords })));
   assert.deepEqual(loaded.story.automaticWords, { chance: WEALTH });
 });
 
@@ -913,18 +872,17 @@ test("chance maximum: it is in the zip and in the steps of undo, and wrong ones 
   assert.equal((await page.invoke("redo")).story.chanceMax, 100);
   assert.equal((await loadInBuilder(data)).story.chanceMax, 100);
 
-  const files = await JSZip.loadAsync(data);
-  const [file] = files.file(/story.json$/);
-  const content = JSON.parse(await file.async("string"));
-  assert.equal(content.chanceMax, 100);
-  files.file(file.name, JSON.stringify({ ...content, chanceMax: "wrong" }));
-  const loaded = await loadInBuilder(await files.generateAsync({ type: "arraybuffer" }));
+  const wrong = await editStory(data, (content) => {
+    assert.equal(content.chanceMax, 100);
+    content.chanceMax = "wrong";
+  });
+  const loaded = await loadInBuilder(wrong);
   assert.equal(loaded.story.chanceMax, 60);
 });
 
 test("chance maximum: a new story can have another one", async (t) => {
   // the following tests need the things of the shared story
-  t.after(() => open(zip));
+  t.after(() => playStory(zip));
   const create = async (options) => (await loadInBuilder(await page.invoke("create-new-story", options))).story.chanceMax;
   assert.equal(await create({ chanceMax: 100 }), 100);
   assert.equal(await create({ chanceMax: "wrong" }), 60);
@@ -938,7 +896,7 @@ test("inventory text: it is after the things, with the current value", async () 
   await loadInBuilder(zip);
   await save("variable", { id: ids.money, inventoryText: " {money} gold coins " });
   await save("variable", { name: "gems", value: 0, inventoryText: "{gems} gems", hiddenIfZero: true });
-  await open(await page.invoke("save-story-zip"));
+  await playStory();
   assert.equal(await listInventory(), "15 gold coins.");
   await play("take sword");
   setMoney(0);
@@ -955,7 +913,7 @@ test("inventory text: in Japanese", async () => {
   await page.invoke("update-story-descriptor", { locale: "japanese" });
   await save("variable", { id: ids.money, inventoryText: "金貨{money}枚" });
   await save("variable", { name: "gems", value: 2, inventoryText: "宝石{gems}個" });
-  await open(await page.invoke("save-story-zip"));
+  await playStory();
   assert.deepEqual(await play("持ち物"), ["現在の持ち物：金貨15枚、宝石2個。"]);
 });
 
@@ -982,15 +940,13 @@ test("inventory text: it is in the zip, an older story has none, and a wrong one
   const { inventoryText, hiddenIfZero } = await findEntity("variable", ids.money);
   assert.deepEqual({ inventoryText, hiddenIfZero }, { inventoryText: "{money} coins", hiddenIfZero: true });
 
-  const files = await JSZip.loadAsync(data);
-  const [file] = files.file(/story.json$/);
-  const content = JSON.parse(await file.async("string"));
-  for (const row of Object.values(content.db.tables.Variable.by.id)) {
-    delete row.inventoryText;
-    delete row.hiddenIfZero;
-  }
-  files.file(file.name, JSON.stringify(content));
-  await open(await files.generateAsync({ type: "arraybuffer" }));
+  const older = await editStory(data, ({ db }) => {
+    for (const row of Object.values(db.tables.Variable.by.id)) {
+      delete row.inventoryText;
+      delete row.hiddenIfZero;
+    }
+  });
+  await playStory(older);
   assert.match(await listInventory(), /- nothing -$/);
 });
 
@@ -1002,7 +958,7 @@ const CHANGE_TEXTS = {
 test("change texts: the game prints the total change of a command, after the other texts", async () => {
   await loadInBuilder(zip);
   await save("variable", { id: ids.money, ...CHANGE_TEXTS });
-  await open(await page.invoke("save-story-zip"));
+  await playStory();
   const buy = async () => (await play("buy sword")).slice(1);
   await addOnVariable(ids.buy, { ...spend(10), afterText: "Paid." });
   assert.deepEqual(await buy(), ["Paid.", "You lose 10 coins."]);
@@ -1016,7 +972,7 @@ test("change texts: the game prints the total change of a command, after the oth
 test("change texts: nothing is printed if the action is refused, or the value stays the same", async () => {
   await loadInBuilder(zip);
   await save("variable", { id: ids.money, ...CHANGE_TEXTS });
-  await open(await page.invoke("save-story-zip"));
+  await playStory();
   await addOnVariable(ids.buy, { ...spend(10), conditions: atLeast(100), otherwiseText: "No." });
   assert.deepEqual(await play("buy sword"), ["No."]);
   for (const row of variableConsequences.ThingOnVariable.findAll()) row.destroy();
