@@ -2,11 +2,8 @@
 
 Known problems and improvements which are not scheduled yet. Longer entries have a plan in `docs/plans/`.
 
-- **Game.** [TO BE DISCUSSED] Add "Uncountable" attribute to things, for better wording in automatic descriptions: "water" => "a water" currently, "some water" would be very nice. 
 - **Game: `transcript` command.** Saves in a text file all that was typed and printed, for example to know what the testers of a
   story tried to do.
-- **Game: "an" before a vowel.** `inventory` says "You currently own: a amulet.", because the article is always "a". See also
-  "Things" above: both are about the article. To decide: how the author corrects the exceptions, such as "an hour".
 - **Game: `help` command.** Explains briefly how to play, with the main commands. Now the game does not know the word.
 - **Game: `x me`.** `me` and `myself` should be the main character. Now the game answers that it does not know what they are.
 - **Game: more things or commands in one line.** `take key and lamp`, and `take lamp. look` or `take lamp then look`, as in Zork.

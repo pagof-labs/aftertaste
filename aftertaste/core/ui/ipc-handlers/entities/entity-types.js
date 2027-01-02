@@ -34,6 +34,7 @@ const { Thing } = require("../../../../brew/engine/adb/entities/thing");
 const { Variable } = require("../../../../brew/engine/adb/entities/variable");
 const { canHaveFeedback } = require("../../../../brew/engine/adb/exits");
 const { KIND_FLAGS, getKinds, hasKind } = require("../../../../brew/engine/adb/word-kinds");
+const { normalizeArticle } = require("../../../../brew/engine/utils/articles");
 const { isSameName, normalizeName } = require("../../../../brew/engine/utils/entity-names");
 const { mapStatusLine } = require("../../../../brew/engine/utils/status-line");
 const {
@@ -196,6 +197,9 @@ const thing = {
     takeable: false,
     droppable: false,
     plural: false,
+    // what comes before the name in the lists, or null if it is automatic
+    article: null,
+    noArticle: false,
     // the location with the contents follows it: ContentsId cannot be saved
     container: null,
     builder_notes: null,
@@ -207,7 +211,7 @@ const thing = {
   beforeSave(data, row) {
     data = checkName("thing", data, row);
     checkContainer(data, row);
-    return data;
+    return data.article ? { ...data, article: normalizeArticle(data.article) } : data;
   },
   afterSave(context) {
     const { row, before, remove, changed } = context;

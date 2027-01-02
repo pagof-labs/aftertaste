@@ -6,6 +6,14 @@ are summarized.
 
 ## [Unreleased]
 
+### Added
+
+- Builder: a thing can have its own article or quantifier, such as "some water", or none.
+
+### Fixed
+
+- Game: the lists say "an amulet" instead of "a amulet".
+
 ## [2.9.0] - 2027-01-02
 
 ### Added

@@ -716,6 +716,34 @@ test.describe("things", () => {
     await expect(builder.entity("big hammer")).toHaveCount(0);
   });
 
+  test("the article of a thing is automatic, written by the author or missing", async ({ builder }, testInfo) => {
+    const article = field(builder, "Article / Quantifier");
+    const noArticle = field(builder, "No article");
+    const expectList = (text) => expect(builder.modal.locator("#thingArticleHelp")).toHaveText(`In the lists: ${text}`);
+    await builder.edit("big hammer");
+    await expect(article).toHaveValue("");
+    await expectList("a big hammer");
+    await field(builder, "Unique name").fill("amulet");
+    await expectList("an amulet");
+    await field(builder, "Plural").check();
+    await expectList("amulet");
+    await article.fill(" a pair  of ");
+    await expectList("a pair of amulet");
+    await builder.save();
+
+    await builder.reopen("amulet", testInfo);
+    await expect(article).toHaveValue("a pair of");
+    await article.fill("");
+    await noArticle.check();
+    await expect(article).toBeDisabled();
+    await field(builder, "Plural").uncheck();
+    await expectList("amulet");
+    await builder.save();
+    await builder.edit("amulet");
+    await expect(noArticle).toBeChecked();
+    await expect(article).toHaveValue("");
+  });
+
   test("a thing added to a folder starts with the defaults of the folder", async ({ builder }) => {
     await builder.openFolders();
     const folder = builder.folder("garden");

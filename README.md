@@ -123,7 +123,9 @@ The stories in [resources/brew/stories](resources/brew/stories/) are examples: l
 
 - **Locations** are the places. They are connected by directions, and contain things and characters.
 - **Things** are the objects. Each one is in a location, in the inventory of a character, or in another thing: see
-  [Containers](#containers). A thing can be visible, takeable and droppable, and its name can be plural.
+  [Containers](#containers). A thing can be visible, takeable and droppable, and its name can be plural. In the lists of the game it
+  has the article "a" or "an", or none if it is plural: write another one in "Article / Quantifier", such as `some` for water or `an`
+  for an hour, or choose "No article".
 - **Characters** have an inventory. One of them is the main character, moved by the player.
 - **Words** are what the player can type: names, verbs, prepositions. The word of a location, a thing or a character is created
   with it, and follows it when it is renamed or deleted.

@@ -8,6 +8,7 @@ const { ThingStatus } = require("./thing-status");
 const { ThingStatusPossibility } = require("./thing-status-possibility");
 const { describeAmountsIn } = require("../amounts");
 const { getAccess, ACCESS } = require("../containers");
+const { addArticle } = require("../../utils/articles");
 const { normalizeName } = require("../../utils/entity-names");
 const { mainLog } = require("../../utils/log");
 
@@ -23,6 +24,8 @@ class ThingDefinition extends ADBComplementEntityDefinition {
     columns.takeable = DataTypes.BOOLEAN;
     columns.droppable = DataTypes.BOOLEAN;
     columns.plural = DataTypes.BOOLEAN;
+    columns.article = DataTypes.STRING; // null if it is automatic: see articles.js
+    columns.noArticle = DataTypes.BOOLEAN;
     columns.container = DataTypes.STRING; // see containers.js
     columns.builder_notes = DataTypes.TEXT;
 
@@ -179,8 +182,7 @@ Thing.findVisibleByLocationAndCanonical = (location, canonical) => {
 };
 
 Thing.prototype.getListCanonical = function () {
-  const canonical = Thing.getCanonicalName(this);
-  return (this.plural ? "" : i18n.__("_single_indeterminate_article")) + (canonical || "");
+  return addArticle(this, Thing.getCanonicalName(this) || "", i18n.isJapanese);
 };
 
 exports.Thing = Thing;

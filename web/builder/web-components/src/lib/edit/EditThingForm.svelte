@@ -5,6 +5,8 @@
 
 <script>
 import { getHiddenLocationIds, isInside } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
+import { addArticle, normalizeArticle } from "../../../../../../aftertaste/brew/engine/utils/articles.js";
+import { normalizeName } from "../../../../../../aftertaste/brew/engine/utils/entity-names.js";
 import { liveMode } from "../../../../core/live-mode.svelte.js";
 import ReadOnlyWhileLive from "../ReadOnlyWhileLive.svelte";
 import { dataMap } from "../../../../core/db/data-map.svelte.js";
@@ -34,6 +36,8 @@ let thingVisible = $state(false);
 let thingTakeable = $state(false);
 let thingDroppable = $state(false);
 let thingPlural = $state(false);
+let thingArticle = $state(""); // empty if it is automatic
+let thingNoArticle = $state(false);
 let thingContainer = $state(""); // the preposition, or empty if it is not a container
 let thingFolder = $state("");
 let thingNotes = $state("");
@@ -64,6 +68,8 @@ const resetState = () => {
   thingTakeable = false;
   thingDroppable = false;
   thingPlural = false;
+  thingArticle = "";
+  thingNoArticle = false;
   thingContainer = "";
   thingFolder = "";
   thingNotes = "";
@@ -91,6 +97,8 @@ $effect(() => {
     thingTakeable = original.takeable ?? false;
     thingDroppable = original.droppable ?? false;
     thingPlural = original.plural ?? false;
+    thingArticle = original.article || "";
+    thingNoArticle = original.noArticle ?? false;
     thingContainer = original.container || "";
     thingFolder = original.folder || "";
     thingNotes = original.builder_notes || "";
@@ -129,6 +137,8 @@ let dirty = $derived(
       thingTakeable !== (original.takeable ?? false) ||
       thingDroppable !== (original.droppable ?? false) ||
       thingPlural !== (original.plural ?? false) ||
+      normalizeArticle(thingArticle) !== (original.article || "") ||
+      thingNoArticle !== (original.noArticle ?? false) ||
       thingContainer !== (original.container || "") ||
       thingNotes !== (original.builder_notes || "") ||
       thingFolder !== (original.folder || "") ||
@@ -178,6 +188,15 @@ const isPutTaken = $derived.by(() => {
   return puts.length > 0 && !puts.some(({ id, CanonicalId, type }) => type === "_2_action" && id === CanonicalId);
 });
 
+// How the game lists it
+const listName = $derived(
+  addArticle(
+    { article: thingArticle, noArticle: thingNoArticle, plural: thingPlural },
+    normalizeName(thingName),
+    dataMap.get("story")?.descriptor?.locale === "japanese",
+  )
+);
+
 let modifiedEntity = $derived({
   ...(entity || {}),
   name: thingName,
@@ -185,6 +204,8 @@ let modifiedEntity = $derived({
   takeable: thingTakeable,
   droppable: thingDroppable,
   plural: thingPlural,
+  article: normalizeArticle(thingArticle) || null,
+  noArticle: thingNoArticle,
   container: thingContainer || null,
   folder: thingFolder,
   builder_notes: thingNotes,
@@ -297,6 +318,35 @@ const handleStatusAdd = (sourceId) => {
                         <label class="form-check-label" for="thingPlural">
                             Plural
                         </label>
+                    </div>
+                </div>
+                <div class="col-6 pe-1">
+                    <div class="form-floating mb-2">
+                        <input
+                            class="form-control"
+                            type="text"
+                            id="thingArticle"
+                            placeholder="Automatic"
+                            autocomplete="off"
+                            disabled={thingNoArticle}
+                            aria-describedby="thingArticleHelp"
+                            bind:value={thingArticle}>
+                        <label for="thingArticle">Article / Quantifier</label>
+                    </div>
+                </div>
+                <div class="col-6 ps-1">
+                    <div class="form-check">
+                        <input
+                            class="form-check-input"
+                            type="checkbox"
+                            id="thingNoArticle"
+                            bind:checked={thingNoArticle}>
+                        <label class="form-check-label" for="thingNoArticle">
+                            No article
+                        </label>
+                    </div>
+                    <div class="form-text mt-0 mb-2" id="thingArticleHelp">
+                        {#if normalizeName(thingName)}In the lists: {listName}{/if}
                     </div>
                 </div>
                 <div class="col-6 pe-1">

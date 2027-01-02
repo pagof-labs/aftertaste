@@ -103,6 +103,8 @@ The "Reserved words" panel of the builder (`ReservedWordsModal.svelte`, with its
 ### Names and words
 
 - The name of a location, a thing or a character is exactly what the player types, and is unique within its type. Use `normalizeName` and `isSameName` (`brew/engine/utils/entity-names.js`): dots become spaces. Never add the location to a name, remove it or suggest it: if a name is taken, the author chooses another one.
+- What comes before the name of a thing in the lists ("a", "an", "some") is decided only by `addArticle` (`brew/engine/utils/articles.js`),
+  from `Thing.article`, null if it is automatic, and `Thing.noArticle`.
 - An inventory is a location recognized by `Character.InventoryId`, never by its name (`nix inventory`).
 - A word has the flags `isLocation`, `isThing`, `isCharacter` and `isVariable`: one word can name entities of different types, so never create two canonical words with the same text. Read them with `brew/engine/adb/word-kinds.js`, which the engine and the page share. The hooks of `entity-types.js` set those of the names when an entity is created, renamed or deleted; a synonym can only have those of its canonical word.
 - A synonym of two names is one row for each of them, with the same text. The builder shows them as one word: use `getWordRows`
