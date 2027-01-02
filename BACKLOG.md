@@ -2,8 +2,6 @@
 
 Known problems and improvements which are not scheduled yet. Longer entries have a plan in `docs/plans/`.
 
-- **Game: `transcript` command.** Saves in a text file all that was typed and printed, for example to know what the testers of a
-  story tried to do.
 - **Darkness.** (Zork) Locations where the player sees nothing without a light. To decide: whether the
   conditions on the status are enough, or the locations and the things need attributes of their own.
 - **Getting lost.** (Zork) Areas (locations) where the movement is only approximately what the user requires, like forests, deserts, labyrints, sewage systems... Like going West from A, then East, seldom returns you to A.

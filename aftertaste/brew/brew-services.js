@@ -31,6 +31,13 @@ class BrewServices {
     });
   }
 
+  async saveTranscript() {
+    await terminal.saveTranscript(async (isSaved) => {
+      const feedback = i18n.__(isSaved ? "transcript_saved" : "transcript_aborted");
+      await terminal.consumeResults(ExecutionResults.from({ success: Boolean(isSaved), feedback }));
+    });
+  }
+
   async loadSavedGame() {
     try {
       await terminal.chooseOpenFile(async (results) => {

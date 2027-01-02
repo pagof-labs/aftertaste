@@ -99,6 +99,10 @@ export const mainAPI = Object.freeze({
   // transition and finale are the names of those which were shown, or null
   commandResult: (callback) => ipcWeb.on("command-result", (result) => callback(result)),
   loadSavedGame: (callback) => ipcWeb.on("load-saved-game", (promptText) => callback(promptText)),
+  // { title, version, author, artifactId } of the story which was opened, before its intro
+  startTranscript: (callback) => ipcWeb.on("start-transcript", (story) => callback(story)),
+  // must return whether it was saved
+  saveTranscript: (callback) => ipcWeb.on("save-transcript", () => callback()),
   saveGame: (callback) => ipcWeb.on("save-game", (storyName, contents) => callback(storyName, contents)),
 
   // builder

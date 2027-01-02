@@ -83,7 +83,8 @@ test("a packaged game with a story starts it, and plays it again after the end",
   await game.type("quit");
   const playAgain = page.getByRole("button", { name: "Play again" });
   await expect(playAgain).toBeVisible();
-  await expect(page.getByRole("button")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Save transcript" })).toBeVisible();
+  await expect(page.getByRole("button")).toHaveCount(2);
   await playAgain.click();
   await game.skipIntro();
   expect(await game.command("持ち物")).not.toContain("花");

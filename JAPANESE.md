@@ -70,6 +70,7 @@ A direction works alone (`北`) or with a verb of movement (`北へ行く`, `北
 - **Everything:** 全部, ぜんぶ, すべて or 全て, only to take, drop or put: `全部を取る`. Here the particle can be omitted: `全部取る`. Also with a container: `箱から全部取る`, `箱に全部入れる`.
 - **What is already known can be omitted:** after `鍵を調べる`, `取る` alone takes the key, and so does `それを取る`. If nothing has been named yet, the game asks 何を？, and `鍵` is enough as an answer. This is only for the verbs with one object.
 - **Again:** もう一度 or もういちど repeats the last command.
+- **Transcript:** トランスクリプト saves in a text file all that was typed and printed.
 - **Yourself:** 自分, 私 or わたし is the character that you play: `自分を調べる`.
 - **Which one:** if a name can mean more than one thing, the game asks which one. Answer with its name: `赤い花`. Two things with the same name are called with the place they come from: `庭の花`.
 - **Spaces are optional:** `鍵を取る` and `鍵 を 取る` are the same. Full-width letters, digits and spaces are accepted too, and the punctuation 、！？ is ignored.

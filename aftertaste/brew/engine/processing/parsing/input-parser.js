@@ -9,6 +9,7 @@ const { ListActionExecutor } = require("../execution/actions/one/list-action-exe
 const { AskObjectExecutor } = require("../execution/base/ask-object-executor");
 const { DispatchExecutor } = require("../execution/base/executor");
 const { HelpExecutor } = require("../execution/commands/help-executor");
+const { TranscriptExecutor } = require("../execution/commands/transcript-executor");
 const {
   OneActionFromDispatchExecutor,
 } = require("../execution/actions/one/base/one-action-from-dispatch-executor");
@@ -227,6 +228,7 @@ const SPECIAL_WORDS = {
     it: ["it", "them"],
     me: ["me", "myself"],
     one: ["one"],
+    transcript: ["transcript"],
   },
   // but what is already known is usually just omitted in Japanese: see _addObject
   [ParseLocale.JAPANESE]: {
@@ -237,6 +239,7 @@ const SPECIAL_WORDS = {
     it: ["それ"],
     me: ["自分", "私", "わたし"],
     one: [],
+    transcript: ["トランスクリプト", "transcript"],
   },
 };
 
@@ -275,7 +278,7 @@ module.exports = class InputParser {
 
   /** The commands of a line which the player typed: see command-line.js */
   static split(line) {
-    const isCommand = (text) => isSpecial("again", text) || isSpecial("help", text);
+    const isCommand = (text) => ["again", "help", "transcript"].some((kind) => isSpecial(kind, text));
     return splitCommands(line, (word) => knowledge.knows(word), isCommand);
   }
 
@@ -290,6 +293,7 @@ module.exports = class InputParser {
     }
 
     if (isSpecial("help", str)) return new HelpExecutor(terminal);
+    if (isSpecial("transcript", str)) return new TranscriptExecutor(terminal);
 
     const { question } = conversation;
     const executor = InputParser._parseCommand(terminal, str);

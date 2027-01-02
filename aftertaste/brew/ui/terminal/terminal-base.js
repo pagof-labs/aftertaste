@@ -5,6 +5,8 @@ const {
   setTerminalConfirmListener,
   handleFileOpen,
   saveLocally,
+  startTranscript,
+  saveTranscript,
 } = require("../../../core/ui/controller");
 const { gamePrints, gameWaits, hasPauses } = require("../../../core/ui/game-watch");
 const story = require("../../engine/game/story");
@@ -181,5 +183,14 @@ module.exports = class TerminalBase {
 
   async saveLocally(contents, then) {
     return saveLocally(story.descriptor.refId.artifactId, contents, then);
+  }
+
+  /** The page forgets the transcript of the story which was open before */
+  async startTranscript() {
+    startTranscript(story.descriptor);
+  }
+
+  async saveTranscript(then) {
+    return saveTranscript(then);
   }
 };

@@ -4,6 +4,7 @@ import { mainAPI } from "../main/main-worker.js";
 import { checkExtension, saveToFile } from "../common/file-save.js";
 import { takeStory } from "../common/play-transfer.js";
 import { CommandHistory } from "./command-history.js";
+import { Transcript } from "./transcript.js";
 import { exitLive, isRunningScript, startLive } from "./live.js";
 import { homepage, version } from "../../package.json";
 
@@ -138,6 +139,16 @@ $(() => {
     $("#uploadFile").trigger("click");
   });
 
+  $("#saveTranscriptButton").on("click", async () => {
+    try {
+      await transcript.save();
+    } catch (error) {
+      if (error.name === "AbortError") return;
+      webLog(LogLevel.ERROR, "Failed to save the transcript:", error);
+      alert(`Unable to save the transcript: ${error.message}`);
+    }
+  });
+
   $("#openBuilderButton").on("click", () => {
     window.open("builder.html", "_blank");
   });
@@ -207,6 +218,20 @@ mainAPI.saveGame(async (storyName, contents) => {
       resolve(false);
     }
   });
+});
+
+const transcript = new Transcript();
+
+mainAPI.startTranscript((story) => transcript.start(story));
+
+mainAPI.saveTranscript(async () => {
+  try {
+    await transcript.save();
+    return true;
+  } catch (error) {
+    if (error.name !== "AbortError") webLog(LogLevel.ERROR, "Failed to save the transcript:", error);
+    return false;
+  }
 });
 
 mainAPI.mainEvent(async (event) => {
@@ -304,10 +329,12 @@ mainAPI.terminalConfirm((question) => {
 
 mainAPI.terminalPrint((text, classes) => {
   terminalHistoryAppend(text, classes);
+  transcript.print(text);
 });
 
 mainAPI.terminalPull((lines) => {
   terminalHistoryPull(lines);
+  transcript.pull(lines);
 });
 
 mainAPI.setCurrentView((view) => {
@@ -316,6 +343,7 @@ mainAPI.setCurrentView((view) => {
   if (view === Views.start) {
     exitLive();
     commandHistory.clear();
+    $("#saveTranscriptButton").toggle(!transcript.isEmpty);
   }
 });
 

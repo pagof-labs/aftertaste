@@ -14,6 +14,7 @@ are summarized.
 - Game: `take all from chest` and `put all in chest`.
 - Game: a command can have more names, as `take key and lamp` or `put key, lamp in chest`.
 - Game: a line can have more commands, as `take key. look` or `take key and go north`.
+- Game: `transcript`, or "Save transcript" after the end, saves all that was typed and printed.
 - Builder: on the map, the list of the things of a location includes those in its containers and inventories.
 - Builder: the lists of things, also in the forms, include the amounts which can be taken, such as coins.
 - Builder: "Download web bundle", "Play" and "Debug" are also next to "Edit", in the header of the story.

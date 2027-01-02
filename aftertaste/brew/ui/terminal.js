@@ -200,6 +200,8 @@ class Terminal extends TerminalBase {
       player.pages.push(...story.intro);
     }
 
+    // the transcript starts with the intro, without the animation
+    player.onHeaderShown = () => this.startTranscript();
     player.onFinish = async () => {
       await terminal.skip();
       await terminal.separator();
@@ -480,6 +482,7 @@ class TextPlayer {
   header = [];
   pages = [];
   footer = [];
+  onHeaderShown;
   onFinish;
   defaultAction = "continue";
   finishAction = "continue";
@@ -496,6 +499,7 @@ class TextPlayer {
         const delta = Math.min(300, (1.0 / i ** 1.35) * 600);
         if (hasPauses()) await delay(delta);
       }
+      await this.onHeaderShown?.();
       if (this.totalPages > 0) {
         await terminal.pressEnterToContinue(async () => {
           await terminal.pull(2);

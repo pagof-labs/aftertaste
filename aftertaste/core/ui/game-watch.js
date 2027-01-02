@@ -3,7 +3,7 @@ const { i18n } = require("../i18n");
 const story = require("../../brew/engine/game/story");
 
 // those which a script cannot run, because they need a file, but which do not change the game
-const LEFT_OUT = ["save"];
+const LEFT_OUT = ["save", "transcript"];
 
 /** What the game waits for: "prompt" (a command), "enter" (a page of text), or null while it is executing something */
 let waitsFor = null;

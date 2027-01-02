@@ -9,7 +9,7 @@ import {
 } from "./game-script.js";
 
 // They need a file, or end the session
-const NOT_RECORDED = ["save", "load", "quit"];
+const NOT_RECORDED = ["save", "transcript", "load", "quit"];
 
 /**
  * Runs a script in the connected game, a command at a time, and adds to it the commands which the user types there. It only

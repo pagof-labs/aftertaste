@@ -12,7 +12,7 @@ const {
   setTerminalInputListener,
   setTerminalConfirmListener,
 } = require("./terminal-listeners");
-const { handleFileOpen, saveLocally } = require("./file-operations");
+const { handleFileOpen, saveLocally, startTranscript, saveTranscript } = require("./file-operations");
 const { registerViewHandlers } = require("./ipc-handlers/view-handlers");
 const { registerStoryHandlers } = require("./ipc-handlers/story-handlers");
 const { registerEntityHandlers } = require("./ipc-handlers/entity-handlers");
@@ -39,6 +39,8 @@ Object.defineProperty(exports, 'currentView', {
 exports.initIPC = initIPC;
 exports.handleFileOpen = handleFileOpen;
 exports.saveLocally = saveLocally;
+exports.startTranscript = startTranscript;
+exports.saveTranscript = saveTranscript;
 exports.injectServices = injectServices;
 exports.sendToWeb = sendToWeb;
 exports.invokeWeb = invokeWeb;

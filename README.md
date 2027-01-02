@@ -92,12 +92,17 @@ In a Japanese story, see [Playing in Japanese](JAPANESE.md).
 | `stats`     |                  | Shows the actions, the places visited and the time played                |
 | `help`      | `?`              | Explains how to play, in a few lines                                     |
 | `save`      |                  | Saves the game in a `.save` file                                         |
+| `transcript` |                 | Saves in a text file all that you typed and read                         |
 | `load`      |                  | Loads a `.save` file. Open its story first                               |
 | `restart`   |                  | Starts the story again                                                   |
 | `quit`      | `q`, `exit`      | Closes the story                                                         |
 
 Nothing is saved automatically: use `save` before closing the page. A saved game works only with the story it comes from.
 If the author changes the story too much, older saved games are refused.
+
+The transcript starts with the intro of the story, and goes on after `restart` and `load`. When the game is over, the start page has the
+button "Save transcript", until you open another story. Send it to the author, for example, to show what you tried. It stays in
+the page, which sends it to nobody: if you close the page without saving it, it is lost.
 
 # For authors
 
@@ -314,7 +319,7 @@ other, with its consequences. They stop at a transition or a finale, if the main
 the verb. `take all` also takes the things which no description mentions. `take all from chest` and `put all in chest` work in the same
 way. So does a list, such as `take key and lamp`, which also stops at the first thing which fails.
 
-`it`, `them`, `me`, `myself`, `all`, `everything`, `and`, `then`, `help`, `again`, `g` and, in an answer, `one` need no words. If a story has a word with one of
+`it`, `them`, `me`, `myself`, `all`, `everything`, `and`, `then`, `help`, `transcript`, `again`, `g` and, in an answer, `one` need no words. If a story has a word with one of
 these texts, that word comes first.
 
 ## Containers
@@ -667,7 +672,7 @@ take cans of paint # feedback: You feel encumbered. # transition: that cans of p
 ```
 
 The commands which you type in the game are added to the script, before the highlighted line, or at the end if it was all run.
-Those which fail are left out, with `save`, `load` and `quit`. A typed `restart` is the same as "Restart". You can also edit
+Those which fail are left out, with `save`, `transcript`, `load` and `quit`. A typed `restart` is the same as "Restart". You can also edit
 the script during the session. The builder remembers the last script of each story, but only "Save" and "Save as..." write it in
 its file. A `restart` or a `quit` in a script needs no confirmation.
 
