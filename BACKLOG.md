@@ -18,7 +18,6 @@ Known problems and improvements which are not scheduled yet. Longer entries have
 - **Game: optional compass for the player.** A small compass with the exits of the current location, as some adventures had. The author
   could enable it in a story, off by default, separately from the map. It must not reveal hidden exits. To decide: if a click on a
   direction goes there, what it shows in the dark, and if it shows the exits which need a verb other than `go`.
-
-# Out of scope
-- **Game: `undo` command.** The player goes back to before the last turn. To decide: how many turns, and if it is possible after a
-  finale, where it is needed most but the story closes. [OUT OF SCOPE : the user can save and restore the game] 
+- **Game: optional `undo` command.** The player goes back to before the last turn. To decide: how many turns, and if it is possible after a
+  finale, where it is needed most but the story closes. The author
+  could enable it in a story, off by default.
