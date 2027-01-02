@@ -11,6 +11,7 @@ The commands understood by every story with `locale: japanese`. A story can add 
 | Memories | 記憶, きおく, 思い出, おもいで, 思い出す, 思い出して, おもいだす, おもいだして |
 | Score | スコア, 得点, 点数 |
 | Statistics | 統計, とうけい |
+| Help | ヘルプ, へるぷ, 使い方, つかいかた, 遊び方, あそびかた |
 | Save | セーブ, セーブする, セーブして, 保存, 保存する, 保存して |
 | Load | ロード, ロードする, ロードして |
 | Restart | 最初から, さいしょから, やり直す, やり直して, やりなおす, やりなおして |

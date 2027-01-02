@@ -7,6 +7,7 @@ const { DrinkBeerExecutor } = require("../execution/base/drink-beer-executor");
 const { AllActionExecutor } = require("../execution/actions/one/all-action-executor");
 const { AskObjectExecutor } = require("../execution/base/ask-object-executor");
 const { DispatchExecutor } = require("../execution/base/executor");
+const { HelpExecutor } = require("../execution/commands/help-executor");
 const executorFactory = require("../execution/base/executor-factory");
 const { MessageExecutor } = require("../execution/base/message-executor");
 const story = require("../../game/story");
@@ -201,11 +202,19 @@ const COUNTER = /^[枚個本つ匹冊円杯]?の?$/;
 
 /** Words with a meaning of their own, unless the story has a word with the same text. In lower case */
 const SPECIAL_WORDS = {
-  [ParseLocale.ASCII]: { again: ["again", "g"], all: ["all", "everything"], it: ["it", "them"], me: ["me", "myself"], one: ["one"] },
+  [ParseLocale.ASCII]: {
+    again: ["again", "g"],
+    all: ["all", "everything"],
+    help: ["help", "?"],
+    it: ["it", "them"],
+    me: ["me", "myself"],
+    one: ["one"],
+  },
   // but what is already known is usually just omitted in Japanese: see _addObject
   [ParseLocale.JAPANESE]: {
     again: ["もう一度", "もういちど"],
     all: ["全部", "ぜんぶ", "すべて", "全て"],
+    help: ["ヘルプ", "へるぷ", "使い方", "つかいかた", "遊び方", "あそびかた", "help", "?"],
     it: ["それ"],
     me: ["自分", "私", "わたし"],
     one: [],
@@ -249,6 +258,8 @@ module.exports = class InputParser {
     if (isSpecial("again", str)) {
       return conversation.lastExecutor ?? new MessageExecutor(terminal, "nothing_to_repeat");
     }
+
+    if (isSpecial("help", str)) return new HelpExecutor(terminal);
 
     const { question } = conversation;
     const executor = InputParser._parseCommand(terminal, str);

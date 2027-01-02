@@ -1,7 +1,6 @@
 const { i18n } = require("../../core/i18n");
 const { setTerminalInputListener, injectServices } = require("../../core/ui/controller");
 const { commandDone, commandIsBuiltIn, finaleStarts, hasPauses, storyAnswers, transitionStarts } = require("../../core/ui/game-watch");
-const { Word } = require("../engine/adb/entities/word");
 const story = require("../engine/game/story");
 const { fillValues, fillStableValues } = require("../engine/game/story-texts");
 const { ExecutionResults } = require("../engine/processing/execution/base/executor");
@@ -244,15 +243,13 @@ class Terminal extends TerminalBase {
     if (executor?.isUnderstood) conversation.question = null;
     if (executor != null) {
       story.incInputs();
-      if (executor.prefix === "Command") {
-        commandIsBuiltIn(Word.findByText(executor.wordMap.getVerb().text).getCanonical().text);
-      }
+      if (executor.builtInName) commandIsBuiltIn(executor.builtInName);
       const snapshot = takeSnapshot();
       results = await executor.execute();
       if (results?.question) {
         // nothing has been done yet: the answer runs the same command again
         conversation.question = { ...results.question, executor };
-      } else if (executor.prefix != "Command" && results.success) {
+      } else if (!executor.builtInName && results.success) {
         story.incActions();
         // what happens by itself waits until the player has read the results: see consumeResults
         results.snapshot = snapshot;

@@ -84,6 +84,7 @@ In a Japanese story, see [Playing in Japanese](JAPANESE.md).
 | `memory`    | `m`              | Lists the texts that you have read. `memory 1` shows the first one again |
 | `score`     |                  | Shows your score and the turns, if the story has a score                 |
 | `stats`     |                  | Shows the actions, the places visited and the time played                |
+| `help`      | `?`              | Explains how to play, in a few lines                                     |
 | `save`      |                  | Saves the game in a `.save` file                                         |
 | `load`      |                  | Loads a `.save` file. Open its story first                               |
 | `restart`   |                  | Starts the story again                                                   |

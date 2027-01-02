@@ -20,7 +20,7 @@ class ExecutionResults {
   events = null;
   // what the player must choose before the command is done: see askWhichOne in names.js
   question = null;
-  // the feedback repeats words which the player does not know: reading them there does not make them known
+  // the feedback has words which the player may not know: reading them there does not make them known
   hasUnknownWords = false;
 
   constructor(success, refresh, feedback, transition, finale, style, openInput) {
@@ -62,6 +62,8 @@ class Executor {
   toBeConfirmed;
   // false if it only tells that the input was not understood: then the player can still answer the last question
   isUnderstood = true;
+  // the canonical name of a command such as "save", which takes no turn, or null for the actions
+  builtInName = null;
 
   constructor(terminal, wordMap, toBeConfirmed) {
     this.terminal = terminal;

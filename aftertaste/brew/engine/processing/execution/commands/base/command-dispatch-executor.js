@@ -1,4 +1,5 @@
 const { DispatchExecutor, ExecutorResolver } = require("../../base/executor");
+const { Word } = require("../../../../adb/entities/word");
 const { CommandDump } = require("../command-dump");
 const { CommandInventory } = require("../command-inventory");
 const { CommandLoad } = require("../command-load");
@@ -32,6 +33,7 @@ class CommandDispatchExecutor extends DispatchExecutor {
   constructor(terminal, wordMap, toBeConfirmed) {
     super(terminal, wordMap, toBeConfirmed);
     this.prefix = "Command";
+    this.builtInName = Word.findByText(wordMap.getVerb().text).getCanonical().text;
     this.resolver = new CommandResolver();
   }
 }
