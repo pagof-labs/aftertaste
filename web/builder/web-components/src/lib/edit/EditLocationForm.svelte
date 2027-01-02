@@ -60,7 +60,7 @@ const isHere = ({ LocationId }) => LocationId === entity?.id;
 const place = $derived({ LocationId: entity?.id, folder: entity?.folder });
 
 // Helper function to deep compare locationStatuses arrays
-const locationStatusesEqual = createStatusEqualityChecker(['label', 'description', 'TransitionId', 'FinaleId', 'noImage']);
+const locationStatusesEqual = createStatusEqualityChecker(['label', 'description', 'TransitionId', 'FinaleId', 'noImage', 'darkDescription'], ['dark']);
 
 // Reset all state when modal closes
 $effect(() => {
@@ -182,6 +182,8 @@ let marshaledLocationStatuses = $derived(
     TransitionId: s.TransitionId ?? null,
     FinaleId: s.FinaleId ?? null,
     noImage: s.noImage ?? false,
+    dark: s.dark ?? null,
+    darkDescription: s.darkDescription || "",
     LocationId: s.LocationId
   }))
 );
@@ -293,6 +295,7 @@ const handleStatusAdd = async (sourceId) => {
     TransitionId: null,
     FinaleId: null,
     noImage: false,
+    dark: null,
     ...source,
     id,
     label: "",
@@ -388,6 +391,7 @@ const handleStatusAdd = async (sourceId) => {
                     {#each locationStatusesForLocation as status, index}
                         <EditLocationStatus 
                             status={status}
+                            {initialStatus}
                             textGroups={textGroups}
                             {locations}
                             {words}

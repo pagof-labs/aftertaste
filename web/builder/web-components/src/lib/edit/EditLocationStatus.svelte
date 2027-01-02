@@ -23,6 +23,7 @@ import { PENDING_CHANGES } from './pending-changes.svelte.js';
 
 let {
   status = null,
+  initialStatus = null, // of the same location
   textGroups = [],
   locations = [],
   words = [],
@@ -89,6 +90,8 @@ const handleStatusChange = (changes = {}) => {
     TransitionId: transitionId ? Number(transitionId) : null,
     FinaleId: finaleId ? Number(finaleId) : null,
     noImage: status?.noImage ?? false,
+    dark: status?.dark ?? null,
+    darkDescription: status?.darkDescription ?? "",
     LocationId: status?.LocationId ?? null,
     ...changes
   });
@@ -250,9 +253,11 @@ const handleRemoveImage = () => {
                     bind:statusDescription
                     bind:transitionId
                     bind:finaleId
+                    {status}
+                    initialStatus={initialStatus && initialStatus.id !== status?.id ? initialStatus : null}
                     {statusId}
                     {textGroups}
-                    onStatusChange={() => handleStatusChange()}
+                    onStatusChange={handleStatusChange}
                 />
             </ReadOnlyWhileLive>
         </FormSection>

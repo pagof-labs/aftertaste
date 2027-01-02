@@ -61,9 +61,12 @@ export function setupModalReset(resetStateFn, modalId = "editModalCanvas") {
 /**
  * Create a status equality checker function
  * @param {string[]} fields - Array of field names to compare
+ * @param {string[]} [inheritedFields] - Those which are true, false, or null if they are inherited. In the initial status
+ *   null is the same as false
  * @returns {Function} Equality checker function
  */
-export function createStatusEqualityChecker(fields) {
+export function createStatusEqualityChecker(fields, inheritedFields = []) {
+  const getInherited = (status, field) => status[field] ?? (status.label === "initial" ? false : null);
   return function statusesEqual(a, b) {
     if (!a && !b) return true;
     if (!a || !b) return false;
@@ -84,6 +87,9 @@ export function createStatusEqualityChecker(fields) {
         if ((sortedA[i][field] || "") !== (sortedB[i][field] || "")) {
           return false;
         }
+      }
+      if (inheritedFields.some((field) => getInherited(sortedA[i], field) !== getInherited(sortedB[i], field))) {
+        return false;
       }
     }
     return true;

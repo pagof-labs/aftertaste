@@ -9,6 +9,7 @@ import { untrack } from "svelte";
 import EditCharacterStatusBasicForm from './EditCharacterStatusBasicForm.svelte';
 import EditStatusConsequencesForm from './EditStatusConsequencesForm.svelte';
 import EditStatusPossibilitiesForm from './EditStatusPossibilitiesForm.svelte';
+import { givesLight } from '../../../../../../aftertaste/brew/engine/adb/light.js';
 import FormSection from "./FormSection.svelte";
 import FormSections from "./FormSections.svelte";
 import StatusCard from './StatusCard.svelte';
@@ -16,6 +17,7 @@ import { isUnsavedStatusId } from './form-utils.js';
 
 let {
   status = null,
+  initialStatus = null, // of the same character
   textGroups = [],
   words = [],
   openEntity = (type, entity) => {}, // opens another entity in place of the character
@@ -56,7 +58,10 @@ $effect(() => {
   }
 });
 
-const handleStatusChange = () => {
+// From which this one inherits, or null if this is the initial one
+const inheritedStatus = $derived(initialStatus && initialStatus.id !== status?.id ? initialStatus : null);
+
+const handleStatusChange = (changes = {}) => {
   onUpdate({
     id: statusId ?? null,
     label: statusLabel,
@@ -66,7 +71,9 @@ const handleStatusChange = () => {
     description: statusDescription,
     TransitionId: transitionId ? Number(transitionId) : null,
     FinaleId: finaleId ? Number(finaleId) : null,
-    CharacterId: status?.CharacterId ?? null
+    light: status?.light ?? null,
+    CharacterId: status?.CharacterId ?? null,
+    ...changes
   });
 };
 </script>
@@ -91,6 +98,8 @@ const handleStatusChange = () => {
                     bind:statusDescription
                     bind:transitionId
                     bind:finaleId
+                    light={status?.light ?? null}
+                    inheritedLight={inheritedStatus ? givesLight(inheritedStatus) : null}
                     {statusId}
                     {textGroups}
                     onStatusChange={handleStatusChange}

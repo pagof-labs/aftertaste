@@ -64,7 +64,7 @@ const rememberedTexts = $derived.by(() => {
 let currentCharacterId = $state(null);
 
 // Helper function to deep compare characterStatuses arrays
-const characterStatusesEqual = createStatusEqualityChecker(['label', 'brief', 'presence', 'reference', 'description', 'TransitionId', 'FinaleId']);
+const characterStatusesEqual = createStatusEqualityChecker(['label', 'brief', 'presence', 'reference', 'description', 'TransitionId', 'FinaleId'], ['light']);
 
 const resetState = () => {
   lastEntityId = null;
@@ -170,6 +170,7 @@ let marshaledCharacterStatuses = $derived(
     description: s.description || "",
     TransitionId: s.TransitionId ?? null,
     FinaleId: s.FinaleId ?? null,
+    light: s.light ?? null,
     CharacterId: s.CharacterId
   }))
 );
@@ -257,6 +258,7 @@ const handleStatusAdd = (sourceId) => {
     description: "",
     TransitionId: null,
     FinaleId: null,
+    light: null,
     ...source,
     id,
     label: "",
@@ -378,6 +380,7 @@ const handleStatusAdd = (sourceId) => {
                         {#each characterStatusesForCharacter as status, index}
                             <EditCharacterStatus 
                                 status={status}
+                                {initialStatus}
                                 textGroups={textGroups}
                                 {words}
                                 {openEntity}

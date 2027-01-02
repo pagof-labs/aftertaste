@@ -9,6 +9,7 @@ import { untrack } from "svelte";
 import EditThingStatusBasicForm from './EditThingStatusBasicForm.svelte';
 import EditStatusConsequencesForm from './EditStatusConsequencesForm.svelte';
 import EditStatusPossibilitiesForm from './EditStatusPossibilitiesForm.svelte';
+import { givesLight } from '../../../../../../aftertaste/brew/engine/adb/light.js';
 import FormSection from "./FormSection.svelte";
 import FormSections from "./FormSections.svelte";
 import StatusCard from './StatusCard.svelte';
@@ -49,13 +50,18 @@ $effect(() => {
   }
 });
 
-const handleStatusChange = () => {
+// From which this one inherits, or null if this is the initial one
+const inheritedStatus = $derived(initialStatus && initialStatus.id !== status?.id ? initialStatus : null);
+
+const handleStatusChange = (changes = {}) => {
   onUpdate({
     id: statusId ?? null,
     label: statusLabel,
     description: statusDescription,
     contents: statusContents,
-    ThingId: status?.ThingId ?? null
+    light: status?.light ?? null,
+    ThingId: status?.ThingId ?? null,
+    ...changes
   });
 };
 </script>
@@ -78,6 +84,8 @@ const handleStatusChange = () => {
                     bind:statusContents
                     hasContents={container === "in"}
                     inheritedContents={initialStatus && initialStatus.id !== statusId ? (initialStatus.contents || "reachable") : null}
+                    light={status?.light ?? null}
+                    inheritedLight={inheritedStatus ? givesLight(inheritedStatus) : null}
                     {statusId}
                     onStatusChange={handleStatusChange}
                 />

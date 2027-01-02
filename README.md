@@ -364,11 +364,11 @@ The story `test-consequences.zip` has a chest which is unlocked with a key.
 
 ## Darkness
 
-A status of a location can be dark, and a status of a thing or of a character can give light. The other statuses inherit it from
-`initial`, unless they say something else. In a dark location without a light:
+A status of a location can be dark: in its "Basic status information", choose "Dark" as "Light". A status of a thing or of a character
+lights the place where it is if "Gives light" is "Yes". The other statuses inherit both from `initial`, unless you choose another value. In a dark location without a light:
 
 - The player reads "It is pitch dark. You can't see anything." instead of the description, the things, the characters and the
-  picture. You can write another text for it, for example to mention a sound, or where the exits are.
+  picture. To change it, write a "Description in the dark", for example to mention a sound, or where the exits are.
 - They can use and drop what they carry, but examine nothing. To what is in the location, and to what is elsewhere, the answer is always
   "It's too dark to see.".
 - The exits work, and so do the verbs used alone.

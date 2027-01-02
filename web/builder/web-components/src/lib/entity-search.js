@@ -130,7 +130,7 @@ export function searchEntities(
   const hiddenIds = getHiddenLocationIds(characters, things);
   const searchedLocations = withInventories ? locations : locations.filter(({ id }) => !hiddenIds.has(id));
   return [
-    ...search("location", searchedLocations, locationStatuses, "LocationId", ["description"]),
+    ...search("location", searchedLocations, locationStatuses, "LocationId", ["description", "darkDescription"]),
     ...search("character", characters, characterStatuses, "CharacterId", ["brief", "presence", "reference", "description"]),
     ...search("thing", things, thingStatuses, "ThingId", ["description"]),
     ...search("word", wordRows, [], "", []),

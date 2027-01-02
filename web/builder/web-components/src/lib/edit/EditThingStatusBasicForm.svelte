@@ -1,6 +1,7 @@
 <script>
 import { onMount } from "svelte";
 import { isUnsavedStatusId } from './form-utils.js';
+import InheritedSelect from './InheritedSelect.svelte';
 
 let {
   statusLabel = $bindable(""),
@@ -8,6 +9,8 @@ let {
   statusContents = $bindable(null),
   hasContents = false, // whether to ask what the player can do with the contents. Those of a surface can always be reached
   inheritedContents = null, // from the initial status, or null if this is the initial one
+  light = null, // whether it gives light, or null if it is inherited
+  inheritedLight = null, // from the initial status, or null if this is the initial one
   statusId = null,
   labelError = "", // what is wrong with the label, if anything
   focusLabel = false, // whether to focus the label when the form appears
@@ -63,6 +66,15 @@ onMount(() => {
             <label for="statusContents_{statusId || 'new'}">Contents</label>
         </div>
         {/if}
+        <div class="mt-2">
+            <InheritedSelect
+                id="statusLight_{statusId || 'new'}"
+                label="Gives light"
+                texts={{ false: "No", true: "Yes" }}
+                value={light}
+                inherited={inheritedLight}
+                onChange={(value) => onStatusChange({ light: value })} />
+        </div>
     </div>
     <div class="col-9 mb-0 ps-1">
         <div class="form-floating">

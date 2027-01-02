@@ -58,7 +58,7 @@ const isNewThing = $derived(!entity || !entity.id || entity.id === null);
 let currentThingId = $state(null);
 
 // Helper function to deep compare thingStatuses arrays
-const thingStatusesEqual = createStatusEqualityChecker(['label', 'description', 'contents']);
+const thingStatusesEqual = createStatusEqualityChecker(['label', 'description', 'contents'], ['light']);
 
 const resetState = () => {
   lastEntityId = null;
@@ -170,6 +170,7 @@ let marshaledThingStatuses = $derived(
     label: s.label || "",
     description: s.description || "",
     contents: s.contents || null,
+    light: s.light ?? null,
     ThingId: s.ThingId
   }))
 );
@@ -279,6 +280,7 @@ const handleStatusAdd = (sourceId) => {
   if (source) pendingChanges.cloneStatus(source.id, id);
   localThingStatuses = [...localThingStatuses, {
     description: "",
+    light: null,
     ...source,
     id,
     label: "",

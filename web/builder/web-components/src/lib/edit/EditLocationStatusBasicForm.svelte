@@ -1,11 +1,15 @@
 <script>
 import { onMount } from "svelte";
 import { isUnsavedStatusId } from './form-utils.js';
+import { getDarkDescription, isStatusDark } from '../../../../../../aftertaste/brew/engine/adb/light.js';
+import InheritedSelect from './InheritedSelect.svelte';
 import TextGroupSelect from './TextGroupSelect.svelte';
 
 let {
   statusLabel = $bindable(""),
   statusDescription = $bindable(""),
+  status = null, // with its unsaved changes
+  initialStatus = null, // from which this one inherits, or null if this is the initial one
   statusId = null,
   labelError = "", // what is wrong with the label, if anything
   focusLabel = false, // whether to focus the label when the form appears
@@ -16,6 +20,8 @@ let {
 } = $props();
 
 let labelInput;
+
+const isDark = $derived(isStatusDark(status, initialStatus));
 
 onMount(() => {
   if (focusLabel) labelInput.focus();
@@ -77,5 +83,29 @@ onMount(() => {
             <label for="statusDescription_{statusId || 'new'}">Description</label>
         </div>
     </div>
+    <div class="col-4 mt-2">
+        <InheritedSelect
+            id="statusDark_{statusId || 'new'}"
+            label="Light"
+            texts={{ false: "Lit", true: "Dark" }}
+            value={status?.dark ?? null}
+            inherited={initialStatus ? isStatusDark(initialStatus) : null}
+            onChange={(value) => onStatusChange({ dark: value })} />
+    </div>
+    {#if isDark}
+    <div class="col-8 mt-2">
+        <div class="form-floating">
+            <textarea
+                class="form-control"
+                id="statusDarkDescription_{statusId || 'new'}"
+                value={status?.darkDescription ?? ""}
+                oninput={({ currentTarget }) => onStatusChange({ darkDescription: currentTarget.value })}
+                placeholder={getDarkDescription(initialStatus) ?? "If empty: “It is pitch dark. You can't see anything.”"}
+                title="What the player reads without a light. If empty, the one of the initial status is used, or else “It is pitch dark. You can't see anything.”"
+                style="min-height: 80px;"></textarea>
+            <label for="statusDarkDescription_{statusId || 'new'}">Description in the dark</label>
+        </div>
+    </div>
+    {/if}
 </div>
 

@@ -1,6 +1,7 @@
 <script>
 import { onMount } from "svelte";
 import { isUnsavedStatusId } from './form-utils.js';
+import InheritedSelect from './InheritedSelect.svelte';
 import TextGroupSelect from './TextGroupSelect.svelte';
 
 let {
@@ -9,6 +10,8 @@ let {
   statusPresence = $bindable(""),
   statusReference = $bindable(""),
   statusDescription = $bindable(""),
+  light = null, // whether it gives light, or null if it is inherited
+  inheritedLight = null, // from the initial status, or null if this is the initial one
   statusId = null,
   labelError = "", // what is wrong with the label, if anything
   focusLabel = false, // whether to focus the label when the form appears
@@ -93,7 +96,16 @@ onMount(() => {
             <label for="statusReference_{statusId || 'new'}">Name in replies</label>
         </div>
     </div>
-    <div class="col-12 mb-2">
+    <div class="col-4 mb-2 pe-1">
+        <InheritedSelect
+            id="statusLight_{statusId || 'new'}"
+            label="Gives light"
+            texts={{ false: "No", true: "Yes" }}
+            value={light}
+            inherited={inheritedLight}
+            onChange={(value) => onStatusChange({ light: value })} />
+    </div>
+    <div class="col-8 mb-2 ps-1">
         <div class="form-floating">
             <input 
                 type="text" 
