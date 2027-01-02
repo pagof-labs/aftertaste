@@ -4,8 +4,8 @@
 }}" />
 
 <script>
-import { isLiveLinkSupported } from "../../../../common/live-link.js";
 import { liveMode } from "../../../core/live-mode.svelte.js";
+import { canDebug, debugTitle, openDebugModal } from "./debug/open-debug.js";
 
 let {
   loadStoryZip = () => {},
@@ -115,13 +115,6 @@ const playStoryClick = () => {
   playStory();
 };
 
-const canDebug = isLiveLinkSupported();
-
-const debugStoryClick = () => {
-  // @ts-ignore - Bootstrap is available globally
-  bootstrap.Modal.getOrCreateInstance("#debugModalCanvas").show();
-};
-
 const goToGameClick = () => {
   goToGame();
 };
@@ -204,8 +197,8 @@ const goToGameClick = () => {
               <button
                 class="dropdown-item"
                 disabled={!storyLoaded || !canDebug}
-                title={canDebug ? null : "This browser can debug only on a page with HTTPS, or on localhost"}
-                onclick="{debugStoryClick}">Debug</button>
+                title={debugTitle}
+                onclick={openDebugModal}>Debug</button>
             </li>
           </ul>
         </li>

@@ -139,6 +139,28 @@ test.describe("story files", () => {
     await expect(warning).toBeHidden();
   });
 
+  test("the toolbar next to the title downloads the web bundle, plays and debugs the story", async ({ builder, page }, testInfo) => {
+    await builder.start("test.zip");
+    const toolbar = page.getByRole("toolbar", { name: "Story", exact: true });
+    await expect(toolbar.getByRole("button")).toHaveText(["Edit", "Download web bundle", "Play", "Debug"]);
+    await builder.setTitle("A new title");
+    await expect(builder.saveZipButton).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("toolbar.png") });
+
+    const downloading = page.waitForEvent("download");
+    await toolbar.getByRole("button", { name: "Download web bundle", exact: true }).click();
+    expect((await downloading).suggestedFilename()).toBe("test-bundle.zip");
+
+    const opening = page.waitForEvent("popup");
+    await toolbar.getByRole("button", { name: "Play", exact: true }).click();
+    const game = await opening;
+    await expect(game).toHaveURL(/index\.html/);
+    await game.close();
+
+    await toolbar.getByRole("button", { name: "Debug", exact: true }).click();
+    await expect(page.locator("#debugModalCanvas")).toBeVisible();
+  });
+
   test("a message tells that the story was loaded or saved, and disappears", async ({ builder }) => {
     await builder.start("test.zip");
     await expect(builder.lastToast).toHaveText("Story loaded from test.zip");

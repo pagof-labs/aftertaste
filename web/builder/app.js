@@ -218,7 +218,7 @@ $(() => {
   /////////////////////////////////////////////////////////////////////////////
 
   // The story is the open one, with the changes which are not saved in its file: they stay unsaved
-  $("#builderNavbar").set("downloadWebBundle", async () => {
+  async function downloadWebBundle() {
     try {
       const storyName = (storyFile.name ?? getDefaultFileName()).replace(/\.zip$/i, "");
       const fileName = `${storyName}-bundle.zip`;
@@ -228,7 +228,10 @@ $(() => {
       webLog(LogLevel.ERROR, "Failed to create the web bundle:", error);
       alert(`Unable to create the web bundle: ${error.message}`);
     }
-  });
+  }
+
+  $("#builderNavbar").set("downloadWebBundle", downloadWebBundle);
+  $("#builderEditor").set("downloadWebBundle", downloadWebBundle);
 
   /////////////////////////////////////////////////////////////////////////////
 
@@ -257,14 +260,17 @@ $(() => {
     return gameWindow;
   }
 
-  $("#builderNavbar").set("playStory", async () => {
+  async function playStory() {
     try {
       openGame("play", await putStory(await mainAPI.saveStoryZip()));
     } catch (error) {
       webLog(LogLevel.ERROR, "Failed to play story:", error);
       alert(`Failed to load story for playing: ${error.message}`);
     }
-  });
+  }
+
+  $("#builderNavbar").set("playStory", playStory);
+  $("#builderEditor").set("playStory", playStory);
 
   /////////////////////////////////////////////////////////////////////////////
 

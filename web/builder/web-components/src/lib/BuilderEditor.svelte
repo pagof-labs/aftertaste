@@ -11,11 +11,14 @@ import { dataMap } from "../../../core/db/data-map.svelte.js";
 import { liveMode } from "../../../core/live-mode.svelte.js";
 import { storyFile } from "../../../core/story-file.svelte.js";
 import { unsavedChanges } from "../../../core/unsaved-changes.svelte.js";
+import { canDebug, debugTitle, openDebugModal } from "./debug/open-debug.js";
 import { homepage, version } from "../../../../../package.json";
 
 let {
   loading = false,
   saveStory = () => {},
+  downloadWebBundle = () => {},
+  playStory = () => {},
   edit = (name, type, entity) => {}
 } = $props();
 
@@ -164,7 +167,12 @@ $effect(() => {
     <div id="bwc-editor-header">
       <div class="d-flex align-items-end gap-3">
         <h1 class={["h4 mb-0 text-truncate", { "text-muted": !title }]} title={(title || "Untitled story") + fileLabel}><i class="bi bi-file-earmark-zip ms-1 me-2"></i>{title || "Untitled story"}{#if fileLabel}<span class="text-muted fw-normal fs-6">{fileLabel}</span>{/if}</h1>
-        <button type="button" class="btn btn-sm btn-primary flex-shrink-0" title="Edit story" aria-label="Edit story" onclick={editStory}>Edit</button>
+        <div class="d-flex flex-shrink-0 gap-2" role="toolbar" aria-label="Story">
+          <button type="button" class="btn btn-sm btn-primary" title="Edit story" aria-label="Edit story" onclick={editStory}>Edit</button>
+          <button type="button" class="btn btn-sm btn-outline-primary" disabled={!story} onclick={() => downloadWebBundle()}>Download web bundle</button>
+          <button type="button" class="btn btn-sm btn-primary" disabled={!story} onclick={() => playStory()}>Play</button>
+          <button type="button" class="btn btn-sm btn-primary" disabled={!story || !canDebug} title={debugTitle} onclick={openDebugModal}>Debug</button>
+        </div>
         {#if !loading && unsavedChanges.exist}
           <div class="ms-auto me-3 d-flex flex-shrink-0 align-items-center gap-3" role="group" aria-label="Unsaved changes">
             <small class="text-warning text-nowrap">You have unsaved changes</small>
