@@ -135,6 +135,26 @@ test("a file which is not a story is refused", async ({ game, dialogs }) => {
   await expect(game.page.locator("#terminal")).toBeHidden();
 });
 
+test("a story with another extension is refused", async ({ game, dialogs }) => {
+  await game.open();
+  const alerted = game.page.waitForEvent("dialog");
+  dialogs.expect(/^Unable to load the story: "story\.txt" is not a \.zip file$/);
+  await game.chooseStory({ name: "story.txt", mimeType: "text/plain", buffer: Buffer.from("text") });
+  await alerted;
+  await expect(game.page.locator("#start")).toBeVisible();
+});
+
+test("a saved game with another extension is refused, and the game goes on", async ({ game, dialogs }) => {
+  await game.start("test.zip");
+  dialogs.expect(/^Unable to load the saved game: "game\.txt" is not a \.save file$/);
+  const chooser = game.page.waitForEvent("filechooser");
+  await game.type("load");
+  await (await chooser).setFiles({ name: "game.txt", mimeType: "text/plain", buffer: Buffer.from("text") });
+  await expect(game.history).toContainText("Load saved game aborted.");
+  await game.waitForPrompt();
+  expect(await game.command("inventory")).not.toBe("");
+});
+
 test("the builder is opened in a new tab from the start screen", async ({ game }) => {
   await game.open();
   const popup = game.page.waitForEvent("popup");

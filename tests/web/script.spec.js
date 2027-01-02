@@ -310,6 +310,18 @@ test("the last script is there again, and is saved in a file with its name", asy
   await expect(editor(page)).toHaveText("");
 });
 
+test("a script with another extension is refused, and the text stays", async ({ builder }) => {
+  const { page } = builder;
+  await builder.start("test.zip");
+  await openModal(builder);
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Open..." }).click();
+  await (await chooser).setFiles({ name: "story.zip", mimeType: "application/zip", buffer: Buffer.from("zip") });
+  await expect(page.locator("#debugModal").getByText('"story.zip" is not a .script file')).toBeVisible();
+  await expect(fileName(page)).toHaveValue("test.script");
+  await expect(editor(page)).toHaveText("");
+});
+
 test("the editor suggests the words of the story", async ({ builder }) => {
   const { page } = builder;
   await builder.start("test.zip");

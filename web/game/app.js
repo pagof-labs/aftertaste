@@ -1,7 +1,7 @@
 import { webLog, setLogLevel, LogLevel } from "../../aftertaste/brew/engine/utils/log.js";
 import { Views } from "../../aftertaste/core/ui/views.js";
 import { mainAPI } from "../main/main-worker.js";
-import { saveToFile } from "../common/file-save.js";
+import { checkExtension, saveToFile } from "../common/file-save.js";
 import { takeStory } from "../common/play-transfer.js";
 import { CommandHistory } from "./command-history.js";
 import { exitLive, isRunningScript, startLive } from "./live.js";
@@ -75,7 +75,7 @@ $(window).on("keydown", (gfg) => {
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-/** Receives the contents of the chosen file, as an ArrayBuffer */
+/** Receives the chosen file, which can be of any type */
 const uploadFileCompleteDefault = () => {
   webLog("file upload complete (default handler)");
 };
@@ -87,14 +87,14 @@ const uploadFileCancelDefault = (e) => {
 var uploadFileComplete = uploadFileCompleteDefault;
 var uploadFileCancel = uploadFileCancelDefault;
 
-const createUploadFile = (accept) => {
+// No filter on the type: see chooseFile in file-save.js
+const createUploadFile = () => {
   $("#uploadFile").remove();
   $("#uploadForm").append(
     $("<input>")
       .attr({
         id: "uploadFile",
         type: "file",
-        accept: accept,
       })
       .css("display", "none")
   );
@@ -125,10 +125,11 @@ $(() => {
   $("#playStoryButton").on("click", playPackagedStory);
 
   $("#uploadPlayButton").on("click", () => {
-    createUploadFile(".zip");
-    uploadFileComplete = async (contents) => {
+    createUploadFile();
+    uploadFileComplete = async (file) => {
       try {
-        await mainAPI.loadMemoryZip(contents, Views.terminal);
+        checkExtension(file, ".zip");
+        await mainAPI.loadMemoryZip(await file.arrayBuffer(), Views.terminal);
       } catch (error) {
         webLog(LogLevel.ERROR, "Failed to load the story:", error);
         alert(`Unable to load the story: ${error.message}`);
@@ -141,13 +142,12 @@ $(() => {
     window.open("builder.html", "_blank");
   });
 
-  $(document).on("change", "#uploadFile", async (evt) => {
+  $(document).on("change", "#uploadFile", (evt) => {
     console.info("[Event] file chooser (play)");
     const [file] = evt.target.files;
-    const contents = await file.arrayBuffer();
     const complete = uploadFileComplete;
     uploadFileComplete = uploadFileCompleteDefault;
-    complete(contents);
+    complete(file);
   });
 
   $(document).on("cancel", "#uploadFile", (evt) => {
@@ -178,9 +178,18 @@ function openFileChooser(promptText) {
 }
 
 mainAPI.loadSavedGame(async (promptText) => {
-  createUploadFile(".save");
+  createUploadFile();
   return new Promise((resolve) => {
-    uploadFileComplete = (contents) => resolve(new TextDecoder().decode(contents));
+    uploadFileComplete = async (file) => {
+      try {
+        checkExtension(file, ".save");
+        resolve(await file.text());
+      } catch (error) {
+        webLog(LogLevel.ERROR, "Failed to load the saved game:", error);
+        alert(`Unable to load the saved game: ${error.message}`);
+        resolve(null);
+      }
+    };
     uploadFileCancel = (e) => {
       resolve(null);
     };

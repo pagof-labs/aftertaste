@@ -93,28 +93,33 @@ export async function saveToFile(suggestedFileName, extension, contents, zip = f
 }
 
 /** For the browsers without a file picker which gives access to the file */
-function _chooseWithInput(extension) {
+function _chooseWithInput() {
   return new Promise((resolve, reject) => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = extension;
     input.onchange = () => resolve(input.files[0]);
     input.oncancel = () => reject(new DOMException("The user closed the file picker", "AbortError"));
     input.click();
   });
 }
 
+/** To be called after the choice of a file, because the file pickers have no filter: see chooseFile */
+export function checkExtension({ name }, extension) {
+  if (!name.toLowerCase().endsWith(extension)) throw new Error(`"${name}" is not a ${extension} file`);
+}
+
 /**
- * Lets the user choose a file. Rejects with an AbortError if the user closes the file picker
+ * Lets the user choose a file. Rejects with an AbortError if the user closes the file picker, and with another error if the
+ * file does not have the extension. The picker has no filter, because on macOS it can disable the files which were just saved
  * @returns {Promise<{ file: File, handle: FileSystemFileHandle|null }>} - The handle is for writeFile, in the browsers which
  *   support it
  */
 export async function chooseFile(extension) {
   let handle = null;
   if (window.showOpenFilePicker) {
-    [handle] = await window.showOpenFilePicker({
-      types: [{ description: "Aftertaste files", accept: { [_getMimeType(extension)]: [extension] } }],
-    });
+    [handle] = await window.showOpenFilePicker();
   }
-  return { file: handle ? await handle.getFile() : await _chooseWithInput(extension), handle };
+  const file = handle ? await handle.getFile() : await _chooseWithInput();
+  checkExtension(file, extension);
+  return { file, handle };
 }

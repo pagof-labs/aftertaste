@@ -16,6 +16,7 @@ are summarized.
 ### Fixed
 
 - Game: the lists say "an amulet" instead of "a amulet".
+- On macOS, a file which was just saved is no longer sometimes disabled when choosing a file to open.
 
 ## [2.9.0] - 2027-01-02
 

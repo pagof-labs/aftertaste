@@ -225,6 +225,15 @@ test.describe("story files", () => {
     await expect(builder.title).toHaveValue("Overwritten");
   });
 
+  test("a story with another extension leaves the open one", async ({ builder, dialogs }) => {
+    await builder.start("test.zip");
+    const alerted = builder.page.waitForEvent("dialog");
+    dialogs.expect(/^Unable to load the story: "story\.txt" is not a \.zip file$/);
+    await builder.chooseStory({ name: "story.txt", mimeType: "text/plain", buffer: Buffer.from("text") });
+    await alerted;
+    await expect(builder.title).toHaveValue(TITLE);
+  });
+
   test("a file which is not a story leaves the open one", async ({ builder, dialogs }) => {
     await builder.start("test.zip");
     const alerted = builder.page.waitForEvent("dialog");
