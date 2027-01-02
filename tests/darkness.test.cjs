@@ -1,0 +1,341 @@
+// The dark places, and what gives light
+const { test, before, beforeEach } = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  page,
+  startEngine,
+  loadInBuilder,
+  saveEntity,
+  findEntity,
+  nextMessage,
+  pressEnter,
+  play,
+} = require("./helper.cjs");
+const { Character } = require("../aftertaste/brew/engine/adb/entities/character");
+const { Location } = require("../aftertaste/brew/engine/adb/entities/location");
+const { Thing } = require("../aftertaste/brew/engine/adb/entities/thing");
+const { ThingStatus } = require("../aftertaste/brew/engine/adb/entities/thing-status");
+const { Word } = require("../aftertaste/brew/engine/adb/entities/word");
+const { isDarkHere } = require("../aftertaste/brew/engine/game/darkness");
+const SaveGame = require("../aftertaste/brew/engine/game/savegames/save-game");
+const story = require("../aftertaste/brew/engine/game/story");
+
+const DARK = "It is pitch dark. You can't see anything.";
+const TOO_DARK = "It's too dark to see.";
+const CAVE = "A wet cave.";
+const UNKNOWN = "I don't know what you're talking about.";
+
+const save = async (type, data) => (await saveEntity(type, data)).savedId;
+const thing = (name) => Thing.findByName(name);
+const wordId = (text) => Word.findByText(text).id;
+
+let hero;
+let cave;
+let lamp;
+let lit; // the status of the lamp
+
+/** A thing with its first status */
+async function addThing(name, LocationId, data = {}, status = {}) {
+  const id = await save("thing", { name, LocationId, visible: true, takeable: true, droppable: true, ...data });
+  const row = await findEntity("thing", id);
+  await save("thing-status", {
+    id: row.StatusId,
+    ThingId: id,
+    label: "initial",
+    description: `It is the ${name}.`,
+    ...status,
+  });
+  return row;
+}
+
+async function addCharacter(name, LocationId, status = {}) {
+  const id = await save("character", { name, LocationId, visible: true });
+  const row = await findEntity("character", id);
+  const texts = { brief: "", description: `It is ${name}.` };
+  await save("character-status", { id: row.StatusId, CharacterId: id, label: "initial", ...texts, ...status });
+  return row;
+}
+
+const setCave = (data) =>
+  save("location-status", {
+    id: cave.StatusId,
+    LocationId: cave.id,
+    label: "initial",
+    description: CAVE,
+    dark: true,
+    ...data,
+  });
+
+/** What a verb does to the lamp */
+const addLampAction = (ActionId, from, to) =>
+  save("thing-on-thing", { ActionId, ComplementStatusId: from, BeforeStatusId: from, AfterStatusId: to });
+
+/** A dark cave in the north of the start, with a key. In the start there is a lamp, which can be lit */
+beforeEach(async () => {
+  await loadInBuilder(await page.invoke("create-new-story"));
+  [hero] = await page.invoke("fetch-entities", "character");
+  cave = await findEntity("location", await save("location", { name: "cave" }));
+  await setCave();
+  await addThing("key", cave.id);
+  lamp = await addThing("lamp", hero.LocationId);
+  lit = await save("thing-status", { ThingId: lamp.id, label: "lit", description: "It shines.", light: true });
+  const start = await findEntity("location", hero.LocationId);
+  for (const [from, direction, to] of [
+    [start, "north", cave],
+    [cave, "south", start],
+  ]) {
+    const exit = { statusId: from.StatusId, directionId: wordId(direction), locationId: to.id, verbId: null };
+    await page.invoke("save-changes", [{ action: "set-direction", ...exit }]);
+  }
+  await addLampAction(await save("word", { text: "ignite", type: "_1_action" }), lamp.StatusId, lit);
+  await addLampAction(await save("word", { text: "extinguish", type: "_1_action" }), lit, lamp.StatusId);
+});
+
+before(async () => {
+  await startEngine();
+  page.on("terminal-press-enter", pressEnter);
+});
+
+async function startGame() {
+  const zip = await page.invoke("save-story-zip");
+  page.send("set-pauses", false);
+  const prompt = nextMessage("terminal-open-input");
+  await page.invoke("load-memory-zip", zip);
+  await prompt;
+}
+
+/** The answers, without the empty lines */
+const ask = async (input) => (await play(input)).filter((text) => text.trim() && text !== "\u00a0");
+
+test("a dark place has the text of the engine, or the one of the author, and no picture", async () => {
+  await startGame();
+  const pictures = [];
+  const listener = () => pictures.push("hide");
+  page.on("hide-picture", listener);
+  assert.deepEqual(await ask("north"), ["You go north.", DARK]);
+  assert.deepEqual(await ask("look"), [DARK]);
+  page.off("hide-picture", listener);
+  assert.ok(pictures.length > 0);
+  // the exits work
+  assert.equal((await ask("south"))[0], "You go south.");
+});
+
+test("the text of the author is filled, inherited and replaced", async () => {
+  await setCave({ darkDescription: "Drops, {turns}." });
+  const id = await save("location-status", { LocationId: cave.id, label: "other", description: "Other." });
+  await startGame();
+  assert.equal((await ask("north")).at(-1), "Drops, 1.");
+  const location = Location.findByName("cave");
+  location.update({ StatusId: id });
+  assert.equal((await ask("look")).at(-1), "Drops, 1.");
+  location.getStatus().update({ darkDescription: "Silence." });
+  assert.equal((await ask("look")).at(-1), "Silence.");
+  // a status can also be lit
+  location.getStatus().update({ dark: false });
+  assert.match((await ask("look")).join(), /^Other\.\nYou see: a key/);
+});
+
+test("in the dark only what is carried can be used, and nothing can be examined", async () => {
+  await addThing("coin", hero.LocationId);
+  await startGame();
+  await play("take coin");
+  await play("north");
+  const { turns } = story;
+  // the key was never seen
+  assert.deepEqual(await ask("take key"), [UNKNOWN]);
+  // the lamp is known and elsewhere, and the answer is the same for what is here
+  for (const input of ["take lamp", "x lamp", "x coin", "x me", "x it", "take all"]) {
+    assert.deepEqual(await ask(input), [TOO_DARK], input);
+  }
+  assert.equal(story.turns, turns);
+  assert.match((await ask("i")).join(), /a coin/);
+  assert.deepEqual(await ask("drop coin"), ["You drop the coin."]);
+  assert.deepEqual(await ask("take coin"), [TOO_DARK]);
+  assert.deepEqual(await ask("x cave"), [UNKNOWN]);
+});
+
+test("the place is described when the light changes", async () => {
+  await startGame();
+  await play("take lamp");
+  await play("north");
+  const seen = `${CAVE}\nYou see: a key.`;
+  assert.deepEqual(await ask("ignite lamp"), ["You ignite the lamp.", seen]);
+  // only once
+  assert.deepEqual(await ask("x key"), ["You examine the key.", "It is the key."]);
+  assert.deepEqual(await ask("extinguish lamp"), ["You extinguish the lamp.", DARK]);
+  // what was seen is known
+  assert.deepEqual(await ask("take key"), [TOO_DARK]);
+  await play("ignite lamp");
+  await play("south");
+  assert.deepEqual(await ask("north"), ["You go north.", seen]);
+  // it also lights from the ground
+  assert.deepEqual(await ask("drop lamp"), ["You drop the lamp."]);
+  assert.equal(isDarkHere(), false);
+  await play("south");
+  assert.deepEqual(await ask("north"), ["You go north.", `${CAVE}\nYou see: a key, a lamp.`]);
+});
+
+test("where a light must be", async () => {
+  const glass = { container: "in" };
+  const box = await addThing("box", hero.LocationId, glass, { contents: "hidden" });
+  const guard = await addCharacter("guard", cave.id);
+  await startGame();
+  await play("north");
+  const light = thing("lamp");
+  light.update({ StatusId: lit });
+  const boxStatus = ThingStatus.findById(box.StatusId);
+  const { id: boxId } = box;
+  const contents = Thing.findById(boxId).ContentsId;
+  const isLitWith = (data, boxData = {}) => {
+    light.update({ visible: true, ...data });
+    Thing.findById(boxId).update({ visible: true, LocationId: cave.id, ...boxData });
+    return !isDarkHere();
+  };
+  assert.equal(isLitWith({ LocationId: cave.id }), true);
+  assert.equal(isLitWith({ LocationId: hero.InventoryId }), true);
+  assert.equal(isLitWith({ LocationId: cave.id, visible: false }), false);
+  assert.equal(isLitWith({ LocationId: hero.LocationId }), false);
+  for (const [access, expected] of [
+    ["hidden", false],
+    ["visible", true],
+    ["reachable", true],
+  ]) {
+    boxStatus.update({ contents: access });
+    assert.equal(isLitWith({ LocationId: contents }), expected, access);
+    assert.equal(isLitWith({ LocationId: contents }, { LocationId: hero.InventoryId }), expected, access);
+  }
+  assert.equal(isLitWith({ LocationId: contents }, { visible: false }), false);
+  // carried by someone else
+  const other = Character.findById(guard.id);
+  assert.equal(isLitWith({ LocationId: other.InventoryId }), true);
+  other.update({ visible: false });
+  assert.equal(isLitWith({ LocationId: other.InventoryId }), false);
+  other.update({ visible: true, LocationId: hero.LocationId });
+  assert.equal(isLitWith({ LocationId: other.InventoryId }), false);
+  // the main character can shine, also if it is not visible
+  story.getMainCharacter().getStatus().update({ light: true });
+  assert.equal(isDarkHere(), false);
+});
+
+test("a status inherits the light, unless it says something else", async () => {
+  await save("thing-status", { id: lamp.StatusId, ThingId: lamp.id, label: "initial", light: true });
+  const broken = await save("thing-status", { ThingId: lamp.id, label: "broken", light: false });
+  const red = await save("thing-status", { ThingId: lamp.id, label: "red" });
+  await startGame();
+  await play("take lamp");
+  await play("north");
+  assert.equal(isDarkHere(), false);
+  for (const [StatusId, expected] of [
+    [broken, true],
+    [red, false],
+  ]) {
+    thing("lamp").update({ StatusId });
+    assert.equal(isDarkHere(), expected);
+  }
+});
+
+test("a lamp which burns out: its text is read, and the place becomes dark", async () => {
+  await save("time-thing-on-thing", {
+    moment: "turn",
+    StatusId: lit,
+    BeforeStatusId: lit,
+    AfterStatusId: lamp.StatusId,
+    conditions: [{ type: "status-turns", operator: ">=", value: 3 }],
+    afterText: "The lamp goes out.",
+  });
+  await startGame();
+  await play("take lamp. north. ignite lamp. drop lamp");
+  assert.equal(isDarkHere(), false);
+  await play("wait");
+  assert.deepEqual(await ask("wait"), ["Time passes.", "The lamp goes out.", DARK]);
+});
+
+/** Makes a character follow the main one */
+const follow = ({ StatusId }) =>
+  save("time-character-on-character", { moment: "turn", StatusId, BeforeStatusId: StatusId, movement: "follow" });
+
+test("who arrives in the dark is not announced, unless it gives light", async () => {
+  await follow(await addCharacter("guard", hero.LocationId));
+  await startGame();
+  assert.deepEqual(await ask("north"), ["You go north.", DARK]);
+  assert.equal(Character.findByName("guard").getLocation().name, "cave");
+  assert.deepEqual(await ask("x guard"), [TOO_DARK]);
+});
+
+test("a character who gives light shows the dark places where it arrives, and takes the light away", async () => {
+  const firefly = await addCharacter("firefly", hero.LocationId, {
+    light: true,
+    presence: "a firefly",
+    brief: "It glows.",
+  });
+  await follow(firefly);
+  await startGame();
+  const printed = await ask("north");
+  assert.deepEqual(printed.slice(0, 3), ["You go north.", DARK, "A firefly arrives."]);
+  assert.match(printed[3], /^A wet cave\.\nA firefly is here\. It glows\.\nYou see: a key\.$/);
+  assert.equal(printed.length, 4);
+  assert.deepEqual(await ask("take key"), ["You take the key."]);
+  Character.findByName("firefly").update({ LocationId: hero.LocationId });
+  // as soon as it is gone
+  assert.equal(isDarkHere(), true);
+});
+
+test("who leaves with the light is seen, and then it is dark", async () => {
+  const firefly = await addCharacter("firefly", cave.id, { light: true });
+  const { id: startId } = Location.findByName("start");
+  await save("time-character-on-character", {
+    moment: "turn",
+    StatusId: firefly.StatusId,
+    BeforeStatusId: firefly.StatusId,
+    AfterStatusId: firefly.StatusId,
+    ToLocationId: startId,
+    conditions: [{ type: "turns", operator: ">=", value: 2 }],
+  });
+  await startGame();
+  assert.match((await ask("north")).at(-1), /^A wet cave/);
+  assert.deepEqual(await ask("wait"), ["Time passes.", "Firefly leaves.", DARK]);
+});
+
+test("what happens in the place is read also in the dark", async () => {
+  const { StatusId } = cave;
+  const row = {
+    moment: "turn",
+    StatusId,
+    BeforeStatusId: StatusId,
+    AfterStatusId: StatusId,
+    afterText: "Something growls.",
+  };
+  await save("time-location-on-location", row);
+  await startGame();
+  await play("north");
+  assert.ok((await ask("wait")).includes("Something growls."));
+});
+
+test("a saved game remembers the light", async () => {
+  await startGame();
+  await play("take lamp. north. ignite lamp");
+  const contents = SaveGame.saveFileContents();
+  await play("extinguish lamp");
+  const listener = () => contents;
+  page.on("load-saved-game", listener);
+  assert.match((await ask("load")).at(-1), /^A wet cave/);
+  page.off("load-saved-game", listener);
+});
+
+test("the values of the light are checked, and null by default", async () => {
+  const id = await save("location-status", { LocationId: cave.id, label: "other" });
+  assert.equal((await findEntity("location-status", id)).dark, null);
+  await assert.rejects(setCave({ dark: "yes" }), /wrong value of "dark"/);
+  await assert.rejects(
+    save("thing-status", { id: lit, ThingId: lamp.id, label: "lit", light: 1 }),
+    /wrong value of "light"/,
+  );
+  assert.equal((await findEntity("thing-status", lamp.StatusId)).light, null);
+});
+
+test("in Japanese", async () => {
+  await page.invoke("update-story-descriptor", { locale: "japanese" });
+  await startGame();
+  assert.equal((await ask("北")).at(-1), "真っ暗で、何も見えません。");
+  assert.deepEqual(await ask("自分を調べる"), ["暗くて見えません。"]);
+});

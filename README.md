@@ -77,6 +77,7 @@ A story to try is [test.zip](resources/brew/stories/test.zip).
   answers "I don't know what you're talking about.", as with any name which does not exist.
 - If the game does not know a verb, it tells you which one: try another one.
 - `examine` also works with characters, and with the name of the place where you are.
+- In a dark place you can see nothing without a light, and use only what you carry. What you drop there is hard to find again.
 - The picture of a place disappears at your next command, to leave more room for the text. `look` shows it again.
 
 In a Japanese story, see [Playing in Japanese](JAPANESE.md).
@@ -360,6 +361,30 @@ but not if it is open or closed, which is for the descriptions of its own status
   container says so.
 
 The story `test-consequences.zip` has a chest which is unlocked with a key.
+
+## Darkness
+
+A status of a location can be dark, and a status of a thing or of a character can give light. The other statuses inherit it from
+`initial`, unless they say something else. In a dark location without a light:
+
+- The player reads "It is pitch dark. You can't see anything." instead of the description, the things, the characters and the
+  picture. You can write another text for it, for example to mention a sound, or where the exits are.
+- They can use and drop what they carry, but examine nothing. To what is in the location, and to what is elsewhere, the answer is always
+  "It's too dark to see.".
+- The exits work, and so do the verbs used alone.
+- The characters who arrive or leave are not announced. The texts of what happens in the location are read.
+
+For example, a cave is dark, and a lamp has the status `lit`, which gives light. An action "light" changes its status from `initial` to
+`lit`. When the light appears or disappears, the location is described again.
+
+- A lamp lights the location where it is, also if a character who is there carries it. In a container it does so only if its contents
+  are not "Hidden". It must be visible, and so must the character.
+- A character who gives light, such as a firefly, lights the location where it is. If it follows the player, it arrives after them: they
+  read that it is dark, then that it arrives, and then the description.
+- The main character can give light too, for example after drinking a potion.
+- To light a lamp in the dark the player must carry it. Do not let them lose the only one: what is dropped in the dark can be found
+  again only with another light.
+- To make a lamp burn out, use [Time](#time) with the condition "turns in this status".
 
 ## Variables
 

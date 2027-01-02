@@ -1,5 +1,6 @@
 const { Location } = require("../../../../../adb/entities/location");
 const { WordPosition } = require("../../../../../adb/entities/word");
+const { isDarkHere } = require("../../../../../game/darkness");
 const { OneActionExecutor } = require("../../one/base/one-action-executor");
 
 class TwoActionExecutor extends OneActionExecutor {
@@ -26,7 +27,7 @@ class TwoActionExecutor extends OneActionExecutor {
   checkSupplement() {
     if (this.supplement == null) {
       let locationSupplement = Location.findByName(this.sName.getCanonical().text);
-      if (locationSupplement != null && this.subject.LocationId == locationSupplement.id) {
+      if (!isDarkHere() && locationSupplement != null && this.subject.LocationId == locationSupplement.id) {
         throw this.buildResults({ feedback: this.cantDoThat() });
       }
       throw this.buildResults({ feedback: this.noSuchSupplement() });

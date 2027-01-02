@@ -392,6 +392,16 @@ const withContents = (type) => ({
   },
 });
 
+/** Whether a location is dark, or a thing or a character gives light. Null inherits: see light.js */
+const withLight = (type, field) => ({
+  ...type,
+  fields: { ...type.fields, [field]: null },
+  beforeSave(data, row) {
+    if (![undefined, null, true, false].includes(data[field])) throw new Error(`wrong value of "${field}"`);
+    return type.beforeSave?.(data, row) ?? data;
+  },
+});
+
 const createPossibilityType = (kind) => ({
   fields: { possible: false, important: false, feedback: null, negated: false },
   beforeSave: checkNegated(`${kind}-status`, "StatusId"),
@@ -539,7 +549,7 @@ const checkNoConditionOn = (type, { id, name, label, ...row }) =>
 // where the values of the variables can be written, by type
 const TEXT_FIELDS = Object.freeze({
   "thing-status": ["description"],
-  "location-status": ["description"],
+  "location-status": ["description", "darkDescription"],
   "location-x-location": ["feedback"],
   "character-status": ["description", "brief", "presence"],
   ...Object.fromEntries(Object.keys(OWNER_COLUMNS).map((kind) => [`${kind}-status-possibility`, ["feedback"]])),
@@ -674,9 +684,12 @@ const entityTypes = Object.freeze({
   location,
   character,
 
-  "thing-status": withContents(createStatusType("thing", ["description"])),
-  "location-status": withNoImage(createStatusType("location", ["description"], PAGES)),
-  "character-status": createStatusType("character", ["brief", "presence", "reference", "description"], PAGES),
+  "thing-status": withLight(withContents(createStatusType("thing", ["description"])), "light"),
+  "location-status": withLight(withNoImage(createStatusType("location", ["description", "darkDescription"], PAGES)), "dark"),
+  "character-status": withLight(
+    createStatusType("character", ["brief", "presence", "reference", "description"], PAGES),
+    "light",
+  ),
 
   "thing-status-possibility": createPossibilityType("thing"),
   "location-status-possibility": createPossibilityType("location"),

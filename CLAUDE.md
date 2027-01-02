@@ -139,6 +139,14 @@ The statuses inherit from the one labelled `initial` of the same entity: directi
   `LocationId`. For what the player can name use `names.js`: what is visible but not reachable can only be examined.
 - The older stories have no `put`: their first container adds the missing `CONTAINER_WORDS`, with `reservedWords.loadOnly`.
 
+### Darkness
+
+- `LocationStatus.dark`, `ThingStatus.light` and `CharacterStatus.light` are true, false, or null, which inherits from `initial`. Never read
+  them: use `isDarkHere()` or `isDark(location)` of `game/darkness.js`, and `adb/light.js`, which the page shares, for what a status says.
+- What lists or finds what is in a location must ask `isDarkHere()` too, as `findNameable` and `getDescription` do. The reply is `too_dark`, also if
+  what the player named is elsewhere: it must not reveal what is there.
+- `Terminal.hasLightChanged` describes the location again after any command or event which changes the light.
+
 ### Variables and conditions
 
 - `Variable` has `value`: the initial one in the story, and the current one in a game. Its optional `words` are the texts for

@@ -14,6 +14,8 @@ class LocationStatusDefinition extends ADBEntityDefinition {
     columns.description = DataTypes.TEXT;
     // there is no image, also if the initial status has one
     columns.noImage = DataTypes.BOOLEAN;
+    columns.dark = DataTypes.BOOLEAN; // see light.js. Null inherits
+    columns.darkDescription = DataTypes.TEXT; // instead of the description, without a light
 
     return columns;
   }

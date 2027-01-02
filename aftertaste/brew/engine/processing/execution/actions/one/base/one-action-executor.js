@@ -6,6 +6,7 @@ const { ucFirst } = require("../../../../../utils/utils");
 const { WordEntityType, WordPosition } = require("../../../../../adb/entities/word");
 const { Character } = require("../../../../../adb/entities/character");
 const { Variable } = require("../../../../../adb/entities/variable");
+const { isDarkHere } = require("../../../../../game/darkness");
 const conversation = require("../../../../parsing/conversation");
 const { askWhichOne, findCandidates, getReplyName } = require("../../../../parsing/names");
 
@@ -87,7 +88,7 @@ class OneActionExecutor extends ZeroActionExecutor {
   checkComplement() {
     if (this.complement == null) {
       let locationComplement = Location.findByName(this.cName.getCanonical().text);
-      if (locationComplement != null && this.subject.LocationId == locationComplement.id) {
+      if (!isDarkHere() && locationComplement != null && this.subject.LocationId == locationComplement.id) {
         throw this.buildResults({ feedback: this.cantDoThat() });
       }
       throw this.buildResults({ feedback: this.noSuchComplement() });
@@ -141,8 +142,9 @@ class OneActionExecutor extends ZeroActionExecutor {
     return this.noSuchEntity(this.cName);
   }
 
-  /** What a name means is not here */
+  /** What a name means is not here. In the dark, the player cannot know if it is */
   noSuchEntity(name) {
+    if (isDarkHere()) return i18n.__("too_dark");
     const canonicalText = name.getCanonical().text;
     switch (name.entityType) {
       case "character":

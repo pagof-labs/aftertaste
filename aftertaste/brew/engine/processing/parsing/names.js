@@ -14,6 +14,7 @@ const { Thing } = require("../../adb/entities/thing");
 const { Word, WordEntityType, WordPosition, WordType } = require("../../adb/entities/word");
 const { KINDS, hasKind } = require("../../adb/word-kinds");
 const { Variable } = require("../../adb/entities/variable");
+const { isDarkHere } = require("../../game/darkness");
 const knowledge = require("./knowledge");
 
 /** The quantity of a name which means all that there is */
@@ -113,17 +114,21 @@ function withContents(thing, place = {}) {
  * The entities which the main character can name, in the order in which they are looked for
  * @returns {Array<{ entity: Object, isInInventory: boolean, isCarried: boolean, isReachable: boolean }>} isInInventory is true
  *   only for what is directly in the inventory, and isCarried also for what is in a carried container. What is not
- *   reachable, as in a glass case, can only be examined
+ *   reachable, as in a glass case, can only be examined. In the dark, only what is carried
  */
 function findNameable(subject) {
-  const inLocation = Thing.findAllByWhere({ LocationId: subject.LocationId, visible: true });
   const inInventory = Thing.findAllByWhere({ LocationId: subject.getInventory().id, visible: true });
+  const carried = [
+    ...createAmounts(subject.InventoryId, { isInInventory: true, isCarried: true }),
+    ...inInventory.flatMap((entity) => withContents(entity, { isInInventory: true, isCarried: true })),
+  ];
+  if (isDarkHere()) return carried;
+  const inLocation = Thing.findAllByWhere({ LocationId: subject.LocationId, visible: true });
   const characters = Character.findAllByWhere({ LocationId: subject.LocationId, visible: true });
   return [
     ...createAmounts(subject.LocationId),
     ...inLocation.flatMap((entity) => withContents(entity)),
-    ...createAmounts(subject.InventoryId, { isInInventory: true, isCarried: true }),
-    ...inInventory.flatMap((entity) => withContents(entity, { isInInventory: true, isCarried: true })),
+    ...carried,
     ...characters.map((entity) => createNameable(entity)),
   ];
 }
@@ -192,7 +197,8 @@ function findCandidates(name, subject, position, container = null) {
       return Boolean(locationId) && isInside(locationId, container, things);
     },
   );
-  const location = container ? null : subject.getLocation();
+  // the place too has no name in the dark
+  const location = container || isDarkHere() ? null : subject.getLocation();
   if (name.chosen) {
     if (location && isSame(name.chosen, location)) return [createNameable(location)];
   }

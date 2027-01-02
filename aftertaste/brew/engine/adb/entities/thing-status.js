@@ -12,6 +12,7 @@ class ThingStatusDefinition extends ADBEntityDefinition {
     columns.label = DataTypes.TEXT;
     columns.description = DataTypes.TEXT;
     columns.contents = DataTypes.STRING; // of a container: see ACCESS in containers.js. Null inherits
+    columns.light = DataTypes.BOOLEAN; // whether it gives light: see light.js. Null inherits
 
     return columns;
   }

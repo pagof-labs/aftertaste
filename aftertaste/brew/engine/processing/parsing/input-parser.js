@@ -17,6 +17,7 @@ const { PutAllExecutor, TakeAllFromExecutor } = require("../execution/actions/tw
 const { StepsExecutor } = require("../execution/base/steps-executor");
 const executorFactory = require("../execution/base/executor-factory");
 const { MessageExecutor } = require("../execution/base/message-executor");
+const { isDarkHere } = require("../../game/darkness");
 const story = require("../../game/story");
 const { splitCommands } = require("./command-line");
 const conversation = require("./conversation");
@@ -286,7 +287,8 @@ module.exports = class InputParser {
   static parse(terminal, str) {
     conversation.isAnswer = false;
     const subject = story.getMainCharacter();
-    knowledge.see([subject.getLocation(), ...findNameable(subject).map(({ entity }) => entity)]);
+    const seen = findNameable(subject).map(({ entity }) => entity);
+    knowledge.see(isDarkHere() ? seen : [subject.getLocation(), ...seen]);
 
     if (isSpecial("again", str)) {
       return conversation.lastExecutor ?? new MessageExecutor(terminal, "nothing_to_repeat");

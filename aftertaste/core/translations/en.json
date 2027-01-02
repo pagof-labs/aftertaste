@@ -12,6 +12,8 @@
     "cant_see_on": "You can't see any {0} on the {1}.",
     "choose_file": "choose the file",
     "continue": "continue",
+    "dark_location": "It is pitch dark. You can't see anything.",
+    "too_dark": "It's too dark to see.",
     "done_0": "Done.",
     "done_1": "You {0} {1}.",
     "done_2": "You {0} {1} {2} {3}.",

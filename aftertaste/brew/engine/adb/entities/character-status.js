@@ -16,6 +16,7 @@ class CharacterStatusDefinition extends ADBEntityDefinition {
     columns.presence = DataTypes.TEXT;
     columns.reference = DataTypes.TEXT;
     columns.description = DataTypes.TEXT;
+    columns.light = DataTypes.BOOLEAN; // whether it gives light: see light.js. Null inherits
 
     return columns;
   }

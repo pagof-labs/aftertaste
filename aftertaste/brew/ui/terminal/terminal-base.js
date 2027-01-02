@@ -9,6 +9,7 @@ const {
   saveTranscript,
 } = require("../../../core/ui/controller");
 const { gamePrints, gameWaits, hasPauses } = require("../../../core/ui/game-watch");
+const { isDark } = require("../../engine/game/darkness");
 const story = require("../../engine/game/story");
 const { fillValues } = require("../../engine/game/story-texts");
 const knowledge = require("../../engine/processing/parsing/knowledge");
@@ -130,6 +131,7 @@ module.exports = class TerminalBase {
   isImageOld = false;
   async printLocationImage(location) {
     this.isImageOld = false;
+    if (isDark(location)) return this.removeTopImage();
     const status = location.getStatus();
     let imgFile = await this.getLocationStatusImage(location.name, status.label);
     const initial = status.noImage ? null : status.getInitialStatus();

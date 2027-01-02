@@ -40,6 +40,8 @@ const {
   timedConsequences,
   zeroActionConsequences,
 } = require("./entities/zero-action-consequences");
+const { getDarkDescription } = require("./light");
+const { isDark } = require("../game/darkness");
 const story = require("../game/story");
 const { i18n } = require("../../../core/i18n");
 const { mainLog } = require("../utils/log");
@@ -111,8 +113,11 @@ Character.findAllByLocation = (location, visible = null, takeable = null) => {
   return Character.findAllByPredicate(predicate);
 };
 
+/** What the player reads in a location. In the dark, nothing says what is there */
 Location.prototype.getDescription = function () {
-  let builder = this.getStatus().description;
+  const status = this.getStatus();
+  if (isDark(this)) return getDarkDescription(status, status.getInitialStatus()) ?? i18n.__("dark_location");
+  let builder = status.description;
   let charactersHere = Character.findAllByLocation(this, true);
   if (charactersHere.length > 0) {
     for (let character of charactersHere) {

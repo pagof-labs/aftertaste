@@ -2,11 +2,18 @@ const { i18n } = require("../../../../../../core/i18n");
 const { Thing } = require("../../../../adb/entities/thing");
 const { Variable } = require("../../../../adb/entities/variable");
 const { describeAmount } = require("../../../../adb/amounts");
+const { isDarkHere } = require("../../../../game/darkness");
 const { OneActionDo } = require("./base/one-action-do");
 
 class OneActionExamine extends OneActionDo {
   constructor(terminal, wordMap, toBeConfirmed) {
     super(terminal, wordMap, toBeConfirmed);
+  }
+
+  /** In the dark nothing can be examined, also what is carried */
+  executePreamble() {
+    if (isDarkHere()) throw this.buildResults({ feedback: i18n.__("too_dark") });
+    super.executePreamble();
   }
 
   executeMain() {

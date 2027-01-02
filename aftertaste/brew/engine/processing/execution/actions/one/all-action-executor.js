@@ -1,6 +1,7 @@
 const { i18n } = require("../../../../../../core/i18n");
 const { findAmountsIn, getAmount } = require("../../../../adb/amounts");
 const { Thing } = require("../../../../adb/entities/thing");
+const { isDarkHere } = require("../../../../game/darkness");
 const story = require("../../../../game/story");
 const { ALL, createNameOf } = require("../../../parsing/names");
 const { StepsExecutor } = require("../../base/steps-executor");
@@ -29,7 +30,9 @@ class AllActionExecutor extends StepsExecutor {
   async execute() {
     const { executorClass, field, nothing } = VERBS[this.verb.getCanonical().text];
     const subject = story.getMainCharacter();
-    const fromId = field === "takeable" ? subject.LocationId : subject.InventoryId;
+    const isTaking = field === "takeable";
+    if (isTaking && isDarkHere()) return this.buildResults({ feedback: i18n.__("too_dark") });
+    const fromId = isTaking ? subject.LocationId : subject.InventoryId;
     const results = await this.moveAll({ executorClass, field, fromId });
     return results ?? this.buildResults({ feedback: i18n.__(nothing) });
   }

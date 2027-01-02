@@ -9,6 +9,7 @@ const {
   storyAnswers,
   transitionStarts,
 } = require("../../core/ui/game-watch");
+const { isDarkHere } = require("../engine/game/darkness");
 const story = require("../engine/game/story");
 const { fillValues, fillStableValues } = require("../engine/game/story-texts");
 const { ExecutionResults } = require("../engine/processing/execution/base/executor");
@@ -31,6 +32,7 @@ class Terminal extends TerminalBase {
   // without the turns and the random numbers, which must not make the game print it again
   lastLocationDescription;
   lastLocationId;
+  wasDark = false; // at the last description
   inLoading = false;
   currentLoadingFrame = 0;
   inGame = false;
@@ -262,6 +264,7 @@ class Terminal extends TerminalBase {
     await this.printLocationImage(location);
     this.lastLocationDescription = fillStableValues(location.getDescription());
     this.lastLocationId = location.id;
+    this.wasDark = isDarkHere();
     const description = fillValues(location.getDescription());
     await this.primary(description);
     knowledge.read(description);
@@ -344,6 +347,11 @@ class Terminal extends TerminalBase {
     }
   }
 
+  /** Whether a light has appeared or disappeared since the last description, e.g. because a lamp was lit */
+  hasLightChanged() {
+    return this.lastLocationId != null && this.wasDark !== isDarkHere();
+  }
+
   /** Describes the location again if it is another one, or if it has changed. Returns whether it did */
   async showChangedLocation() {
     const location = story.getMainCharacter().getLocation();
@@ -370,7 +378,7 @@ class Terminal extends TerminalBase {
       if (results.openInput) this.finishCommand(results);
       for (const step of results.steps ?? [results]) await this.printResults(step);
 
-      let lastLineSkipped = Boolean(results.refresh) && (await this.showChangedLocation());
+      let lastLineSkipped = Boolean(results.refresh || this.hasLightChanged()) && (await this.showChangedLocation());
 
       // the time passes now, so that who leaves or arrives does it after the description. Not after the end of the story
       if (results.snapshot && !this.findFinale(results)) results.events = passTurn(results.snapshot);
@@ -379,7 +387,7 @@ class Terminal extends TerminalBase {
         await this.printEvents(events);
         lastLineSkipped = false;
       }
-      if (events?.refresh && (await this.showChangedLocation())) lastLineSkipped = true;
+      if ((events?.refresh || this.hasLightChanged()) && (await this.showChangedLocation())) lastLineSkipped = true;
 
       // also before the pages of a transition or of a finale
       await this.removeOldImage();
