@@ -91,6 +91,12 @@ const changeEntity = (index, data) => {
 };
 const addOnLocation = () =>
   onChange([...conditions, { type: "location-status", LocationId: null, operator: "is", StatusId: null }]);
+// Two types of condition, which are chosen in the same list: no operator is in both
+const LIGHT_GROUPS = { light: "Where the main character is", "light-need": "Where this is, with or without a light" };
+const changeLight = (index, operator) => {
+  const type = Object.keys(LIGHT_GROUPS).find((name) => Object.hasOwn(conditionTypes[name].operators, operator));
+  update(index, { type, operator });
+};
 const addOnLight = () => onChange([...conditions, { type: "light", operator: "is-dark" }]);
 const addOnGiven = () => onChange([...conditions, { type: "given", operator: ">=", value: null }]);
 const addOnThing = () => onChange([...conditions, { type: "thing", ThingId: null, operator: "in", LocationId: null }]);
@@ -117,19 +123,23 @@ const addOnCharacter = () =>
           StatusId={condition.StatusId}
           {getStatusesOf}
           onChange={(data) => changeEntity(index, data)} />
-      {:else if condition.type === "light"}
+      {:else if Object.hasOwn(LIGHT_GROUPS, condition.type)}
         <div class="col-11">
           <div class="form-floating mb-2">
             <select
               id="{id}-{index}-light"
               class="form-select"
               value={condition.operator}
-              onchange={({ currentTarget }) => update(index, { operator: currentTarget.value })}>
-              {#each Object.entries(conditionTypes.light.operators) as [operator, name] (operator)}
-                <option value={operator}>{name}</option>
+              onchange={({ currentTarget }) => changeLight(index, currentTarget.value)}>
+              {#each Object.entries(LIGHT_GROUPS) as [type, label] (type)}
+                <optgroup {label}>
+                  {#each Object.entries(conditionTypes[type].operators) as [operator, name] (operator)}
+                    <option value={operator}>{name}</option>
+                  {/each}
+                </optgroup>
               {/each}
             </select>
-            <label for="{id}-{index}-light">Where the main character is</label>
+            <label for="{id}-{index}-light">Light</label>
           </div>
         </div>
       {:else}

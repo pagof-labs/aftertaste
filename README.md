@@ -372,7 +372,8 @@ lights the place where it is if "Gives light" is "Yes". The other statuses inher
 - They can use and drop what they carry, but examine nothing. To what is in the location, and to what is elsewhere, the answer is always
   "It's too dark to see.".
 - The exits work, and so do the verbs used alone.
-- The characters who arrive or leave are not announced. The texts of what happens in the location are read.
+- The characters who arrive or leave are not announced. Who arrives is, if there is a light at the end of the turn, for example because
+  they turn it on. The texts of what happens in the location are read.
 
 For example, a cave is dark, and a lamp has the status `lit`, which gives light. An action "light" changes its status from `initial` to
 `lit`. When the light appears or disappears, the location is described again.
@@ -394,6 +395,19 @@ the player some turns to find a light:
 | each turn  | it is dark    | adds 1 to `fear`, with the text "Something is breathing near you." |
 | as soon as | `fear` ≥ 3    | the finale                                                         |
 | as soon as | it is lit     | sets `fear` to 0                                                   |
+
+"It is dark" is false when there is a light. To decide if a light is needed, whatever lights are there, use the condition "its location
+needs a light". It checks the "Light" of the location where the thing or the character with the consequence is, and not where the hero
+is. For example, write these in the status `initial` of a guard who walks around, and has another status `torch on` which gives light:
+
+| When       | Only if                            | What happens                              |
+| ---------- | ---------------------------------- | ----------------------------------------- |
+| as soon as | its location needs a light         | this changes from `initial` to `torch on` |
+| as soon as | its location does not need a light | this changes from `torch on` to `initial` |
+
+With "it is dark" and "it is lit" the torch would go on and off, because it makes the place lit itself. "As soon as" ignores
+the conditions which are already true when the story starts: if the guard starts in a dark location, make `initial` the status which gives
+light, and add `torch off` for the other places.
 
 The turn in which the player enters counts, also if a character who gives light arrives in the same turn.
 
@@ -513,8 +527,8 @@ example, `read map` can work only if the lamp is `lit`. "Add condition on a loca
 where the hero is, use the variable `location`. What counts is the current status, wherever the thing, the character or the
 location is.
 
-"Add condition on the light" checks if it is dark or lit where the hero is, wherever the thing or the character with the consequence is:
-see [Darkness](#darkness).
+"Add condition on the light" checks if it is dark or lit where the hero is, or if the location of what has the consequence needs a light:
+see [Darkness](#darkness). The location of a thing is also where its container, or who carries it, is.
 
 A status which inherits a consequence does not change its conditions: in the status `initial` of the lamp, the condition "lamp is
 initial" is false when the lamp is `lit`.

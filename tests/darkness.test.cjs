@@ -18,7 +18,7 @@ const { Thing } = require("../aftertaste/brew/engine/adb/entities/thing");
 const { ThingStatus } = require("../aftertaste/brew/engine/adb/entities/thing-status");
 const { Variable } = require("../aftertaste/brew/engine/adb/entities/variable");
 const { Word } = require("../aftertaste/brew/engine/adb/entities/word");
-const { isDarkHere } = require("../aftertaste/brew/engine/game/darkness");
+const { isDarkHere, isLightNeededBy } = require("../aftertaste/brew/engine/game/darkness");
 const SaveGame = require("../aftertaste/brew/engine/game/savegames/save-game");
 const story = require("../aftertaste/brew/engine/game/story");
 
@@ -337,6 +337,116 @@ test("an action can need the light, or the dark", async () => {
   assert.equal((await ask("pray")).at(-1), "A voice answers.");
   await play("ignite lamp");
   assert.equal((await ask("pray")).at(-1), "Nobody answers.");
+});
+
+const need = (operator) => [{ type: "light-need", operator }];
+
+test("who turns on a light only where it is needed keeps it on, also far from the player", async () => {
+  const guard = await addCharacter("guard", hero.LocationId);
+  const { StatusId } = guard;
+  const shining = await save("character-status", { CharacterId: guard.id, label: "shining", light: true });
+  const add = (data) => save("time-character-on-character", { StatusId, BeforeStatusId: StatusId, ...data });
+  await add({ moment: "change", AfterStatusId: shining, conditions: need("needed") });
+  await add({
+    moment: "change",
+    BeforeStatusId: shining,
+    AfterStatusId: StatusId,
+    conditions: need("not-needed"),
+    afterText: "The guard turns off the torch.",
+  });
+  // it goes to the cave, stays there for some turns and comes back
+  for (const [turn, ToLocationId] of [
+    [2, cave.id],
+    [5, hero.LocationId],
+  ]) {
+    await add({ moment: "turn", ToLocationId, conditions: [{ type: "turns", operator: "=", value: turn }] });
+  }
+  await playStory();
+  const other = Character.findByName("guard");
+  const printed = [];
+  for (const expected of [StatusId, shining, shining, shining, StatusId, StatusId]) {
+    printed.push(...(await ask("wait")));
+    assert.equal(other.StatusId, expected, `turn ${story.turns}`);
+  }
+  assert.equal(printed.filter((text) => text === "The guard turns off the torch.").length, 1);
+});
+
+test("who arrives in the dark and then turns on a light is announced, before the description", async () => {
+  const guard = await addCharacter("guard", hero.LocationId, { presence: "a guard" });
+  const { StatusId } = guard;
+  const shining = await save("character-status", { CharacterId: guard.id, label: "shining", light: true });
+  await follow(guard);
+  await save("time-character-on-character", {
+    moment: "change",
+    StatusId,
+    BeforeStatusId: StatusId,
+    AfterStatusId: shining,
+    conditions: need("needed"),
+    afterText: "The guard lights a torch.",
+  });
+  await playStory();
+  const printed = await ask("north");
+  assert.deepEqual(printed.slice(0, 4), ["You go north.", DARK, "A guard arrives.", "The guard lights a torch."]);
+  assert.match(printed[4], /^A wet cave\.\nA guard is here\./);
+  assert.equal(printed.length, 5);
+});
+
+test("the location of what has the consequence can need a light, wherever it is", async () => {
+  const box = await addThing("box", cave.id, { container: "in" }, { contents: "hidden" });
+  const guard = await addCharacter("guard", cave.id);
+  await playStory();
+  const light = thing("lamp");
+  const { id: startId } = Location.findByName("start");
+  const isNeededIn = (LocationId) => {
+    light.update({ LocationId });
+    return isLightNeededBy(light);
+  };
+  assert.equal(isNeededIn(startId), false);
+  assert.equal(isNeededIn(cave.id), true);
+  // the lights do not count
+  light.update({ StatusId: lit });
+  assert.equal(isNeededIn(cave.id), true);
+  assert.equal(isNeededIn(guard.InventoryId), true);
+  assert.equal(isNeededIn(hero.InventoryId), false);
+  // also in something closed, which someone carries
+  const container = Thing.findById(box.id);
+  assert.equal(isNeededIn(container.ContentsId), true);
+  container.update({ LocationId: hero.InventoryId });
+  assert.equal(isNeededIn(container.ContentsId), false);
+  assert.equal(isLightNeededBy(Character.findById(guard.id)), true);
+  assert.equal(isLightNeededBy(Location.findByName("cave")), true);
+  // another status of the location
+  Location.findByName("cave").getStatus().update({ dark: false });
+  assert.equal(isNeededIn(guard.InventoryId), false);
+  // nowhere
+  assert.equal(isNeededIn(null), undefined);
+});
+
+test("an action can depend on whether its location needs a light", async () => {
+  const ActionId = await save("word", { text: "rub", type: "_1_action" });
+  const pray = await save("word", { text: "pray", type: "_0_action" });
+  for (const [operator, afterText] of [
+    ["needed", "It trembles."],
+    ["not-needed", "It is still."],
+  ]) {
+    const conditions = need(operator);
+    const onLamp = { ActionId, ComplementStatusId: lit, BeforeStatusId: lit, AfterStatusId: lit };
+    await save("thing-on-thing", { ...onLamp, afterText, conditions });
+  }
+  const { StatusId } = cave;
+  const onCave = { ActionId: pray, StatusId, BeforeStatusId: StatusId, AfterStatusId: StatusId };
+  await save("zero-location-on-location", { ...onCave, afterText: "Echo.", conditions: need("needed") });
+  await assert.rejects(
+    save("zero-location-on-location", { ...onCave, conditions: need("is-dark") }),
+    /wrong conditions/,
+  );
+  await playStory();
+  await play("take lamp. ignite lamp");
+  assert.ok((await ask("rub lamp")).includes("It is still."));
+  await play("north");
+  assert.equal(isDarkHere(), false);
+  assert.ok((await ask("rub lamp")).includes("It trembles."));
+  assert.ok((await ask("pray")).includes("Echo."));
 });
 
 /** The dark frightens the main character, until the finale */

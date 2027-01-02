@@ -9,7 +9,8 @@ const { isNumberValid, parseRandom, readNumber } = require("../utils/random-numb
  * a plain object: `{ type: "variable", VariableId, operator, value }`, or `{ type: "thing", ThingId, operator, LocationId }` for
  * where a thing is, and the same with "character" and CharacterId. `{ type: "thing-status", ThingId, operator, StatusId }` is on the
  * current status of a thing, and the same with "character-status" and "location-status": the status is never another one for who
- * inherits the consequence. `{ type: "light", operator }` is on whether the main character can see: see light.js. `{ type: "turns", operator, value }`, the same with "chance", and `{ type: "location", operator, LocationId }`, where the main character
+ * inherits the consequence. `{ type: "light", operator }` is on whether the main character can see: see light.js.
+ * `{ type: "light-need", operator }` is on whether the location where the owner of the consequence is needs a light, also if there is one. `{ type: "turns", operator, value }`, the same with "chance", and `{ type: "location", operator, LocationId }`, where the main character
  * is, are on the automatic variables: see variable-names.js. `{ type: "random", random, operator, value }` is on a new random
  * number, such as "random(1, 6)". Each `value`, also of a change, can be a random number too: see random-numbers.js. The lists are shared by the steps of undo: replace them, never change them.
  *
@@ -25,7 +26,8 @@ const { isNumberValid, parseRandom, readNumber } = require("../utils/random-numb
  * - `test(condition, game)`: whether it is true. `game.getValue(variableId)` returns undefined if there is no such variable, and
  *   so do `game.isThingIn(thingId, locationId)` and `game.isCharacterIn(characterId, locationId)` if there is no such entity, and
  *   `game.getStatusId(type, id)`. The others are `game.getTurns()`,
- *   `game.getChance()`, `game.getLocationId()`, `game.getGiven()`, `game.getStatusTurns()` and `game.isDark()`
+ *   `game.getChance()`, `game.getLocationId()`, `game.getGiven()`, `game.getStatusTurns()`, `game.isDark()`
+ *   and `game.isLightNeeded()`, which is undefined if the owner of the consequence is nowhere
  * - `describe(condition)`: for the builder, a list of texts and of entities: `{ type, id }`, shown with their names,
  *   or `{ type: "automatic", name }`
  *
@@ -140,6 +142,17 @@ const conditionTypes = Object.freeze({
     hasValue: false,
     test: ({ operator }, { isDark }) => isDark() === (operator === "is-dark"),
     describe: ({ operator }) => [conditionTypes.light.operators[operator]],
+  },
+  // where what has the consequence is. It ignores the lights, so that who turns on a lamp does not make it false
+  "light-need": {
+    relations: [],
+    operators: { needed: "its location needs a light", "not-needed": "its location does not need a light" },
+    hasValue: false,
+    test({ operator }, { isLightNeeded }) {
+      const isNeeded = isLightNeeded();
+      return isNeeded !== undefined && isNeeded === (operator === "needed");
+    },
+    describe: ({ operator }) => [conditionTypes["light-need"].operators[operator]],
   },
   // the location can also be an inventory or the contents of a thing
   thing: {

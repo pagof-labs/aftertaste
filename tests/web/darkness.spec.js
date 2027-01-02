@@ -92,7 +92,7 @@ test("a consequence has a condition on the light", async ({ builder }, testInfo)
   await field(actions, "Action").selectOption({ label: "push" });
   await field(actions, "Target").selectOption({ label: "this" });
   await actions.getByRole("button", { name: "Add condition on the light", exact: true }).click();
-  const select = actions.getByRole("group", { name: "only if 1" }).getByLabel("Where the main character is");
+  const select = actions.getByRole("group", { name: "only if 1" }).getByLabel("Light");
   await expect(chosen(select)).toHaveText("it is dark");
   await select.selectOption("it is lit");
   await actions.getByRole("button", { name: "Done", exact: true }).click();
@@ -101,4 +101,27 @@ test("a consequence has a condition on the light", async ({ builder }, testInfo)
 
   await builder.reopen("goblin", testInfo, "character");
   await expect((await builder.openStatus("initial", "Consequences")).getByText("if it is lit")).toBeVisible();
+});
+
+test("a consequence has a condition on the light which its location needs", async ({ builder }, testInfo) => {
+  await builder.start("test-consequences.zip");
+  await builder.openFolders();
+  await builder.edit("goblin", "character");
+  const actions = await builder.openStatus("initial", "Consequences");
+  await actions.getByRole("button", { name: "Add Consequence", exact: true }).click();
+  await field(actions, "Action").selectOption({ label: "push" });
+  await field(actions, "Target").selectOption({ label: "this" });
+  await actions.getByRole("button", { name: "Add condition on the light", exact: true }).click();
+  const select = actions.getByRole("group", { name: "only if 1" }).getByLabel("Light");
+  await select.selectOption("its location needs a light");
+  // the other type of condition, and back
+  await select.selectOption("it is lit");
+  await select.selectOption("its location does not need a light");
+  await expect(chosen(select)).toHaveText("its location does not need a light");
+  await actions.getByRole("button", { name: "Done", exact: true }).click();
+  await builder.save();
+
+  await builder.reopen("goblin", testInfo, "character");
+  const saved = await builder.openStatus("initial", "Consequences");
+  await expect(saved.getByText("if its location does not need a light")).toBeVisible();
 });

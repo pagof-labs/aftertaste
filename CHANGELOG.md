@@ -6,6 +6,14 @@ are summarized.
 
 ## [Unreleased]
 
+### Added
+
+- Builder: a condition on whether the location of a thing or character needs a light, e.g. for guards with torches.
+
+### Fixed
+
+- Game: who arrives in the dark and turns on a light in the same turn is announced, before the description.
+
 ## [2.11.0] - 2027-01-02
 
 ### Added

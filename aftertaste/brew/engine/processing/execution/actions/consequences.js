@@ -9,7 +9,7 @@ const { DEFAULT_VERB } = require("../../../adb/exits");
 const { retargetThis } = require("../../../adb/inheritance");
 const { findNextLocation } = require("../../../adb/movement");
 const { conditionTypes, variableOperations } = require("../../../adb/rule-types");
-const { isDarkHere } = require("../../../game/darkness");
+const { isDarkHere, isLightNeededBy } = require("../../../game/darkness");
 const story = require("../../../game/story");
 const { mainLog, LogLevel } = require("../../../utils/log");
 const { chooseIndex, readNumber } = require("../../../utils/random-numbers");
@@ -158,17 +158,23 @@ const game = {
   getStatusId: (type, id) => WITH_STATUS[type].findById(id)?.StatusId,
 };
 
+/** What has a consequence in its statuses: a thing, a location or a character */
+function getOwner(action) {
+  const status = action.getComplementStatus ? action.getComplementStatus() : action.getStatus();
+  return status.getThing?.() ?? status.getLocation?.() ?? status.getCharacter?.();
+}
+
 /**
  * Whether all the conditions of a consequence are true now
  * @param {Object} action
- * @param {{ given?: number, owner?: Object }} [context] - How much of a variable is received, and what has the consequence in its
- *   current status: for the conditions which only some types can have
+ * @param {number} [given] - How much of a variable is received, if the consequence is about this
  */
-const areConditionsTrue = (action, { given = 0, owner = null } = {}) => {
+const areConditionsTrue = (action, given = 0) => {
   const context = {
     ...game,
     getGiven: () => given,
-    getStatusTurns: () => story.turns - (owner?.statusTurn ?? 0),
+    getStatusTurns: () => story.turns - (getOwner(action).statusTurn ?? 0),
+    isLightNeeded: () => isLightNeededBy(getOwner(action)),
   };
   return (action.conditions ?? []).every((condition) => conditionTypes[condition.type].test(condition, context));
 };
@@ -191,7 +197,7 @@ exports.planConsequences = (consequences, given = 0) => {
 
   for (const { target, getEntity, isReady } of TARGETS) {
     allowed[target] = consequences[target].filter((action) => {
-      const isTrue = areConditionsTrue(action, { given });
+      const isTrue = areConditionsTrue(action, given);
       if (isReady(action, getEntity(action))) {
         if (isTrue) {
           isPossible = true;

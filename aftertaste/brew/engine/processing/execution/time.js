@@ -55,10 +55,26 @@ function findTrue(moment) {
   return findOwners()
     .filter((owner) => !(owner instanceof Location) || owner === location)
     .flatMap((owner) => findActive(owner, moment))
-    .filter(({ row, owner }) => areConditionsTrue(row, { owner }));
+    .filter(({ row }) => areConditionsTrue(row));
 }
 
 const getKeys = (active) => new Set(active.map(({ key }) => key));
+
+/**
+ * The text of a character who arrives in the dark. It is read only if there is a light at the end of the turn, for example because
+ * the character turns it on as soon as it arrives
+ */
+class HiddenArrival {
+  constructor(character, text) {
+    this.character = character;
+    this.text = text;
+  }
+
+  getTexts() {
+    const { visible, LocationId } = this.character;
+    return visible && LocationId === story.getMainCharacter().LocationId && !isDarkHere() ? [this.text] : [];
+  }
+}
 
 /** Applies some consequences together. Their conditions have been checked before, so none of them changes those of the others */
 function applyActive(active) {
@@ -83,7 +99,7 @@ function applyActive(active) {
 
   /**
    * What the player reads. A character who leaves or arrives is announced also if the author wrote no text, but not in the dark,
-   * unless it takes away the light, or brings it
+   * unless it takes away the light, or there is one at the end of the turn
    */
   const observe = (row, target) => {
     const wasSeen = isSeen(row, target);
@@ -98,9 +114,9 @@ function applyActive(active) {
       if (isOther && target.LocationId !== origin) {
         if (wasHere) return wasDark ? { isSeen: isNowSeen, texts: [] } : { isSeen: true, texts: [leavingText] };
         if (target.visible && target.LocationId === hero.LocationId) {
-          if (isDarkHere()) return { isSeen: isNowSeen, texts: [] };
           // introduced as in the description of a location: the player may have never met it
           const arrivalText = row.arrivalText ?? i18n.__("character_arrives", target.getPresence());
+          if (isDarkHere()) return { isSeen: isNowSeen, texts: [new HiddenArrival(target, arrivalText)] };
           return { isSeen: true, texts: [arrivalText] };
         }
       }
@@ -165,5 +181,6 @@ exports.passTurn = (snapshot) => {
   }
 
   if (!hasHappened) return null;
+  results.texts = results.texts.flatMap((text) => (text instanceof HiddenArrival ? text.getTexts() : [text]));
   return { ...results, refresh: hero.getLocation() !== location || location.StatusId !== statusId };
 };
