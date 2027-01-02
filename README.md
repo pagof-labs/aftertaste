@@ -664,7 +664,7 @@ its file. A `restart` or a `quit` in a script needs no confirmation.
 
 The words shared by all the stories, such as the commands and the directions, are in
 [resources/brew/reserved.json](resources/brew/reserved.json). To change them you need a copy of the source code: choose
-"Aftertaste builder" > "Reserved words", and save over that file. Each new story gets its own copy of these words, so the
+"Builder" > "Reserved words", and save over that file. Each new story gets its own copy of these words, so the
 stories already saved do not change.
 
 ## Publishing a story

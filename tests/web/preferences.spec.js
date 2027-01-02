@@ -16,7 +16,7 @@ const preference = (builder, description) =>
   preferences(builder).locator(".preference-item").filter({ hasText: description }).getByRole("checkbox");
 
 async function openPreferences(builder) {
-  await builder.menu("Aftertaste builder", "Preferences");
+  await builder.menu("Builder", "Preferences");
   // the preferences are loaded again at the end of the transition: what is clicked before it is lost
   await expect(preferences(builder)).toHaveClass(/\bshow\b/);
   await expect(preferences(builder)).not.toHaveClass(/\bshowing\b/);

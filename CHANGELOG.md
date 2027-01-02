@@ -14,6 +14,10 @@ are summarized.
 - Builder: the lists of things, also in the forms, include the amounts which can be taken, such as coins.
 - Builder: "Download web bundle", "Play" and "Debug" are also next to "Edit", in the header of the story.
 
+### Changed
+
+- Builder: a new logo, and the menu "Aftertaste builder" is now called "Builder".
+
 ### Fixed
 
 - Game: the lists say "an amulet" instead of "a amulet".

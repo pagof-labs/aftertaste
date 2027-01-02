@@ -17,7 +17,7 @@ const panel = (builder) => builder.page.locator("#reservedWordsModalCanvas");
 const saveButton = (builder) => panel(builder).getByRole("button", { name: "Save", exact: true });
 
 async function openPanel(builder) {
-  await builder.menu("Aftertaste builder", "Reserved words");
+  await builder.menu("Builder", "Reserved words");
   await expect(panel(builder)).toHaveClass(/\bshow\b/);
   await expect(panel(builder)).not.toHaveClass(/\bshowing\b/);
 }
@@ -98,7 +98,7 @@ test("words are added, renamed and deleted, and new stories have them", async ({
 
   await panel(builder).getByRole("button", { name: "Close" }).click();
   await expect(panel(builder)).toBeHidden();
-  await builder.menu("Aftertaste builder", "Preferences");
+  await builder.menu("Builder", "Preferences");
   const preferences = builder.page.locator("#preferencesModalCanvas");
   await expect(preferences).not.toHaveClass(/\bshowing\b/);
   await preferences.locator(".preference-item").filter({ hasText: "reserved words" }).getByRole("checkbox").check();

@@ -123,7 +123,7 @@ const goToGameClick = () => {
 <nav class="navbar navbar-expand-lg bg-body-tertiary justify-content-between">
   <div class="container-fluid">
     <button type="button" class="btn p-0 border-0" title="Go to the game" aria-label="Go to the game" onclick={goToGameClick}>
-      <img src="web/builder/images/aftertaste-logo.png" alt="" class="navbar-brand-img" width="48" height="48">
+      <img src="web/builder/images/aftertaste-logo.png" alt="" class="navbar-brand-img" width="144" height="48">
     </button>
     <button
       class="navbar-toggler"
@@ -140,11 +140,11 @@ const goToGameClick = () => {
       <ul class="navbar-nav">
         <li class="nav-item dropdown">
           <button
-            class="nav-link dropdown-toggle text-white fw-bold"
+            class="nav-link dropdown-toggle"
             data-bs-toggle="dropdown"
             aria-expanded="false"
           >
-            Aftertaste builder
+            Builder
           </button>
           <ul class="dropdown-menu">
             <li>

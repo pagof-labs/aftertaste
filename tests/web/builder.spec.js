@@ -22,7 +22,7 @@ test("the version is always visible at the bottom left", async ({ builder, page 
 
 test("the about panel has the changelog, collapsed", async ({ builder, page }) => {
   await builder.open();
-  // the menu "Aftertaste builder"
+  // the menu "Builder"
   await page.locator("bwc-builder-navbar .dropdown-toggle").first().click();
   await page.getByRole("button", { name: "About", exact: true }).click();
   const panel = page.locator("#aboutModalCanvas");
@@ -340,7 +340,7 @@ test("the navbar stays at the top when the page scrolls", async ({ page, builder
 
   expect((await page.locator("#builderNavbar").boundingBox()).y).toBe(0);
   // its menus are above the editor
-  await builder.menu("Aftertaste builder", "About");
+  await builder.menu("Builder", "About");
   await expect(page.locator("#aboutModalCanvas")).toBeVisible();
 });
 
@@ -360,7 +360,7 @@ test("the tabs on the left stay in their place when the page scrolls", async ({ 
 
 test("the key bindings are listed, also without a story", async ({ builder, page }) => {
   await builder.open();
-  await builder.menu("Aftertaste builder", "Key bindings");
+  await builder.menu("Builder", "Key bindings");
   const panel = page.locator("#keyBindingsModalCanvas");
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("row", { name: "Shift + Drag" })).toContainText("Select many locations");
@@ -369,7 +369,7 @@ test("the key bindings are listed, also without a story", async ({ builder, page
 
 test("the color reference shows the colors which are used, also without a story", async ({ builder, page }) => {
   await builder.open();
-  await builder.menu("Aftertaste builder", "Color reference");
+  await builder.menu("Builder", "Color reference");
   const panel = page.locator("#colorReferenceModalCanvas");
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("button", { name: "Protected word" })).toHaveCSS("color", "rgb(255, 214, 10)");
