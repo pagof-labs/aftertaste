@@ -15,7 +15,7 @@ export const GAME_FILES = [
   "web/game/css/fonts/PressStart2P-Regular.ttf",
   "web/game/css/fonts/VT323-OFL.txt",
   "web/game/css/fonts/VT323-Regular.ttf",
-  "web/game/images/marble-logo.png",
+  "web/game/images/marble-logo.webp",
   "web/vendor/bootstrap/LICENSE",
   "web/vendor/bootstrap/bootstrap.bundle.min.js",
   "web/vendor/bootstrap/bootstrap.min.css",
