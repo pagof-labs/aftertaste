@@ -1,6 +1,14 @@
 const { i18n } = require("../../core/i18n");
-const { setTerminalInputListener, injectServices } = require("../../core/ui/controller");
-const { commandDone, commandIsBuiltIn, finaleStarts, hasPauses, storyAnswers, transitionStarts } = require("../../core/ui/game-watch");
+const { sendToWeb, setTerminalInputListener, injectServices } = require("../../core/ui/controller");
+const {
+  commandDone,
+  commandIsBuiltIn,
+  commandStarts,
+  finaleStarts,
+  hasPauses,
+  storyAnswers,
+  transitionStarts,
+} = require("../../core/ui/game-watch");
 const story = require("../engine/game/story");
 const { fillValues, fillStableValues } = require("../engine/game/story-texts");
 const { ExecutionResults } = require("../engine/processing/execution/base/executor");
@@ -26,21 +34,44 @@ class Terminal extends TerminalBase {
   inLoading = false;
   currentLoadingFrame = 0;
   inGame = false;
+  // the commands of the last line which are still to be executed: "look" of "take lamp. look"
+  commands = [];
 
   constructor() {
     super();
-    setTerminalInputListener(async (userInput) => {
+    setTerminalInputListener(async (line) => {
       this.isImageOld = true;
-      let results = await this.executeInput(userInput);
-      if (results != null) {
-        if (!(results instanceof ExecutionResults)) {
-          throw results;
-        }
-        await this.consumeResults(results);
-      } else {
-        commandDone(false);
-      }
+      const [command, ...others] = InputParser.split(line);
+      this.commands = others;
+      await this.runCommand(command);
     });
+  }
+
+  async runCommand(command) {
+    commandStarts(command);
+    const results = await this.executeInput(command);
+    if (results != null) {
+      if (!(results instanceof ExecutionResults)) {
+        throw results;
+      }
+      await this.consumeResults(results);
+    } else {
+      this.commands = [];
+      commandDone(false);
+    }
+  }
+
+  /** Goes on with the next command of the line, or waits for the player. To be called instead of openInput after a command */
+  async nextInput() {
+    const [command, ...others] = this.commands;
+    if (command === undefined) {
+      await this.openInput();
+      return;
+    }
+    this.commands = others;
+    // as what the player types: it is not a part of the answer
+    sendToWeb("terminal-print", `> ${command}`);
+    await this.runCommand(command);
   }
 
   get story() {
@@ -51,6 +82,7 @@ class Terminal extends TerminalBase {
     this.lastLocationDescription = null;
     this.lastLocationId = null;
     this.imgSeen = [];
+    this.commands = [];
     conversation.clear();
   }
 
@@ -194,7 +226,7 @@ class Terminal extends TerminalBase {
       // await terminal.skip();
       const [next, ...rest] = others.filter((other) => !story.getMainCharacter().remembers(other));
       if (next) await terminal.transition(next, rest);
-      else await terminal.openInput();
+      else await terminal.nextInput();
     };
     player.finishAction = "continue";
     await this.closeInput();
@@ -239,7 +271,10 @@ class Terminal extends TerminalBase {
     let results = null;
     story.rollChance();
 
+    const asked = conversation.question;
     let executor = await InputParser.parse(this, input);
+    // what waited for the answer comes after what was typed with it
+    if (asked && conversation.isAnswer) this.commands = [...this.commands, ...asked.rest];
     if (executor?.isUnderstood) conversation.question = null;
     if (executor != null) {
       story.incInputs();
@@ -248,7 +283,10 @@ class Terminal extends TerminalBase {
       results = await executor.execute();
       const question = results?.question;
       // the answer runs the same command again, or only the last one of its steps
-      if (question) conversation.question = { ...question, executor: question.executor ?? executor };
+      if (question) {
+        conversation.question = { ...question, executor: question.executor ?? executor, rest: this.commands };
+        this.commands = [];
+      }
       // a question takes no turn, because nothing has been done yet, unless it comes after other steps
       if (!executor.builtInName && results.success && (!question || results.steps?.length > 1)) {
         story.incActions();
@@ -256,6 +294,7 @@ class Terminal extends TerminalBase {
         results.snapshot = snapshot;
       }
     } else {
+      this.commands = [];
       await this.error(i18n.__("cant_understand_sentence"));
       commandDone(false);
       await this.openInput();
@@ -314,10 +353,19 @@ class Terminal extends TerminalBase {
     return isChanged;
   }
 
+  /** After an error the rest of the line is ignored. The live mode has only one result for the whole line */
+  finishCommand({ success, steps }) {
+    const isLast = this.commands.length === 0;
+    const isDone = Boolean(success) && (steps ?? []).every((step) => step.success);
+    if (!isDone) this.commands = [];
+    if (isLast) commandDone(success);
+    else if (!isDone) commandDone(false);
+  }
+
   async consumeResults(results) {
     if (results != null) {
       // with a closed prompt these are not the last ones: e.g. a restart waits for the confirmation
-      if (results.openInput) commandDone(results.success);
+      if (results.openInput) this.finishCommand(results);
       for (const step of results.steps ?? [results]) await this.printResults(step);
 
       let lastLineSkipped = Boolean(results.refresh) && (await this.showChangedLocation());
@@ -337,7 +385,7 @@ class Terminal extends TerminalBase {
       if (!(await this.checkForFinale(results, lastLineSkipped))) {
         if (!(await this.checkForTransition(results))) {
           if (results.openInput) {
-            await this.openInput();
+            await this.nextInput();
           } else {
             await this.closeInput();
           }
@@ -384,6 +432,8 @@ class Terminal extends TerminalBase {
   async checkForFinale(results, lastLineSkipped) {
     const finale = this.findFinale(results);
     if (finale != null) {
+      this.commands = [];
+      commandDone(results.success);
       finaleStarts(finale.name);
       await this.showStatusLine();
       if (!lastLineSkipped) {
@@ -405,6 +455,7 @@ class Terminal extends TerminalBase {
   async recover() {
     // otherwise its frames would replace the message
     if (this.inLoading) await this.stopLoading();
+    this.commands = [];
     await this.error(i18n.__("unexpected_error"));
     commandDone(false);
     if (this.inGame) {
@@ -413,6 +464,7 @@ class Terminal extends TerminalBase {
   }
 
   close() {
+    this.commands = [];
     this.inGame = false;
   }
 }

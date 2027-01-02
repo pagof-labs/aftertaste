@@ -169,6 +169,20 @@ test("a command after a @ does not stop the script, and is green if it works", a
   await expect(panel(page).locator(".cm-failed-line")).toHaveText(/^@take moon/);
 });
 
+test("a line with more commands is one step of the script, and fails if one of them fails", async ({ builder, context }) => {
+  const { page } = builder;
+  const game = await start(builder, context, ["look. open door", "inventory then take moon. look", "look"]);
+  await control(page, "Next command").click();
+  await expect(done(page)).toHaveCount(1);
+  await expect(game.history).toContainText("> open door");
+  await expect(position(page)).toHaveText("inventory then take moon. look");
+  // the last command is not executed, and the script stops there
+  await control(page, "Run all").click();
+  await expect(panel(page).locator(".cm-failed-line")).toHaveText(/^inventory then take moon\. look/);
+  await expect(game.history).toContainText("> take moon");
+  await expect(position(page)).toHaveText("look");
+});
+
 test("the commands typed in the game enter the script, which can be edited", async ({ builder, context, dialogs }) => {
   const { page } = builder;
   const game = await start(builder, context, []);

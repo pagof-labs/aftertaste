@@ -4,12 +4,11 @@ Known problems and improvements which are not scheduled yet. Longer entries have
 
 - **Game: `transcript` command.** Saves in a text file all that was typed and printed, for example to know what the testers of a
   story tried to do.
-- **Game: more commands in one line.** `take lamp. look` or `take lamp then look`, as in Zork.
-  To decide: what happens to the rest of the line after a failure, a question or a transition.
 - **Darkness.** (Zork) Locations where the player sees nothing without a light. To decide: whether the
   conditions on the status are enough, or the locations and the things need attributes of their own.
 - **Getting lost.** (Zork) Areas (locations) where the movement is only approximately what the user requires, like forests, deserts, labyrints, sewage systems... Like going West from A, then East, seldom returns you to A.
 - **Style settings and raster images.** Let the user configure default font in preferences and in the story (initially: only basic fonts like serif, sans, Georgia, ... with no installation). Unload pixelated aftertaste fonts in the bundle if not needed. Allow using raster images without the SVG render. (Optional: Unload SVG renderer in the bundle if not needed. ) 
+- **Builder.** Export all story data (excluding images) to a .md file.
 
 # Out of scope
 - **Game: `undo` command.** The player goes back to before the last turn. To decide: how many turns, and if it is possible after a

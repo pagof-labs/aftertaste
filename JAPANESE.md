@@ -66,12 +66,13 @@ A direction works alone (`北`) or with a verb of movement (`北へ行く`, `北
 - **Two objects:** some verbs added by a story need two objects. Mark the one acted upon with を; the order is free. `扉を鍵で解錠する` and `鍵で扉を解錠する` both mean "unlock the door with the key".
 - **From a container:** `箱から鍵を取る` and `鍵を箱から取る` take the key only from the box. `箱から取る` asks 何を？.
 - **More things:** と or 、 joins the names before を: `鍵とランプを取る`, `鍵とランプを箱に入れる`.
+- **More commands:** 。 separates them: `鍵を取る。北へ行く`. If one fails, the next ones are ignored.
 - **Everything:** 全部, ぜんぶ, すべて or 全て, only to take, drop or put: `全部を取る`. Here the particle can be omitted: `全部取る`. Also with a container: `箱から全部取る`, `箱に全部入れる`.
 - **What is already known can be omitted:** after `鍵を調べる`, `取る` alone takes the key, and so does `それを取る`. If nothing has been named yet, the game asks 何を？, and `鍵` is enough as an answer. This is only for the verbs with one object.
 - **Again:** もう一度 or もういちど repeats the last command.
 - **Yourself:** 自分, 私 or わたし is the character that you play: `自分を調べる`.
 - **Which one:** if a name can mean more than one thing, the game asks which one. Answer with its name: `赤い花`. Two things with the same name are called with the place they come from: `庭の花`.
-- **Spaces are optional:** `鍵を取る` and `鍵 を 取る` are the same. Full-width letters, digits and spaces are accepted too, and the punctuation 、。！？ is ignored.
+- **Spaces are optional:** `鍵を取る` and `鍵 を 取る` are the same. Full-width letters, digits and spaces are accepted too, and the punctuation 、！？ is ignored.
 - **Verb forms:** only the forms listed above are accepted: the dictionary form and the て form, in kanji or kana. Others, such as 取ります or 取った, are not understood.
 - **Politeness:** ください and 下さい can follow a command, and change nothing: `鍵を取ってください`.
 - **見る needs an object:** `花を見る` examines the flower. To look around, use 見回す or 周りを見る.

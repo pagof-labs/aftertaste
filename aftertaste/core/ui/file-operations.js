@@ -6,7 +6,8 @@ async function handleFileOpen(callback) {
 }
 
 async function saveLocally(storyName, contents, callback) {
-  callback(await invokeWeb("save-game", storyName, contents));
+  // the rest of the line can follow: its errors must reach the caller
+  await callback(await invokeWeb("save-game", storyName, contents));
 }
 
 exports.handleFileOpen = handleFileOpen;

@@ -45,6 +45,7 @@ A story to try is [test.zip](resources/brew/stories/test.zip).
 | A verb and a name                              | `examine door`, `take key`                   |
 | A verb, a name, a preposition and another name | `unlock door with key`, `give hammer to imp` |
 | More names, for the same verb                  | `take key and lamp`, `drop key, lamp, ring`  |
+| More commands                                  | `take key. go north`, `take key and go north` |
 | `take` or `drop`, with `all` or `everything`   | `take all`, `drop everything`                |
 | `put` or `take`, with what contains the thing  | `put lamp in chest`, `take lamp from chest`  |
 | The same with `all`                            | `put all in chest`, `take all from chest`    |
@@ -63,6 +64,9 @@ A story to try is [test.zip](resources/brew/stories/test.zip).
 - Upper and lower case are the same: `Take Key` works like `take key`.
 - Words such as `the`, `a` and `please` are ignored.
 - `it`, or `them`, is the last thing, character or place which a command was about: `examine key`, and then `take it`.
+- A dot, `;`, `then`, or `and` before a verb start another command: `take lamp, look then go north`. Each one takes its turn, but
+  `take key and lamp` is only one command. If one fails the next ones are ignored. They wait if the game asks something, and go
+  on after your answer.
 - `me`, or `myself`, is the character that you play: `examine me`.
 - `again`, or `g`, repeats the last command.
 - The up and down arrows show again the commands which you have typed, to change them or to repeat them with ENTER.
@@ -310,7 +314,7 @@ other, with its consequences. They stop at a transition or a finale, if the main
 the verb. `take all` also takes the things which no description mentions. `take all from chest` and `put all in chest` work in the same
 way. So does a list, such as `take key and lamp`, which also stops at the first thing which fails.
 
-`it`, `them`, `me`, `myself`, `all`, `everything`, `and`, `help`, `again`, `g` and, in an answer, `one` need no words. If a story has a word with one of
+`it`, `them`, `me`, `myself`, `all`, `everything`, `and`, `then`, `help`, `again`, `g` and, in an answer, `one` need no words. If a story has a word with one of
 these texts, that word comes first.
 
 ## Containers
@@ -651,6 +655,7 @@ The [automatic](#automatic-variables) ones are at the end.
 
 The builder writes next to a command what it did, instead of the comment which the line has, if any:
 
+- A line with more commands, such as `take key. e`, has only one result: it fails if one of them fails.
 - `feedback:` is the text which you wrote for that action. If there is none, only a command which fails has the answer of the
   game, such as "You can't do that.". It is removed when the command does not have it any more.
 - `transition:` and `finale:` are the names of the text groups which are shown.

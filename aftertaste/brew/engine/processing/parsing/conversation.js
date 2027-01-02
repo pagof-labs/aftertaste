@@ -6,7 +6,10 @@ class Conversation {
   lastExecutor;
   // what the game has just asked, because a name can mean more than one thing: see askWhichOne in names.js.
   // Or, in Japanese, because a verb has no object: see AskObjectExecutor
+  // Its `rest` has the commands of the same line which wait for the answer: see terminal.js
   question;
+  // whether the last input was the answer to the question
+  isAnswer;
 
   constructor() {
     this.clear();
@@ -17,6 +20,7 @@ class Conversation {
     this.referent = null;
     this.lastExecutor = null;
     this.question = null;
+    this.isAnswer = false;
   }
 }
 

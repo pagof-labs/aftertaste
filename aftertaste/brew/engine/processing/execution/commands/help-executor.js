@@ -9,7 +9,7 @@ class HelpExecutor extends Executor {
   isUnderstood = false;
 
   execute() {
-    const lines = ["help_intro", "help_move", "help_examine", "help_things", "help_verbs", "help_look"];
+    const lines = ["help_intro", "help_move", "help_examine", "help_things", "help_verbs", "help_more", "help_look"];
     // the older stories do not have it
     if (Word.findByText("wait")) lines.push("help_wait");
     lines.push("help_again", "help_files");

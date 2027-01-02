@@ -97,6 +97,7 @@
     "help_examine": "- examine door, x door: look at something closely. Also x me",
     "help_things": "- take key and lamp, drop it, take all, open door: use things",
     "help_verbs": "- unlock door with key: each story has its own verbs. Try them!",
+    "help_more": "- take key. go north, take key and go north: more commands together",
     "help_look": "- look (l): see the place again. inventory (i): what you own. memory (m): what you have read",
     "help_wait": "- wait (z): let time pass",
     "help_again": "- again (g): repeat the last command",

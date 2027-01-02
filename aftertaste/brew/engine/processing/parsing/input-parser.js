@@ -17,6 +17,7 @@ const { StepsExecutor } = require("../execution/base/steps-executor");
 const executorFactory = require("../execution/base/executor-factory");
 const { MessageExecutor } = require("../execution/base/message-executor");
 const story = require("../../game/story");
+const { splitCommands } = require("./command-line");
 const conversation = require("./conversation");
 const knowledge = require("./knowledge");
 const { ALL, createMe, createName, createSpecialName, findAnswers, findNameable } = require("./names");
@@ -272,8 +273,15 @@ module.exports = class InputParser {
     [ParseLocale.JAPANESE]: JapaneseTokenizer,
   };
 
+  /** The commands of a line which the player typed: see command-line.js */
+  static split(line) {
+    const isCommand = (text) => isSpecial("again", text) || isSpecial("help", text);
+    return splitCommands(line, (word) => knowledge.knows(word), isCommand);
+  }
+
   /** Returns the executor of an input, or null if it is not a sentence */
   static parse(terminal, str) {
+    conversation.isAnswer = false;
     const subject = story.getMainCharacter();
     knowledge.see([subject.getLocation(), ...findNameable(subject).map(({ entity }) => entity)]);
 
@@ -291,6 +299,7 @@ module.exports = class InputParser {
       const quantity = InputParser._getQuantity(str);
       if (quantity) {
         question.name.quantity = quantity;
+        conversation.isAnswer = true;
         return question.executor;
       }
     }
@@ -301,6 +310,7 @@ module.exports = class InputParser {
     }
     // if the answer is not enough, the same question is asked again
     if (answers.length === 1) question.name.chosen = answers[0].entity;
+    conversation.isAnswer = true;
     return question.executor;
   }
 
@@ -469,6 +479,7 @@ module.exports = class InputParser {
     const [name, particle, ...others] = words;
     const isObject = (name?.type == WordType.name || name?.isIt) && others.length == 0;
     if (!verb || !isObject || (particle && particle.text != OBJECT_PARTICLE)) return words;
+    conversation.isAnswer = true;
     return [...source, name, Word.findByText(OBJECT_PARTICLE), verb];
   }
 

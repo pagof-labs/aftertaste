@@ -1,12 +1,26 @@
 const { sendToWeb } = require("./ipc-communication");
+const { i18n } = require("../i18n");
 const story = require("../../brew/engine/game/story");
+
+// those which a script cannot run, because they need a file, but which do not change the game
+const LEFT_OUT = ["save"];
 
 /** What the game waits for: "prompt" (a command), "enter" (a page of text), or null while it is executing something */
 let waitsFor = null;
 let isOn = false;
-// the command which is being executed, until the game waits again: { text, success, builtIn, answer, feedback, transition, finale }
+// what the player typed, until the game waits again: { text, success, answer, feedback, transition, finale, parts }.
+// `parts` are the commands of the line which were executed: [{ text, builtIn }]
 let command = null;
 let hasPauses = true;
+
+/** The result of the line, as if what a script cannot run was not there. If there is nothing else, it is a command as the others */
+function createResult({ parts, ...result }) {
+  const kept = parts.filter(({ builtIn }) => !LEFT_OUT.includes(builtIn));
+  const { builtIn = null } = (kept.length > 0 ? kept : parts).at(-1) ?? {};
+  const isChanged = kept.length > 0 && kept.length < parts.length;
+  const text = isChanged ? kept.map((part) => part.text).join(i18n.__("_fullstop") + i18n.__("_space")) : result.text;
+  return { ...result, text, builtIn, answer: joinTexts(result.answer), feedback: joinTexts(result.feedback) };
+}
 
 /** In only one line */
 const joinTexts = (texts) => texts.filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
@@ -33,7 +47,7 @@ exports.hasPauses = () => hasPauses;
 exports.gameWaits = (what) => {
   waitsFor = what;
   if (command && command.success !== null && isOn) {
-    sendToWeb("command-result", { ...command, answer: joinTexts(command.answer), feedback: joinTexts(command.feedback) });
+    sendToWeb("command-result", createResult(command));
   }
   command = null;
   sendState();
@@ -42,15 +56,23 @@ exports.gameWaits = (what) => {
 /** To be called when the player did what the game was waiting for, with the text of a command */
 exports.gameGoesOn = (text = null) => {
   waitsFor = null;
-  command = text === null ? null : { text, success: null, builtIn: null, answer: [], feedback: [], transition: null, finale: null };
+  command =
+    text === null ? null : { text, success: null, answer: [], feedback: [], transition: null, finale: null, parts: [] };
 };
 
 /** Whether the game waits for the player, and is not executing anything */
 exports.isWaiting = () => waitsFor !== null;
 
+/** To be called before each command of what the player typed */
+exports.commandStarts = (text) => {
+  command?.parts.push({ text, builtIn: null });
+};
+
 /** To be called if the command is one of those which every story has, with its canonical name, such as "save" */
 exports.commandIsBuiltIn = (name) => {
-  if (command) command.builtIn = name;
+  if (!command) return;
+  if (command.parts.length === 0) exports.commandStarts(command.text);
+  command.parts.at(-1).builtIn = name;
 };
 
 /** To be called with each text which is printed: those before a transition or a finale are the answer to the command */
