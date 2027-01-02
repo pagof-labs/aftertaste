@@ -6,6 +6,8 @@ are summarized.
 
 ## [Unreleased]
 
+## [2.12.0] - 2027-01-02
+
 ### Added
 
 - Builder: "Style of the game" in the panel of the story: its font and its color theme, with a preview.
@@ -373,7 +375,8 @@ are summarized.
 
 - First version for the browser: the engine and the game in the browser.
 
-[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.11.1...devel
+[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.12.0...devel
+[2.12.0]: https://github.com/pagof-labs/aftertaste/compare/2.11.1...2.12.0
 [2.11.1]: https://github.com/pagof-labs/aftertaste/compare/2.11.0...2.11.1
 [2.11.0]: https://github.com/pagof-labs/aftertaste/compare/2.10.0...2.11.0
 [2.10.0]: https://github.com/pagof-labs/aftertaste/compare/2.9.0...2.10.0
