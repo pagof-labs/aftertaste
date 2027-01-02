@@ -114,6 +114,7 @@ test("as soon as: the author writes it, with its rules for the conditions", asyn
   await button(actions, "Done").click();
   await expect(asSoonAs(actions)).toContainText("turns in this status >= 2");
   await expect(asSoonAs(actions)).not.toContainText(/\bif\b/);
+  await expect(asSoonAs(actions).locator(".bi-question-diamond-fill")).toBeVisible();
 
   // the conditions which are changed together have the same rules
   await button(asSoonAs(actions), "Edit conditions").click();

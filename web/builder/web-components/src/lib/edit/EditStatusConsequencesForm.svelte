@@ -695,7 +695,7 @@ const plain = (list) => list.map(value => ({ value, label: value }));
 
         {#if areConditionsFixed}
           <div class="mb-2">
-            {#if !isOnConditions(editing.moment)}<span class="text-muted me-1"><i class="bi bi-question-diamond-fill h5 align-middle me-2 ms-1"></i></span>{/if}
+            <span class="text-muted me-1"><i class="bi bi-question-diamond-fill h5 align-middle me-2 ms-1"></i></span>
             {@render conditionsSummary(editing.conditions, editing.moment)}
           </div>
         {:else}
@@ -938,7 +938,7 @@ const plain = (list) => list.map(value => ({ value, label: value }));
           {#if block.conditions}
             <div class="list-group-item px-2 py-1 d-flex justify-content-between align-items-center">
               <div class={{ 'opacity-50': !group.isOwn }}>
-                {#if !isOnConditions(block.items[0].moment)}<i class="bi bi-question-diamond-fill h5 align-middle me-2 ms-1"></i>{/if}
+                <i class="bi bi-question-diamond-fill h5 align-middle me-2 ms-1"></i>
                 {@render conditionsSummary(block.conditions, block.items[0].moment, true)}
               </div>
               {#if group.isOwn}
