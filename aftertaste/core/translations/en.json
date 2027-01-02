@@ -104,6 +104,8 @@
     "unknown_name": "I don't know what you're talking about.",
     "unknown_verb": "I don't know how to \"{0}\".",
     "unknown_referent": "I don't know what \"{0}\" is.",
+    "nothing_special_about_you": "You look the same as ever.",
+    "yourself": "yourself",
     "nothing_to_repeat": "There is nothing to repeat.",
     "nothing_to_take": "There is nothing to take here.",
     "nothing_to_drop": "You have nothing to drop.",

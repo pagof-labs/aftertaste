@@ -30,6 +30,8 @@ class TwoActionExecutor extends OneActionExecutor {
         throw this.buildResults({ feedback: this.cantDoThat() });
       }
       throw this.buildResults({ feedback: this.noSuchSupplement() });
+    } else if (this.supplement === this.subject && this.verb.supplementPosition == WordPosition.inventory) {
+      throw this.buildResults({ feedback: this.thisCantDoThat() });
     } else if (this.verb.supplementPosition == WordPosition.inventory && !this.supplementPlace.isCarried) {
       throw this.buildResults({
         feedback: this.supplementNotInInventory(),

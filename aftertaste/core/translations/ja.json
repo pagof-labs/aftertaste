@@ -104,6 +104,8 @@
   "unknown_name": "何のことか分かりません。",
   "unknown_verb": "「{0}」のやり方が分かりません。",
   "unknown_referent": "「{0}」が何のことか分かりません。",
+  "nothing_special_about_you": "いつもと変わりません。",
+  "yourself": "自分",
   "nothing_to_repeat": "繰り返すことがありません。",
   "nothing_to_take": "ここには取れるものがありません。",
   "nothing_to_drop": "手放せるものを持っていません。",

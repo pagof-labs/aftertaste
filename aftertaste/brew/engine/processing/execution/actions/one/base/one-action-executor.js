@@ -43,8 +43,14 @@ class OneActionExecutor extends ZeroActionExecutor {
       throw this.buildResults({ feedback: i18n.__("cannot_count", name.getCanonical().text) });
     }
     // read before the consequences, which can change it: the reply uses the name known when the command is given
-    const reference = entity instanceof Character ? entity.getReference() : undefined;
+    const reference = entity instanceof Character ? this.getReference(entity) : undefined;
     return { name: getReplyName(name, entity), entity, place, reference };
+  }
+
+  /** How a reply calls a character: the main one is "yourself", unless the author wrote something else */
+  getReference(character) {
+    if (character !== this.subject) return character.getReference();
+    return character.getWrittenReference() ?? i18n.__("yourself");
   }
 
   resolveComplement() {
@@ -57,7 +63,7 @@ class OneActionExecutor extends ZeroActionExecutor {
     this.complement = entity;
     this.complementPlace = place;
     this.complementReference = reference;
-    if (entity) conversation.referent = { name, entity };
+    if (entity && !name.isMe) conversation.referent = { name, entity };
   }
 
   checkComplement() {
@@ -67,6 +73,8 @@ class OneActionExecutor extends ZeroActionExecutor {
         throw this.buildResults({ feedback: this.cantDoThat() });
       }
       throw this.buildResults({ feedback: this.noSuchComplement() });
+    } else if (this.complement === this.subject && this.verb.complementPosition == WordPosition.inventory) {
+      throw this.buildResults({ feedback: this.thisCantDoThat() });
     } else if (this.verb.complementPosition == WordPosition.inventory && !this.complementPlace.isCarried) {
       throw this.buildResults({
         feedback: this.complementNotInInventory(),

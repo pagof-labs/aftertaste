@@ -61,6 +61,7 @@ A story to try is [test.zip](resources/brew/stories/test.zip).
 - Upper and lower case are the same: `Take Key` works like `take key`.
 - Words such as `the`, `a` and `please` are ignored.
 - `it`, or `them`, is the last thing, character or place which a command was about: `examine key`, and then `take it`.
+- `me`, or `myself`, is the character that you play: `examine me`.
 - `again`, or `g`, repeats the last command.
 - The up and down arrows show again the commands which you have typed, to change them or to repeat them with ENTER.
 - If a name can mean more than one thing, the game asks which one. Answer with what makes the difference, such as `big` or
@@ -126,7 +127,8 @@ The stories in [resources/brew/stories](resources/brew/stories/) are examples: l
   [Containers](#containers). A thing can be visible, takeable and droppable, and its name can be plural. In the lists of the game it
   has the article "a" or "an", or none if it is plural: write another one in "Article / Quantifier", such as `some` for water or `an`
   for an hour, or choose "No article".
-- **Characters** have an inventory. One of them is the main character, moved by the player.
+- **Characters** have an inventory. One of them is the main character, moved by the player, who reads its
+  description with `examine me`.
 - **Words** are what the player can type: names, verbs, prepositions. The word of a location, a thing or a character is created
   with it, and follows it when it is renamed or deleted.
 - **Text groups** are longer texts, divided in pages: the introduction, the transitions and the finales. The
@@ -561,6 +563,8 @@ For a character `john`, with `guard` as a synonym:
 | --------- | ------------------------ | ---------- | ---------------------------------------------- |
 | `initial` | A guard                  | the guard  | "A guard is here.", "You examine the guard."   |
 | `known`   | John the guard           | John       | "John the guard is here.", "You examine John." |
+
+The main character is "yourself" in the replies, unless it has a "Name in replies".
 
 Until the name in the replies contains `john`, or a text of the story mentions it, the game does not understand
 `examine john`, but only the synonyms such as `guard`.

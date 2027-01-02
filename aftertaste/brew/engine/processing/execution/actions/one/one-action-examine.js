@@ -21,7 +21,10 @@ class OneActionExamine extends OneActionDo {
     results.feedback = this.doneFeedback();
     const isThing = this.complement instanceof Thing;
     const contents = isThing ? Thing.describeContents([this.complement], true) : [];
-    results.texts.unshift(this.complement.getStatus().description, ...contents);
+    const { description } = this.complement.getStatus();
+    // the authors often do not describe the main character
+    if (this.complement === this.subject && !description?.trim()) results.feedback = i18n.__("nothing_special_about_you");
+    else results.texts.unshift(description, ...contents);
     results.success = true;
     // the conditions of the consequences do not prevent the player from looking
     results.style = null;

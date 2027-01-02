@@ -49,6 +49,7 @@ class OneActionTake extends OneActionDo {
   }
 
   cantDoThat() {
+    if (this.complement === this.subject) return this.thisCantDoThat();
     return i18n.__("you_cant_take", this.cName.text);
   }
 }

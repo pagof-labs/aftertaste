@@ -60,6 +60,18 @@ function createSpecialName(text) {
   };
 }
 
+/**
+ * "me": the main character, also if it is not visible. Without the word of the character, whose name the player may not know
+ */
+const createMe = (text, hero) => ({
+  ...createSpecialName(text),
+  entityType: WordEntityType.character,
+  chosen: hero,
+  isMe: true,
+  quantity: null,
+  fromId: null,
+});
+
 /** The name which the game uses for an entity, or null if it has no word: then the player cannot name it */
 function createNameOf(entity) {
   const canonical = entity.constructor.getCanonicalName(entity);
@@ -171,6 +183,7 @@ function addLabels(candidates) {
  * @returns {Object[]} As those of findNameable, also with a `label` if the player must choose. None if it is not here
  */
 function findCandidates(name, subject, position, container = null) {
+  if (name.isMe) return container ? [] : [createNameable(subject)];
   const things = container ? Thing.findAll() : [];
   const nameable = findNameable(subject).filter(
     ({ entity, amounts }) => {
@@ -200,6 +213,7 @@ function findCandidates(name, subject, position, container = null) {
 
 /** The name to use in the replies: what the player typed, unless it can mean something else too */
 function getReplyName(name, entity) {
+  if (name.isMe) return name;
   const isExact =
     findNameWords(name.text).length === 1 && name.getCanonical().text === entity.constructor.getCanonicalName(entity);
   const replyName = isExact ? name : (createNameOf(entity) ?? name);
@@ -257,6 +271,7 @@ function findAnswers({ candidates }, answer) {
 module.exports = {
   ALL,
   findNameable,
+  createMe,
   createName,
   createNameOf,
   createSpecialName,

@@ -157,9 +157,14 @@ Character.prototype.getPresence = function () {
   return ucFirst(presence ?? this.name);
 };
 
+/** The same, only if the author wrote it */
+Character.prototype.getWrittenReference = function () {
+  return this._getStatusText("reference");
+};
+
 /** How the character is called inside the reply to a command: "the guard", or its name */
 Character.prototype.getReference = function () {
-  return this._getStatusText("reference") ?? ucFirst(Character.getCanonicalName(this) ?? this.name);
+  return this.getWrittenReference() ?? ucFirst(Character.getCanonicalName(this) ?? this.name);
 };
 
 Character.prototype.setInventoryLocation = function () {

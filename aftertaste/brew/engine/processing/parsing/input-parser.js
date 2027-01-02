@@ -1,5 +1,7 @@
 const { i18n, ParseLocale } = require("../../../../core/i18n");
-const { Word, WordType } = require("../../adb/entities/word");
+const { Character } = require("../../adb/entities/character");
+const { Word, WordEntityType, WordType } = require("../../adb/entities/word");
+const { getKinds } = require("../../adb/word-kinds");
 const { mainLog } = require("../../utils/log");
 const { DrinkBeerExecutor } = require("../execution/base/drink-beer-executor");
 const { AllActionExecutor } = require("../execution/actions/one/all-action-executor");
@@ -10,7 +12,7 @@ const { MessageExecutor } = require("../execution/base/message-executor");
 const story = require("../../game/story");
 const conversation = require("./conversation");
 const knowledge = require("./knowledge");
-const { ALL, createName, createSpecialName, findAnswers, findNameable } = require("./names");
+const { ALL, createMe, createName, createSpecialName, findAnswers, findNameable } = require("./names");
 const { getUnknownWordsMessage } = require("./unknown-words");
 const { OBJECT_PARTICLE, WordMap } = require("./word-mapping");
 
@@ -199,12 +201,13 @@ const COUNTER = /^[枚個本つ匹冊円杯]?の?$/;
 
 /** Words with a meaning of their own, unless the story has a word with the same text. In lower case */
 const SPECIAL_WORDS = {
-  [ParseLocale.ASCII]: { again: ["again", "g"], all: ["all", "everything"], it: ["it", "them"], one: ["one"] },
+  [ParseLocale.ASCII]: { again: ["again", "g"], all: ["all", "everything"], it: ["it", "them"], me: ["me", "myself"], one: ["one"] },
   // but what is already known is usually just omitted in Japanese: see _addObject
   [ParseLocale.JAPANESE]: {
     again: ["もう一度", "もういちど"],
     all: ["全部", "ぜんぶ", "すべて", "全て"],
     it: ["それ"],
+    me: ["自分", "私", "わたし"],
     one: [],
   },
 };
@@ -215,6 +218,17 @@ const ANSWER_START = /^i\s+(mean|meant)\s+/i;
 const isSpecial = (kind, text) =>
   i18n._p_(SPECIAL_WORDS)[kind].includes(text.normalize("NFKC").trim().toLowerCase()) &&
   Word.findByTokens(text) == null;
+
+/** Whether a text is "me". The older stories can have it as a synonym of the main character, which means the same */
+const isMe = (text, hero) => {
+  const normalized = text.normalize("NFKC").trim().toLowerCase();
+  if (!i18n._p_(SPECIAL_WORDS).me.includes(normalized)) return false;
+  const name = Character.getCanonicalName(hero);
+  return Word.findAll()
+    .filter((word) => word.text?.toLowerCase() === normalized)
+    .every((word) => isOnlyCharacter(word) && word.getCanonical()?.text === name);
+};
+const isOnlyCharacter = (word) => getKinds(word).join() === WordEntityType.character;
 
 const isQuantity = (word) => word?.type == WordType.number || Boolean(word?.isAll);
 const toQuantity = (word) => (word.isAll ? ALL : Number.parseInt(word.text));
@@ -342,7 +356,9 @@ module.exports = class InputParser {
 
   /** Replaces the names with those of names.js, and marks the special words */
   static _resolveNames(sequence) {
+    const hero = story.getMainCharacter();
     return sequence.map((word) => {
+      if (isMe(word.text, hero)) return createMe(word.text, hero);
       if (word.isUnknown) {
         if (isSpecial("it", word.text)) return { text: word.text, isIt: true };
         if (isSpecial("all", word.text)) return { text: word.text, isAll: true };
