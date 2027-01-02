@@ -6,6 +6,8 @@ are summarized.
 
 ## [Unreleased]
 
+## [2.9.0] - 2027-01-02
+
 ### Added
 
 - `wait`, or `z`, lets a turn pass. It can have consequences, as the other verbs.
@@ -311,7 +313,8 @@ are summarized.
 
 - First version for the browser: the engine and the game in the browser.
 
-[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.8.1...devel
+[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.9.0...devel
+[2.9.0]: https://github.com/pagof-labs/aftertaste/compare/2.8.1...2.9.0
 [2.8.1]: https://github.com/pagof-labs/aftertaste/compare/2.8.0...2.8.1
 [2.8.0]: https://github.com/pagof-labs/aftertaste/compare/2.7.0...2.8.0
 [2.7.0]: https://github.com/pagof-labs/aftertaste/compare/2.6.1...2.7.0
