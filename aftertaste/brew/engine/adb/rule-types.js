@@ -54,13 +54,18 @@ const COMPARISON_LABELS = {
   "<": "< less than",
   "=": "= equal to",
   "!=": "≠ different from",
-  "multiple-of": "is a multiple of",
-  "not-multiple-of": "is not a multiple of",
+  "multiple-of": "every",
+  "not-multiple-of": "except every",
 };
 
-/** An operator and its value, as the builder shows them after a number */
-const describeComparison = ({ operator, value }) =>
-  ` ${operator.endsWith("multiple-of") ? COMPARISON_LABELS[operator] : operator} ${value}`;
+/** Whether a condition is true every so many, or except then: it is read as "every 2 turns", without "if" */
+const isFrequency = ({ operator }) => operator === "multiple-of" || operator === "not-multiple-of";
+
+/** A condition on a number, for the builder. `subject` is the part with what the number is */
+const describeComparison = (subject, { operator, value }) =>
+  isFrequency({ operator })
+    ? [`${COMPARISON_LABELS[operator]} ${value} `, subject]
+    : [subject, ` ${operator} ${value}`];
 
 /** A condition on the current status of a thing, a character or a location, wherever it is */
 const createStatusCondition = (kind, name) => ({
@@ -91,14 +96,14 @@ const conditionTypes = Object.freeze({
       const current = getValue(VariableId);
       return current !== undefined && COMPARISONS[operator](current, readNumber(value));
     },
-    describe: ({ VariableId, ...comparison }) => [{ type: "variable", id: VariableId }, describeComparison(comparison)],
+    describe: (condition) => describeComparison({ type: "variable", id: condition.VariableId }, condition),
   },
   turns: {
     relations: [],
     operators: COMPARISON_LABELS,
     hasValue: true,
     test: ({ operator, value }, { getTurns }) => COMPARISONS[operator](getTurns(), readNumber(value)),
-    describe: (condition) => [{ type: "automatic", name: "turns" }, describeComparison(condition)],
+    describe: (condition) => describeComparison({ type: "automatic", name: "turns" }, condition),
   },
   chance: {
     relations: [],
@@ -106,7 +111,7 @@ const conditionTypes = Object.freeze({
     hasValue: true,
     isByChance: true,
     test: ({ operator, value }, { getChance }) => COMPARISONS[operator](getChance(), readNumber(value)),
-    describe: (condition) => [{ type: "automatic", name: "chance" }, describeComparison(condition)],
+    describe: (condition) => describeComparison({ type: "automatic", name: "chance" }, condition),
   },
   random: {
     relations: [],
@@ -115,7 +120,7 @@ const conditionTypes = Object.freeze({
     hasRandom: true,
     isByChance: true,
     test: ({ random, operator, value }) => COMPARISONS[operator](readNumber(random), readNumber(value)),
-    describe: (condition) => [`${condition.random}${describeComparison(condition)}`],
+    describe: (condition) => describeComparison(condition.random, condition),
   },
   // since when what has the consequence is in its current status: 0 in the turn in which the status begins
   "status-turns": {
@@ -124,7 +129,7 @@ const conditionTypes = Object.freeze({
     hasValue: true,
     isOnlyTimed: true,
     test: ({ operator, value }, { getStatusTurns }) => COMPARISONS[operator](getStatusTurns(), readNumber(value)),
-    describe: (condition) => [`turns in this status${describeComparison(condition)}`],
+    describe: (condition) => describeComparison("turns in this status", condition),
   },
   // how much of a variable is received: only the consequences of who receives it can have it
   given: {
@@ -133,7 +138,7 @@ const conditionTypes = Object.freeze({
     hasValue: true,
     isOnlyReceived: true,
     test: ({ operator, value }, { getGiven }) => COMPARISONS[operator](getGiven(), readNumber(value)),
-    describe: (condition) => [`amount received${describeComparison(condition)}`],
+    describe: (condition) => describeComparison("amount received", condition),
   },
   location: {
     relations: [{ name: "Location", type: "location" }],
@@ -287,6 +292,7 @@ const mapReferences = (conditions, getId) =>
 
 exports.conditionTypes = conditionTypes;
 exports.variableOperations = variableOperations;
+exports.isFrequency = isFrequency;
 exports.isConditionValid = isConditionValid;
 exports.isByChance = isByChance;
 exports.areConditionsValid = areConditionsValid;

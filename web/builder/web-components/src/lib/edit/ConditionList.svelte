@@ -1,5 +1,5 @@
 <script>
-import { conditionTypes, isByChance, isConditionValid } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
+import { conditionTypes, isByChance, isConditionValid, isFrequency } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
 import { parseRandom } from "../../../../../../aftertaste/brew/engine/utils/random-numbers.js";
 import { getAutomaticNames, getChanceMax } from "../../../../core/automatic-variables.js";
 import PlaceFields from "./PlaceFields.svelte";
@@ -20,6 +20,16 @@ const update = (index, data) =>
   onChange(conditions.map((condition, i) => (i === index ? { ...condition, ...data } : condition)));
 const isOnNumber = ({ type }) => ["variable", "turns", "chance", "given", "status-turns"].includes(type);
 const isRandom = ({ type, value }) => type === "random" || parseRandom(value) !== null;
+/** The first numbers for which "every" or "except every" is true, or null if the value is not a positive number */
+const getExamples = ({ type, operator, value }) => {
+  if (!Number.isInteger(value) || value < 1) return null;
+  if (operator === "multiple-of") {
+    // the others are never 0 when something happens
+    const first = ["variable", "status-turns"].includes(type) ? 0 : 1;
+    return [0, 1, 2].map((i) => (first + i) * value);
+  }
+  return value === 1 ? null : [1, 2, 3, 4, 5].filter((number) => number % value !== 0).slice(0, 3);
+};
 const addOnVariable = () => {
   // another condition is often the other end of a range
   const last = conditions.findLast(isOnNumber);
@@ -163,6 +173,9 @@ const addOnCharacter = () =>
           title="Remove"
           onclick={() => onChange(conditions.filter((_, i) => i !== index))}><i class="bi bi-x-lg" aria-hidden="true"></i></button>
       </div>
+      {#if isFrequency(condition) && getExamples(condition)}
+        <div class="col-12 small text-muted mb-2">True when it is {getExamples(condition).join(", ")}…</div>
+      {/if}
     </div>
   {/each}
   {#if hasGiven}

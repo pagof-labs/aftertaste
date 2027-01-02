@@ -522,8 +522,8 @@ not, in a location. For a thing, the location can also be an inventory, such as 
 What is in a container is also where the container is: a coin in a bag which the hero carries is both in `bag contents` and in
 `hero inventory`.
 
-For a number you can also choose "is a multiple of", or "is not a multiple of". For example, if `turns` is a multiple of 5, something happens
-every five turns.
+For a number you can also choose "every", or "except every". For example, with `turns` and "every 5" something happens in the turns 5, 10, 15
+and so on. With a variable it is true also for 0.
 
 The same conditions can check the **status** instead of the place: in "Check" choose "status is", or "status is not". For
 example, `read map` can work only if the lamp is `lit`. "Add condition on a location" is only for the status of a location; for
@@ -604,7 +604,7 @@ Instead of a location, "Moves to" can also be one of these:
 - "Follows the main character": the character makes one step on the shortest way to the hero. If they are together, it arrives just after
   the hero.
 
-To make a character slower, add a condition on `turns`: with "is a multiple of 2" it moves every other turn, and with 3 every three turns.
+To make a character slower, add a condition on `turns`: with "every 2" it moves every other turn.
 
 With "Only in these locations" it never enters the others, so it follows the hero only if there is a way through these. It uses the exits of the
 current status of each location, but not those which require a verb other than `go`. If there is no way it stays where it is, without any

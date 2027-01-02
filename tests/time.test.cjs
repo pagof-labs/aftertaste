@@ -897,7 +897,7 @@ test("a movement: what is wrong is refused, and its locations cannot be deleted"
   await deleteEntity("location", ids.attic);
 });
 
-test("is a multiple of: something happens every few turns, such as a slow character who follows", async () => {
+test("every: something happens every few turns, such as a slow character who follows", async () => {
   await loadInBuilder(zip);
   const hero = Character.findAll()[0];
   const { id: startId } = Location.findByName("start");

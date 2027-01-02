@@ -250,11 +250,17 @@ test("something happens every two turns", async ({ builder }, testInfo) => {
   await button(actions, "Add condition on a variable").click();
   const condition = actions.getByRole("group", { name: "only if 1" });
   await field(condition, "Variable").selectOption({ label: "turns" });
-  await field(condition, "Operation").selectOption({ label: "is a multiple of" });
+  await field(condition, "Operation").selectOption({ label: "every" });
   await field(condition, "Value").fill("2");
+  await expect(condition).toContainText("True when it is 2, 4, 6…");
+  await field(condition, "Operation").selectOption({ label: "except every" });
+  await expect(condition).toContainText("True when it is 1, 3, 5…");
+  await field(condition, "Operation").selectOption({ label: "every" });
+  await button(actions, "Add condition on the light").click();
   await button(actions, "Done").click();
+  await expect(actions).toContainText("every 2 turns, if it is dark");
   await builder.save();
 
   await builder.reopen("goblin", testInfo, "character");
-  await expect(await builder.openStatus("initial", "Consequences")).toContainText("turns is a multiple of 2");
+  await expect(await builder.openStatus("initial", "Consequences")).toContainText("every 2 turns, if it is dark");
 });

@@ -17,7 +17,7 @@ import { MOVEMENTS } from "../../../../../../aftertaste/brew/engine/adb/movement
 import TextGroupSelect from './TextGroupSelect.svelte';
 import VariableFields from './VariableFields.svelte';
 import VariableName from '../VariableName.svelte';
-import { areConditionsValid, conditionTypes, isOperationValid, variableOperations } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
+import { areConditionsValid, conditionTypes, isFrequency, isOperationValid, variableOperations } from "../../../../../../aftertaste/brew/engine/adb/rule-types.js";
 import { PENDING_CHANGES, getConsequenceType, toConsequenceRow } from './pending-changes.svelte.js';
 
 let {
@@ -318,6 +318,17 @@ const handleActionSelect = (id) => {
   handleFormChange();
 };
 
+/** "every 2 turns, if coins >= 4 and it is lit". After "as soon as" there is no "if" */
+const getConditionParts = (conditions, moment) => {
+  const join = (list) =>
+    list.flatMap((condition, index) => [...(index > 0 ? [' and '] : []), ...conditionTypes[condition.type].describe(condition)]);
+  if (isOnConditions(moment)) return join(conditions);
+  const frequencies = conditions.filter(isFrequency);
+  const others = conditions.filter((condition) => !isFrequency(condition));
+  if (others.length === 0) return join(frequencies);
+  return [...join(frequencies), frequencies.length > 0 ? ', if ' : 'if ', ...join(others)];
+};
+
 // Every change to the form is applied to the consequence, which is saved together with the entity
 const handleFormChange = () => {
   // after changing the action or the target
@@ -581,11 +592,8 @@ const plain = (list) => list.map(value => ({ value, label: value }));
   {@render summary([...getTargetParts(consequence), ': ', ...getEffectParts(consequence)], isLink)}
 {/snippet}
 
-{#snippet conditionsSummary(conditions, isLink = false)}
-  {@render summary(
-    conditions.flatMap((condition, index) => [...(index > 0 ? [' and '] : []), ...conditionTypes[condition.type].describe(condition)]),
-    isLink
-  )}
+{#snippet conditionsSummary(conditions, moment, isLink = false)}
+  {@render summary(getConditionParts(conditions, moment), isLink)}
 {/snippet}
 
 {#snippet textGroupSelect(field, label)}
@@ -687,8 +695,8 @@ const plain = (list) => list.map(value => ({ value, label: value }));
 
         {#if areConditionsFixed}
           <div class="mb-2">
-            {#if !isOnConditions(editing.moment)}<span class="text-muted me-1"><i class="bi bi-question-diamond-fill h5 align-middle me-2 ms-1"></i>if</span>{/if}
-            {@render conditionsSummary(editing.conditions)}
+            {#if !isOnConditions(editing.moment)}<span class="text-muted me-1"><i class="bi bi-question-diamond-fill h5 align-middle me-2 ms-1"></i></span>{/if}
+            {@render conditionsSummary(editing.conditions, editing.moment)}
           </div>
         {:else}
           <ConditionList
@@ -930,8 +938,8 @@ const plain = (list) => list.map(value => ({ value, label: value }));
           {#if block.conditions}
             <div class="list-group-item px-2 py-1 d-flex justify-content-between align-items-center">
               <div class={{ 'opacity-50': !group.isOwn }}>
-                {#if !isOnConditions(block.items[0].moment)}<i class="bi bi-question-diamond-fill h5 align-middle me-2 ms-1"></i>if{/if}
-                {@render conditionsSummary(block.conditions, true)}
+                {#if !isOnConditions(block.items[0].moment)}<i class="bi bi-question-diamond-fill h5 align-middle me-2 ms-1"></i>{/if}
+                {@render conditionsSummary(block.conditions, block.items[0].moment, true)}
               </div>
               {#if group.isOwn}
                 <div class="text-nowrap ms-2">
