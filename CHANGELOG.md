@@ -11,6 +11,10 @@ are summarized.
 - Builder: a condition on whether the location of a thing or character needs a light, e.g. for guards with torches.
 - Builder: conditions "every" and "except every" on the numbers, e.g. for what happens every 2 turns.
 
+### Changed
+
+- Builder: the panels, such as the forms, no longer cover the top bar and the title of the story.
+
 ### Fixed
 
 - Game: who arrives in the dark and turns on a light in the same turn is announced, before the description.

@@ -107,3 +107,17 @@ html {
 #storyModalCanvas.offcanvas {
   bottom: var(--script-panel-height, 0);
 }
+
+/* The panels start under the navbar, and under the title of the story if there is one. Their backdrop still covers both:
+   nothing there can be clicked while a form is open */
+:root {
+  --panel-top: var(--header-height);
+}
+
+:root:has(#bwc-editor-header) {
+  --panel-top: calc(2 * var(--header-height));
+}
+
+.offcanvas.offcanvas-end {
+  top: var(--panel-top);
+}

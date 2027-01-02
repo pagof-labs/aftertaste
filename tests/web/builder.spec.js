@@ -407,3 +407,28 @@ test("the header of the modal has only the buttons of the open form", async ({ b
     await builder.close();
   }
 });
+
+test("the panels do not cover the navbar and the title of the story", async ({ builder }) => {
+  const bottom = async (selector) => {
+    const { y, height } = await builder.page.locator(selector).boundingBox();
+    return y + height;
+  };
+  const expectTop = async (panel, top) => {
+    await builder.waitForModal(panel);
+    const { y, height } = await panel.boundingBox();
+    expect(y).toBe(top);
+    expect(y + height).toBe(builder.page.viewportSize().height);
+  };
+  await builder.open();
+  const about = builder.page.locator("#aboutModalCanvas");
+  await builder.menu("Builder", "About");
+  await expectTop(about, await bottom("#builderNavbar")); // there is no title yet
+  await about.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(about).toBeHidden();
+
+  await builder.chooseStory(storyPath("test.zip"));
+  await expect(builder.title).not.toHaveValue("");
+  await builder.openStoryForm();
+  await expectTop(builder.storyForm, await bottom("#bwc-editor-header"));
+  await builder.closeStoryForm();
+});
