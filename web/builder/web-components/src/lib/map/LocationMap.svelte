@@ -26,6 +26,7 @@ let {
   things = [],
   thingStatuses = [],
   characterStatuses = [],
+  variables = [],
   edit = (name, type, entity) => {}
 } = $props();
 
@@ -39,6 +40,7 @@ const map = $derived(
     characters: liveMode.getWritten("character") ?? characters,
     playedCharacters: liveMode.isOn ? characters : null,
     things,
+    variables,
   })
 );
 
@@ -54,7 +56,7 @@ const searchRows = $derived({
 });
 
 const open = (id, type = "location") => {
-  const entity = { location: locations, character: characters, thing: things }[type].find((row) => String(row.id) === String(id));
+  const entity = { location: locations, character: characters, thing: things, variable: variables }[type].find((row) => String(row.id) === String(id));
   if (entity) edit(entity.name, type, entity);
 };
 

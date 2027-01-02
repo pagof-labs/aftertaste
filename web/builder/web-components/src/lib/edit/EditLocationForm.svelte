@@ -367,7 +367,7 @@ const handleStatusAdd = async (sourceId) => {
                 <BuilderNotesField id="locationNotes" bind:value={locationNotes} />
                 </ReadOnlyWhileLive>
                 {#if !isNewLocation}
-                <EntityLinks title="Things" label="Things in this location" type="thing" entities={things.filter(isHere)} draft={createDraft("thing", place)} {openEntity} />
+                <EntityLinks title="Things" label="Things in this location" type="thing" entities={things.filter(isHere)} amountsIn={entity.id} draft={createDraft("thing", place)} {openEntity} />
                 <!-- a hidden location cannot contain characters, and the player cannot name it -->
                 {#if !isHidden}
                 <EntityLinks title="Characters" label="Characters in this location" type="character" entities={characters.filter(isHere)} draft={createDraft("character", place)} {openEntity} />

@@ -1,4 +1,5 @@
 // The locations and the exits of the open story, for the map
+import { getAmountsIn } from "../amounts.js";
 import { getHiddenLocationIds } from "../../../../../../aftertaste/brew/engine/adb/containers.js";
 import { DEFAULT_VERB } from "../../../../../../aftertaste/brew/engine/adb/exits.js";
 import { INITIAL_STATUS, resolveInherited } from "../../../../../../aftertaste/brew/engine/adb/inheritance.js";
@@ -6,12 +7,13 @@ import { INITIAL_STATUS, resolveInherited } from "../../../../../../aftertaste/b
 /**
  * @param {Object} data - The rows of dataMap, and the story. `characters` are always the written ones, while
  *   `playedCharacters` are those of the game which the builder is showing, if any: they are in the locations instead of the
- *   others, and only then the current statuses are marked. `things` are those which the builder is showing
+ *   others, and only then the current statuses are marked. `things` and `variables` are those which the builder
+ *   is showing
  * @returns {{ locations: Object[], exits: Object[], startId: string|null, mainCharacterLocationId: string|null }} The ids of
  *   the locations are strings, as the library needs, and their positions are in units of the grid. `startId` is where the
  *   main character is in the written story, and `mainCharacterLocationId` where they are now, also in a game
  */
-export function createStoryMap({ story, locations, locationStatuses, directions, words, characters, playedCharacters = null, things = [] }) {
+export function createStoryMap({ story, locations, locationStatuses, directions, words, characters, playedCharacters = null, things = [], variables = [] }) {
   const positions = story?.locationPositions ?? {};
   const wordsById = new Map(words.map((word) => [word.id, word]));
 
@@ -39,16 +41,39 @@ export function createStoryMap({ story, locations, locationStatuses, directions,
       .sort((a, b) => b.isMain - a.isMain || a.name.localeCompare(b.name));
 
   const thingsByLocation = Map.groupBy(things, ({ LocationId }) => LocationId);
-  const getThings = (locationId) =>
-    (thingsByLocation.get(locationId) ?? [])
+  const getAmounts = (locationId) =>
+    getAmountsIn(locationId, { variables, characters, story }).map(({ variable, label }) => ({
+      type: "variable",
+      id: variable.id,
+      name: label,
+      isProtected: Boolean(variable.protected),
+      isInvisible: false,
+      things: [],
+    }));
+  /** Each one with those which it contains. At the end, the amounts of the variables. What is nowhere is not in a thing without contents */
+  const getThings = (locationId) => [
+    ...(thingsByLocation.get(locationId) ?? [])
       .map((row) => ({
         id: row.id,
         name: row.name,
         isProtected: Boolean(row.protected),
         isInvisible: !row.visible,
         container: row.container ?? null,
+        things: row.ContentsId ? getThings(row.ContentsId) : [],
       }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    ...getAmounts(locationId),
+  ];
+
+  const inventoryIds = new Map((playedCharacters ?? characters).map(({ id, InventoryId }) => [id, InventoryId]));
+  /** The characters in a location who carry something, with their things */
+  const getCarriers = (locationId) =>
+    getCharacters(locationId)
+      .map((character) => {
+        const inventoryId = inventoryIds.get(character.id);
+        return { ...character, things: inventoryId ? getThings(inventoryId) : [] };
+      })
+      .filter(({ things }) => things.length > 0);
 
   const hiddenIds = getHiddenLocationIds(characters, things);
   const shown = locations
@@ -73,6 +98,7 @@ export function createStoryMap({ story, locations, locationStatuses, directions,
         statuses,
         characters: getCharacters(location.id),
         things: getThings(location.id),
+        carriers: getCarriers(location.id),
       };
     });
 

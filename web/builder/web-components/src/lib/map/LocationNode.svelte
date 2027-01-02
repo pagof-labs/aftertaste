@@ -22,7 +22,10 @@ const spots = Object.entries(VECTORS).map(([direction, vector]) => ({
 }));
 
 const mainCharacter = $derived(data.characters.find(({ isMain }) => isMain));
-const hasBadges = $derived(data.characters.length > 0 || data.things.length > 0);
+const hasThings = $derived(data.things.length > 0 || data.carriers.length > 0);
+// The main character alone needs no list: the box already shows them
+const hasOtherCharacters = $derived(data.characters.some(({ isMain }) => !isMain));
+const hasBadges = $derived(data.characters.length > 0 || hasThings);
 const chips = $derived(limitStatuses(data.statuses, hasBadges));
 
 /** The name only if it is cut: otherwise it would repeat what is there */
@@ -260,9 +263,8 @@ const isVerbDimmed = ({ exits }) =>
 }
 </style>
 
-<!-- The main character alone needs no list: the box already shows them -->
-{#snippet listButton(type, label, icon)}
-  {#if data[`${type}s`].some(({ isMain }) => !isMain)}
+{#snippet listButton(type, label, icon, isShown)}
+  {#if isShown}
     <button
       class="list-button btn btn-sm nodrag"
       type="button"
@@ -311,8 +313,8 @@ const isVerbDimmed = ({ exits }) =>
     </div>
     {#if hasBadges}
       <div class="badges d-flex align-items-center gap-1">
-        {@render listButton("thing", "Things", "boxes")}
-        {@render listButton("character", "Characters", "people-fill")}
+        {@render listButton("thing", "Things", "boxes", hasThings)}
+        {@render listButton("character", "Characters", "people-fill", hasOtherCharacters)}
         {#if mainCharacter}
           <span class="character" {@attach tooltip(getBadgeTooltip(mainCharacter))}>
             <EntityButton

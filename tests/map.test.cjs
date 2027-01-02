@@ -337,6 +337,7 @@ test("the map of a story has its locations and exits, without inventories and di
         ],
         characters: [],
         things: [],
+        carriers: [],
       },
       {
         id: "2",
@@ -348,6 +349,7 @@ test("the map of a story has its locations and exits, without inventories and di
         statuses: [{ id: 12, label: "initial" }],
         characters: [{ id: 30, name: "hero", isProtected: false, isMain: true, isInvisible: false }],
         things: [],
+        carriers: [],
       },
     ],
     exits: [
@@ -542,12 +544,76 @@ test("the things are in their locations, in alphabetical order", async () => {
     locations.map(({ things }) => things),
     [
       [
-        { id: 41, name: "key", isProtected: false, isInvisible: true, container: null },
-        { id: 40, name: "old lamp", isProtected: true, isInvisible: false, container: null },
+        { id: 41, name: "key", isProtected: false, isInvisible: true, container: null, things: [] },
+        { id: 40, name: "old lamp", isProtected: true, isInvisible: false, container: null, things: [] },
       ],
       [],
     ],
   );
+});
+
+test("the things contain others, also nested, and the characters have what they carry", async () => {
+  const { createStoryMap } = await import("../web/builder/web-components/src/lib/map/story-map.js");
+  const thing = (id, name, LocationId, ContentsId = null) => ({ id, name, visible: true, LocationId, ContentsId });
+  const toNames = (rows) => rows.map(({ name, things }) => (things.length > 0 ? [name, toNames(things)] : name));
+  const getNames = (playedCharacters) => {
+    const { things, carriers } = createStoryMap({
+      story: { mainCharacterName: "hero", locationPositions: { 1: { x: 0, y: 0, layer: 0 } } },
+      locations: [{ id: 1, name: "hall" }],
+      locationStatuses: [],
+      directions: [],
+      words: [],
+      characters: [
+        { id: 30, name: "goblin", LocationId: 1, InventoryId: 2 },
+        { id: 31, name: "hero", LocationId: 1, InventoryId: 3 },
+        { id: 32, name: "beggar", LocationId: 1, InventoryId: 4 },
+      ],
+      playedCharacters,
+      things: [
+        thing(40, "table", 1, 5),
+        thing(41, "chest", 1, 6),
+        thing(42, "bag", 6, 7),
+        thing(43, "coin", 7),
+        thing(44, "axe", 6),
+        thing(45, "purse", 2, 8),
+        thing(46, "ring", 8),
+        thing(47, "lamp", 3),
+        thing(48, "nothing", null),
+      ],
+    }).locations[0];
+    return { things: toNames(things), carriers: toNames(carriers) };
+  };
+  const things = [["chest", ["axe", ["bag", ["coin"]]]], "table"];
+  const hero = ["hero", ["lamp"]];
+  assert.deepEqual(getNames(null), { things, carriers: [hero, ["goblin", [["purse", ["ring"]]]]] });
+  // in a game, where the characters are now
+  assert.deepEqual(getNames([{ id: 31, name: "hero", LocationId: 1, InventoryId: 3 }]), { things, carriers: [hero] });
+});
+
+test("the amounts of the variables are with the things, where they are", async () => {
+  const { createStoryMap } = await import("../web/builder/web-components/src/lib/map/story-map.js");
+  const coins = { id: 50, name: "money", itemName: "coins", itemSingular: "coin", value: 3, amounts: { 1: 1, 2: 5, 4: 0 } };
+  const getNames = (value) => {
+    const { things, carriers } = createStoryMap({
+      story: { mainCharacterName: "hero", locationPositions: { 1: { x: 0, y: 0, layer: 0 } } },
+      locations: [{ id: 1, name: "hall" }],
+      locationStatuses: [],
+      directions: [],
+      words: [],
+      characters: [
+        { id: 30, name: "hero", LocationId: 1, InventoryId: 3 },
+        { id: 31, name: "goblin", LocationId: 1, InventoryId: 4 },
+      ],
+      things: [{ id: 40, name: "bag", visible: true, LocationId: 1, ContentsId: 2 }],
+      variables: [{ ...coins, value }, { id: 51, name: "health", value: 9 }],
+    }).locations[0];
+    const toNames = (rows) => rows.map(({ name, things }) => [name, ...toNames(things)]);
+    return [toNames(things), toNames(carriers)];
+  };
+  const things = [["bag", ["5 coins"]], ["1 coin"]];
+  assert.deepEqual(getNames(3), [things, [["hero", ["3 coins"]]]]);
+  assert.deepEqual(getNames("random(1, 6)"), [things, [["hero", ["random(1, 6) coins"]]]]);
+  assert.deepEqual(getNames(-2), [things, []]);
 });
 
 test("the current status keeps its place, and is shown also if it would not fit", () => {

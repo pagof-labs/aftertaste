@@ -206,7 +206,7 @@ $effect(() => {
       <div class="tab-pane fade show active" id="bwc-editor-map" role="tabpanel" aria-labelledby="bwc-editor-map-tab" tabindex="0">
         <!-- another story has another map -->
         {#key dataMap.version}
-          <bwc-location-map {story} {locations} {locationStatuses} {directions} {words} {characters} {things} {thingStatuses} {characterStatuses} {edit}></bwc-location-map>
+          <bwc-location-map {story} {locations} {locationStatuses} {directions} {words} {characters} {things} {thingStatuses} {characterStatuses} {variables} {edit}></bwc-location-map>
         {/key}
       </div>
     </div>

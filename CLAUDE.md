@@ -154,7 +154,8 @@ The statuses inherit from the one labelled `initial` of the same entity: directi
 - `Variable.increaseText` and `decreaseText` are printed by `applyConsequences`, once for each variable and after the other texts, if its
   value is different at the end. Only there `{name:change}` is the difference, always positive; elsewhere it stays as it is written.
 - A variable with an `itemName` can be taken and dropped. Its amounts are in `Variable.amounts`, by location id, except what the main
-  character carries, which is `value`: never read or change them, use `brew/engine/adb/amounts.js`. Replace `amounts`, never change it.
+  character carries, which is `value`: never read or change them, use `brew/engine/adb/amounts.js`, or
+  `getAmountsIn` (`lib/amounts.js`) in the lists of the builder. Replace `amounts`, never change it.
 - In `names.js` such a variable is one candidate, with all its places in `amounts`, and `quantity` of a name is the number which
   the player typed. `actions/amount.js` decides how many are moved and from where, or asks it.
 - `receive-character-on-*` and `receive-thing-on-*` are the consequences of `give` and `put` when an amount is received. Their owner is

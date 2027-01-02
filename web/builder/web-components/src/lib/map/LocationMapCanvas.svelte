@@ -185,7 +185,7 @@ function update() {
   const visibility = getVisibility(locations, groups, currentLayer, showOthers ? (showDistant ? 2 : 1) : 0);
   const previous = new Map(untrack(() => nodes).map((node) => [node.id, node]));
   nodes = locations.map((location) => {
-    const { id, name, isProtected, x, y, statuses, characters, things } = location;
+    const { id, name, isProtected, x, y, statuses, characters, things, carriers } = location;
     const state = visibility.get(id);
     const distance = getDistance(id);
     const isMovable = state === "current" && !liveMode.isOn;
@@ -207,6 +207,7 @@ function update() {
         isProtected,
         characters,
         things,
+        carriers,
         statuses: statuses.map((status) => ({ ...status, color: getStatusColor(location, status.id) })),
         stubs: ["up", "down"].map((direction) => ({ direction, items: getStubs(location, direction) })),
         badges: getBadges(location, verbs),
@@ -360,8 +361,11 @@ const openList = $derived.by(() => {
   if (location?.layer !== currentLayer) return null;
   const { type } = view.list;
   const items = location[`${type}s`];
+  const carriers = type === "thing" ? location.carriers : [];
   // as the button which opens it, there is no list for the main character alone
-  return items.some(({ isMain }) => !isMain) ? { type, items, name: location.name } : null;
+  return carriers.length > 0 || items.some(({ isMain }) => !isMain)
+    ? { type, items, carriers, name: location.name }
+    : null;
 });
 // None or one. The items of a list keep their values while they are removed: the form still reads them when it closes
 const exitForms = $derived.by(() => {
@@ -472,6 +476,27 @@ async function handleDragStop({ nodes: dragged }) {
 }
 .list-item {
   max-width: 100%;
+  min-width: 0;
+}
+/* A badge with the badges of what is inside. The colors are those of EntityButton.svelte */
+.item-group {
+  --light-color: hsl(22 100% 66%);
+  background-color: hsl(22 100% 12%);
+  border: 1px solid color-mix(in srgb, var(--light-color) 50%, transparent);
+  border-radius: var(--bs-border-radius-sm);
+  max-width: 100%;
+  padding-right: 4px;
+}
+.item-group[data-type="character"] {
+  --light-color: hsl(195 100% 71%);
+  background-color: hsl(195 100% 10%);
+}
+/* or they would not be distinct from the badge around them */
+.item-group > .list-item:not(:first-child) :global(.btn-entity) {
+  border-color: hsl(22 100% 66% / 50%);
+}
+.item-group > .list-item:not(:first-child) :global(.btn-entity[data-type="variable"]) {
+  border-color: hsl(150 75% 72% / 50%);
 }
 .list-item.is-invisible {
   opacity: 0.5;
@@ -639,23 +664,46 @@ async function handleDragStop({ nodes: dragged }) {
     </NodeToolbar>
   {/if}
   {#if openList}
+    {#snippet listItem(item, type)}
+      <span class={["list-item", { "is-invisible": item.isInvisible }]} {@attach tooltip(getBadgeTooltip(item))}>
+        <EntityButton
+          entity={{ id: item.id, name: item.name, protected: item.isProtected, container: item.container }}
+          entityType={type}
+          isMain={item.isMain}
+          title={null}
+          onclick={() => edit(item.id, type)}
+        />
+      </span>
+    {/snippet}
+    {#snippet listBadge(item, type)}
+      {#if item.things?.length > 0}
+        <div
+          class="item-group d-flex flex-row flex-wrap align-items-center gap-1 p-1"
+          data-type={type}
+          role="group"
+          aria-label={item.name}
+        >
+          {@render listItem(item, type)}
+          {#each item.things as inner (`${inner.type} ${inner.id}`)}
+            {@render listBadge(inner, inner.type ?? "thing")}
+          {/each}
+        </div>
+      {:else}
+        {@render listItem(item, type)}
+      {/if}
+    {/snippet}
     <NodeToolbar nodeId={view.list.id} position={view.list.position} align="center" offset={4} isVisible>
       <!-- nowheel: the wheel scrolls it, instead of zooming the map -->
       <div
-        class="list-popover nowheel popover position-static d-flex flex-row flex-wrap align-content-start gap-1 p-2"
+        class="list-popover nowheel popover position-static d-flex flex-row flex-wrap align-items-center gap-1 p-2"
         role="dialog"
         aria-label="{openList.type === 'thing' ? 'Things' : 'Characters'} in {openList.name}"
       >
-        {#each openList.items as item (`${openList.type} ${item.id}`)}
-          <span class={["list-item", { "is-invisible": item.isInvisible }]} {@attach tooltip(getBadgeTooltip(item))}>
-            <EntityButton
-              entity={{ id: item.id, name: item.name, protected: item.isProtected, container: item.container }}
-              entityType={openList.type}
-              isMain={item.isMain}
-              title={null}
-              onclick={() => edit(item.id, openList.type)}
-            />
-          </span>
+        {#each openList.items as item (`${item.type ?? openList.type} ${item.id}`)}
+          {@render listBadge(item, item.type ?? openList.type)}
+        {/each}
+        {#each openList.carriers as character (`character ${character.id}`)}
+          {@render listBadge(character, "character")}
         {/each}
       </div>
     </NodeToolbar>

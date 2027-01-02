@@ -361,7 +361,7 @@ const handleStatusAdd = (sourceId) => {
                     {#if !isNewCharacter}
                     <!-- the one which is selected, also if it is not saved yet -->
                     <EntityLinks title="Location" label="Location of this character" type="location" entities={locations.filter(({ id }) => String(id) === characterLocationId)} {openEntity} />
-                    <EntityLinks title="Inventory" emptyText="Empty" label="Things in the inventory" type="thing" entities={things.filter(({ LocationId }) => LocationId && LocationId === entity.InventoryId)} draft={entity.InventoryId ? createDraft("thing", { LocationId: entity.InventoryId, folder: entity.folder }) : null} {openEntity} />
+                    <EntityLinks title="Inventory" emptyText="Empty" label="Things in the inventory" type="thing" entities={things.filter(({ LocationId }) => LocationId && LocationId === entity.InventoryId)} amountsIn={entity.InventoryId} draft={entity.InventoryId ? createDraft("thing", { LocationId: entity.InventoryId, folder: entity.folder }) : null} {openEntity} />
                     <EntityLinks title="Memory" emptyText="Empty" label="Texts in the memory" type="text-group" entities={rememberedTexts} {openEntity} />
                     <EntityLinks title="Words" label="Words of this character" type="word" entities={getWordsOfEntity("character", entity, words)} {openEntity} />
                     {/if}

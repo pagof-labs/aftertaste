@@ -455,7 +455,7 @@ const handleStatusAdd = (sourceId) => {
                 <EntityLinks title="Location" label="Location of this thing" type="location" entities={locations.filter(({ id }) => String(id) === thingLocationId)} {openEntity} />
                 {/if}
                 {#if entity.ContentsId && thingContainer}
-                <EntityLinks title="Contents" emptyText="Empty" label="Contents of this thing" type="thing" entities={contents} draft={createDraft("thing", { LocationId: entity.ContentsId, folder: entity.folder })} {openEntity} />
+                <EntityLinks title="Contents" emptyText="Empty" label="Contents of this thing" type="thing" entities={contents} amountsIn={entity.ContentsId} draft={createDraft("thing", { LocationId: entity.ContentsId, folder: entity.folder })} {openEntity} />
                 {/if}
                 <EntityLinks title="Words" label="Words of this thing" type="word" entities={getWordsOfEntity("thing", entity, words)} {openEntity} />
                 {/if}

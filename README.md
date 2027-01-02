@@ -241,6 +241,8 @@ The last tab of the builder shows all the locations and their exits. Click the n
   of the statuses in which the verb is required, and there are none if it is in all of them. `go` is not shown, because
   the player can type just the direction.
 - **Statuses**: move the mouse over a status to highlight its exits and the locations where they lead.
+- **Things and characters**: the buttons under the name of a location open their lists. In the one of the things, the
+  containers have inside what they contain, and the characters what they carry, also [amounts](#amounts-which-can-be-taken).
 
 When a story is loaded, the map shows the location of the main character in the center. The buttons at the top right, under
 those of the layers, zoom, fit in the window all the visible layers or only the current one, and go back to the location of

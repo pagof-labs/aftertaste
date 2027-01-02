@@ -9,6 +9,8 @@ are summarized.
 ### Added
 
 - Builder: a thing can have its own article or quantifier, such as "some water", or none.
+- Builder: on the map, the list of the things of a location includes those in its containers and inventories.
+- Builder: the lists of things, also in the forms, include the amounts which can be taken, such as coins.
 
 ### Fixed
 

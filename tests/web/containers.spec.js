@@ -1,7 +1,7 @@
 // The things which contain others. Some tests change the story before it is loaded
 import fs from "node:fs";
 import JSZip from "jszip";
-import { test, expect, storyPath } from "./fixtures.js";
+import { test, expect, storyPath, GamePage } from "./fixtures.js";
 
 /** test-map.zip with a chest in the hall, and a coin in the chest. The hidden location even has a position on the map */
 async function readStoryWithChest(change) {
@@ -54,6 +54,39 @@ test("the location with the contents of a thing is not in the map, in the lists 
   const names = page.locator(".svelte-flow__node .location-name button");
   await expect(names.filter({ hasText: /^hall$/ })).toBeVisible();
   await expect(names.filter({ hasText: "chest contents" })).toHaveCount(0);
+});
+
+test("in the list of the things on the map, the badges of the containers and of the characters contain others", async ({
+  builder,
+  page,
+}) => {
+  await load(builder, ({ Thing, Character, Location }) => {
+    const hero = Object.values(Character.by.id).find(({ name }) => name === "hero");
+    const coin = Object.values(Thing.by.id).find(({ name }) => name === "coin");
+    const hall = Object.values(Location.by.id).find(({ name }) => name === "hall");
+    const id = ++Thing.sequences.id;
+    Thing.by.id[id] = { ...coin, id, name: "lamp", LocationId: hero.InventoryId };
+    const bagId = ++Thing.sequences.id;
+    const contentsId = ++Location.sequences.id;
+    Location.by.id[contentsId] = { ...Location.by.id[coin.LocationId], id: contentsId, name: "bag contents" };
+    Thing.by.id[bagId] = { ...coin, id: bagId, name: "bag", container: "in", ContentsId: contentsId };
+    const ringId = ++Thing.sequences.id;
+    Thing.by.id[ringId] = { ...coin, id: ringId, name: "ring", LocationId: contentsId };
+    hero.LocationId = hall.id;
+  });
+  await builder.openMap();
+  const box = page.locator(".svelte-flow__node").filter({ has: page.locator('.location-name button:text-is("hall")') });
+  await box.getByRole("button", { name: "Things", exact: true }).click();
+  const list = page.getByRole("dialog", { name: "Things in hall" });
+  const getGroup = (name) => list.getByRole("group", { name, exact: true });
+  const chest = getGroup("chest");
+  await expect(chest.getByRole("button")).toHaveText(["chest", "bag", "ring", "coin"]);
+  await expect(chest.getByRole("group", { name: "bag" }).getByRole("button")).toHaveText(["bag", "ring"]);
+  await expect(getGroup("hero").getByRole("button")).toHaveText(["hero", "lamp"]);
+  await expect(list.getByRole("button")).toHaveCount(6);
+  await chest.getByRole("button", { name: "coin", exact: true }).click();
+  await builder.waitForModal();
+  await expect(builder.modal.getByLabel("Unique name")).toHaveValue("coin");
 });
 
 test("the preference of the inventories also shows the contents, with only the name and the things", async ({
@@ -230,4 +263,45 @@ test("the form warns if the story uses the word of the containers for something 
   await builder.close();
   await builder.edit("coin");
   await expect(builder.modal.getByText(/the player cannot type/)).toHaveCount(0);
+});
+
+test("while debugging, the map and the forms show the amounts which are in a container", async ({ builder, context, page }) => {
+  await builder.start("test-map.zip");
+  const { modal } = builder;
+  await builder.openFolders();
+  await builder.edit("hall");
+  await modal.getByRole("button", { name: "Add thing" }).click();
+  await field(modal, "Unique name").fill("bag");
+  await field(modal, "Container").selectOption("Things go in it");
+  await builder.save();
+  await builder.add("variable");
+  await field(modal, "Unique name *").fill("money");
+  await field(modal, "Initial value").fill("7");
+  await builder.openSection("Inventory");
+  await field(modal, "The player can take and drop it").check();
+  await field(modal, "What the player types, e.g. coins").fill("silvery coins");
+  await field(modal, "Text in the inventory").fill("{money} silvery coins");
+  await builder.save();
+  await builder.edit("bag");
+  const contents = modal.getByRole("group", { name: "Contents of this thing" });
+  await expect(contents).toHaveText("Empty");
+  await builder.close();
+
+  await builder.menu("Story", "Debug");
+  const opening = context.waitForEvent("page");
+  await page.getByRole("button", { name: "Start debugging" }).click();
+  const game = new GamePage(await opening);
+  await game.waitForPrompt();
+  expect(await game.command("put 5 silvery coins in bag")).toContain("5 silvery coins");
+  const box = page.locator(".svelte-flow__node").filter({ has: page.locator('.location-name button:text-is("hall")') });
+  await box.getByRole("button", { name: "Things", exact: true }).click();
+  const list = page.getByRole("dialog", { name: "Things in hall" });
+  const bag = list.getByRole("group", { name: "bag" });
+  await expect(bag.getByRole("button")).toHaveText(["bag", "5 silvery coins"]);
+  await expect(list.getByRole("group", { name: "hero" }).getByRole("button")).toHaveText(["hero", "2 silvery coins"]);
+  await bag.getByRole("button", { name: "bag" }).click();
+  await builder.waitForModal();
+  await expect(contents).toHaveText("5 silvery coins");
+  await contents.getByRole("button").click();
+  await expect(field(modal, "Value in the game")).toHaveValue("2");
 });
