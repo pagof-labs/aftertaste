@@ -6,6 +6,8 @@ are summarized.
 
 ## [Unreleased]
 
+## [2.10.0] - 2027-01-02
+
 ### Added
 
 - Builder: a thing can have its own article or quantifier, such as "some water", or none.
@@ -336,7 +338,8 @@ are summarized.
 
 - First version for the browser: the engine and the game in the browser.
 
-[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.9.0...devel
+[Unreleased]: https://github.com/pagof-labs/aftertaste/compare/2.10.0...devel
+[2.10.0]: https://github.com/pagof-labs/aftertaste/compare/2.9.0...2.10.0
 [2.9.0]: https://github.com/pagof-labs/aftertaste/compare/2.8.1...2.9.0
 [2.8.1]: https://github.com/pagof-labs/aftertaste/compare/2.8.0...2.8.1
 [2.8.0]: https://github.com/pagof-labs/aftertaste/compare/2.7.0...2.8.0
