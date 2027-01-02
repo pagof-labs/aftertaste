@@ -8,8 +8,9 @@ are summarized.
 
 ### Added
 
-- Builder: "Style of the game" in the panel of the story: a font, a theme and its colors, with a preview.
-- Builder: preferences for the font and the theme of the new stories.
+- Builder: "Style of the game" in the panel of the story: its font and its color theme, with a preview.
+- Builder: preferences for the font and the color theme of the new stories.
+- Builder: "Manage themes", in the story and in the preferences, to create, change, export and import your color themes.
 - Builder: a story can have PNG, JPG, GIF, WebP and BMP images, or SVG shown with their fills and colors.
 
 ### Changed

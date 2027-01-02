@@ -3,6 +3,7 @@ import BuilderNavbar from "./lib/BuilderNavbar.svelte";
 import ToastMessage from "./lib/ToastMessage.svelte";
 import AboutModal from "./lib/AboutModal.svelte";
 import PreferencesModal from "./lib/PreferencesModal.svelte";
+import ThemesModal from "./lib/themes/ThemesModal.svelte";
 import ReservedWordsModal from "./lib/ReservedWordsModal.svelte";
 import ColorReferenceModal from "./lib/ColorReferenceModal.svelte";
 import KeyBindingsModal from "./lib/KeyBindingsModal.svelte";

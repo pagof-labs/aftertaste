@@ -215,13 +215,26 @@ result while you change it:
 
 - **Font**: one of the three pixel fonts of Aftertaste, or one of the device of the player, such as Georgia. If a device does not
   have it, the game uses a similar one.
-- **Theme**: the colors of the page, the texts, the status line and the pictures. You can change any of them: what you change
-  stays as it is if you choose another theme, until you reset it.
+- **Color theme**: the colors of the page, the texts, the status line and the pictures. "Manage themes" shows all the themes, and
+  creates your own.
 - **Images**: SVG drawn with pixels, or images as they are, which can be PNG, JPG, GIF, WebP, BMP or SVG. The latter are scaled to
   800x450, and the small ones keep hard pixels. An image with other proportions, or with transparent parts, shows the color
   "Picture background" behind it.
 
-"Preferences" has the font and the theme of the new stories.
+"Preferences" has the font and the color theme of the new stories.
+
+### Your color themes
+
+"Manage themes" opens a panel with the themes, their colors and a preview. You can try the preview with any font, which is not a part of
+the theme. The ready-made themes cannot be changed: "Duplicate" creates a theme of yours with the same colors. Change its name
+and its colors, save it, and choose it with "Use in the story", or "Use for the new stories" if you come from the preferences.
+
+- Your themes are in the browser, like the preferences. Export them to a file to keep a copy, or to import them in another
+  browser or give them to someone else.
+- Each story has its own copy of its theme: if you change or delete a theme, the stories which have it stay as they are. Only the story
+  which is open in the form follows its theme, until you close the form without saving it.
+- If the copy of a story is different from your theme, or you do not have that theme, it is in "Only in this story". "Add to my
+  themes" makes it one of yours.
 
 ## Connecting the locations
 
@@ -888,7 +901,8 @@ of the larger changes in [docs/plans](docs/plans/).
   hand. The optional `folderExpansion` of `story.json` says which folders are expanded in the builder, by path: those which
   are missing are expanded. The optional `locationPositions` says where the locations are on the map, by id: the builder
   places those which are missing. The optional `statusLine` has the texts of the status line: `left`, `center` and `right`. The optional `style` has
-  what is different from the default: `font`, `theme`, `colors` by part, and `images`, which is `original` if they are not drawn with pixels.
+  what is different from the default: `font`, `theme`, or `ownTheme` with the `name` and all the `colors` of a theme of the author, and `images`,
+  which is `original` if they are not drawn with pixels.
 - **Saved game** (`.save`): a JSON file with only what changed since the beginning of the story, the statistics
   and the names which the player knows.
 

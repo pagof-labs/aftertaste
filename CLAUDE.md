@@ -89,11 +89,15 @@ A story zip has exactly one root folder, containing `adb.type`, `story.json` and
 `statusLine` is another optional node: `{ left?, center?, right? }`, the texts which the game always shows above the picture. Read it
 with `normalizeStatusLine` (`brew/engine/utils/status-line.js`), and replace it, never change it.
 
-`style` is another optional node: `{ font?, theme?, colors?, images? }`, only what is different from the default. Read it with
+`style` is another optional node: `{ font?, theme?, ownTheme?, images? }`, only what is different from the default. Read it with
 `normalizeStyle` or `resolveStyle` (`brew/engine/utils/story-style.js`, which has the tables of the fonts and of the themes), and replace it, never change it.
 The worker sends it with `story-style`, and the page turns it into the CSS variables `--game-*` (`web/common/game-style.js`):
 use them for every color and font of the game. The defaults are in `web/game/css/app.css` too, and a test compares them. A line drawn with characters needs
 the class `fixed-width`. With `images: "original"` the browser shows all the images, always in an `<img>`; otherwise only those which are not SVG.
+`ownTheme` is a theme of the author, `{ name, colors }`, instead of `theme`. It is a copy, which the story never updates: the themes of the
+author are in the local storage (`web/builder/core/own-themes.svelte.js`), and `theme-files.js` has their rules and the files for
+export and import. The preference `builder.game-theme` refers to them as `own:<name>`: turn it into a style with `ownThemes.toStyle`. They are changed only in `lib/themes/ThemesModal.svelte`, which
+opens over another panel with `themeManager.open`: the form says there what to do when a theme is chosen or changed.
 
 `automaticWords` is another optional node: `{ turns?, chance? }`, the words of the automatic variables. Read it with
 `normalizeAutomaticWords` (`brew/engine/utils/variable-words.js`), and replace it, never change it. The `set-automatic-words`

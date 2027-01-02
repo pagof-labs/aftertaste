@@ -108,7 +108,8 @@ html {
 }
 
 #editModalCanvas.offcanvas,
-#storyModalCanvas.offcanvas {
+#storyModalCanvas.offcanvas,
+#themesModalCanvas.offcanvas {
   bottom: var(--script-panel-height, 0);
 }
 
@@ -124,4 +125,13 @@ html {
 
 .offcanvas.offcanvas-end {
   top: var(--panel-top);
+}
+
+/* The panel of the themes opens over another one, which its backdrop covers */
+#themesModalCanvas.offcanvas {
+  z-index: 1055;
+}
+
+.offcanvas-backdrop ~ .offcanvas-backdrop {
+  z-index: 1050; /* that of the other panels is 1045 */
 }

@@ -94,19 +94,32 @@ const DEFAULT_THEME = "aftertaste";
 const isColor = (value) => typeof value === "string" && /^#[\da-f]{6}$/i.test(value);
 const isIn = (table, id) => typeof id === "string" && Object.hasOwn(table, id);
 
+const MAX_THEME_NAME = 60;
+
+/**
+ * A theme created by an author. The story has a copy of it, with all the colors, so that it does not depend on the browser of
+ * the author. A wrong color is the one of the default theme
+ * @returns {{ name: string, colors: Object<string, string> }|null} Null if it has no valid name or no colors
+ */
+function normalizeOwnTheme(value) {
+  const name = typeof value?.name === "string" ? value.name.trim() : "";
+  if (!name || name.length > MAX_THEME_NAME || !value.colors || typeof value.colors !== "object") return null;
+  const getColor = (part) =>
+    isColor(value.colors[part]) ? value.colors[part].toLowerCase() : THEMES[DEFAULT_THEME].colors[part];
+  return { name, colors: Object.fromEntries(Object.keys(THEME_PARTS).map((part) => [part, getColor(part)])) };
+}
+
 /**
  * Only what is different from the default. A wrong value is the same as a missing one
- * @returns {{ font?: string, theme?: string, colors?: Object<string, string>, images?: "original" }}
+ * @returns {{ font?: string, theme?: string, ownTheme?: Object, images?: "original" }}
  */
 function normalizeStyle(value) {
   const style = {};
   if (isIn(FONTS, value?.font) && value.font !== DEFAULT_FONT) style.font = value.font;
-  if (isIn(THEMES, value?.theme) && value.theme !== DEFAULT_THEME) style.theme = value.theme;
-  const ofTheme = THEMES[style.theme ?? DEFAULT_THEME].colors;
-  const colors = Object.keys(THEME_PARTS)
-    .filter((part) => isColor(value?.colors?.[part]) && value.colors[part].toLowerCase() !== ofTheme[part])
-    .map((part) => [part, value.colors[part].toLowerCase()]);
-  if (colors.length > 0) style.colors = Object.fromEntries(colors);
+  // it replaces the ready-made one
+  const ownTheme = normalizeOwnTheme(value?.ownTheme);
+  if (ownTheme) style.ownTheme = ownTheme;
+  else if (isIn(THEMES, value?.theme) && value.theme !== DEFAULT_THEME) style.theme = value.theme;
   // the images are shown as they are, instead of drawing with pixels those which are SVG
   if (value?.images === "original") style.images = value.images;
   return style;
@@ -114,8 +127,9 @@ function normalizeStyle(value) {
 
 /** All that a style means, with the default values. The style can be wrong or missing */
 function resolveStyle(value) {
-  const { font = DEFAULT_FONT, theme = DEFAULT_THEME, colors, images } = normalizeStyle(value);
-  return { font: FONTS[font], colors: { ...THEMES[theme].colors, ...colors }, isPixelated: images !== "original" };
+  const { font = DEFAULT_FONT, theme = DEFAULT_THEME, ownTheme, images } = normalizeStyle(value);
+  const { colors } = ownTheme ?? THEMES[theme];
+  return { font: FONTS[font], colors, isPixelated: images !== "original" };
 }
 
 exports.FONTS = FONTS;
@@ -124,5 +138,8 @@ exports.THEME_PARTS = THEME_PARTS;
 exports.DEFAULT_FONT = DEFAULT_FONT;
 exports.DEFAULT_THEME = DEFAULT_THEME;
 exports.SYSTEM_MONOSPACE = SYSTEM_MONOSPACE;
+exports.MAX_THEME_NAME = MAX_THEME_NAME;
+exports.isColor = isColor;
+exports.normalizeOwnTheme = normalizeOwnTheme;
 exports.normalizeStyle = normalizeStyle;
 exports.resolveStyle = resolveStyle;

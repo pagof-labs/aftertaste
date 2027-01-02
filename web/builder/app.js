@@ -8,6 +8,7 @@ import { liveMode } from "./core/live-mode.svelte.js";
 import { toast } from "./core/toast.svelte.js";
 import { installUndoShortcuts } from "./core/undo-shortcuts.js";
 import { storyFile } from "./core/story-file.svelte.js";
+import { ownThemes } from "./core/own-themes.svelte.js";
 import { createWebBundle } from "./core/web-package.js";
 import { builderPreferencesInitService } from "./core/builder-preferences-init-service.js";
 import {
@@ -238,7 +239,7 @@ $(() => {
   $("#builderNavbar").set("newStory", async () => {
     try {
       if (!canDiscardChanges()) return;
-      const style = { font: preferences.get("builder.game-font"), theme: preferences.get("builder.game-theme") };
+      const style = { font: preferences.get("builder.game-font"), ...ownThemes.toStyle(preferences.get("builder.game-theme")) };
       await loadStory(await mainAPI.createNewStory({ chanceMax: preferences.get("builder.chance-max"), style }));
     } catch (error) {
       webLog(LogLevel.ERROR, "Failed to create new story:", error);

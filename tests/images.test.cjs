@@ -83,7 +83,7 @@ test("the game draws an SVG with pixels or shows it as it is, and never changes 
   };
   await setImage(shed, SVG);
   const svg = await image("toolshed-initial");
-  await setStyle({ colors: { pictureLines: "#123456" } });
+  await setStyle({ ownTheme: { name: "Dusk", colors: { pictureLines: "#123456" } } });
   assert.deepEqual(await look(), ["canvas", "#123456"]);
   await loadInBuilder(await page.invoke("save-story-zip"));
   await setStyle({ images: "original" });

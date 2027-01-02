@@ -44,49 +44,29 @@ test("the style is shown in the preview, and saved in the zip", async ({ builder
   await openStyle(builder);
   const answer = preview(builder.storyForm).getByText("You take the key.");
   await expect(answer).toHaveCSS("color", "rgb(0, 100, 0)");
+  await expect(builder.storyForm.locator("input[type=color]")).toHaveCount(0);
 
-  await field(builder, "Theme").selectOption("Paper");
+  await field(builder, "Color theme").selectOption("Paper");
   await expect(answer).toHaveCSS("color", "rgb(31, 107, 44)");
   await field(builder, "Font").selectOption("Georgia");
   await expect(answer).toHaveCSS("font-family", "Georgia, serif");
-  await field(builder, "Success").fill("#123456");
-  await field(builder, "Page").fill("#0a0b0c");
-  await expect(answer).toHaveCSS("color", "rgb(18, 52, 86)");
-  await expect(field(builder, "Use the color of the theme: Success")).toBeVisible();
-
-  // the changed colors stay, and can be reset
-  await field(builder, "Theme").selectOption("Amber");
-  await expect(field(builder, "Success")).toHaveValue("#123456");
-  await expect(field(builder, "Error")).toHaveValue("#ff8266");
-  await field(builder, "Theme").selectOption("Paper");
-  await field(builder, "Use the color of the theme: Page").click();
-  await expect(field(builder, "Page")).toHaveValue("#d8cfbb");
   await builder.saveStoryForm();
 
   await builder.reload(testInfo);
   await openStyle(builder);
   await expect(field(builder, "Font")).toHaveValue("georgia");
-  await expect(field(builder, "Theme")).toHaveValue("paper");
-  await expect(field(builder, "Success")).toHaveValue("#123456");
-  await expect(answer).toHaveCSS("color", "rgb(18, 52, 86)");
+  await expect(field(builder, "Color theme")).toHaveValue("paper");
+  await expect(answer).toHaveCSS("color", "rgb(31, 107, 44)");
 });
 
-test("all the colors go back to those of the theme, and closing the panel discards the changes", async ({ builder, dialogs }) => {
+test("closing the panel discards the style", async ({ builder, dialogs }) => {
   await builder.start("test.zip");
   await openStyle(builder);
-  const reset = builder.storyForm.getByRole("button", { name: "Use all the colors of the theme", exact: true });
-  await expect(reset).toBeDisabled();
-  await field(builder, "Frame").fill("#ff0000");
-  await field(builder, "Error").fill("#00ff00");
-  await reset.click();
-  await expect(field(builder, "Frame")).toHaveValue("#909090");
-  await expect(builder.storyForm.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
-
-  await field(builder, "Theme").selectOption("Blue");
+  await field(builder, "Color theme").selectOption("Blue");
   dialogs.expect(/You have unsaved changes/);
   await builder.closeStoryForm();
   await openStyle(builder);
-  await expect(field(builder, "Theme")).toHaveValue("aftertaste");
+  await expect(field(builder, "Color theme")).toHaveValue("aftertaste");
   await builder.expectNoChanges();
 });
 
@@ -96,20 +76,20 @@ test("the preferences are for the new stories, and not for the open one", async 
   await builder.menu("Builder", "Preferences");
   await builder.waitForModal(panel);
   await panel.getByLabel("Font of the new stories", { exact: true }).selectOption("Times New Roman");
-  await panel.getByLabel("Theme of the new stories", { exact: true }).selectOption("Green phosphor");
+  await panel.getByLabel("Color theme of the new stories", { exact: true }).selectOption("Green phosphor");
   await expect(preview(panel).getByText("You take the key.")).toHaveCSS("color", "rgb(92, 242, 133)");
   await panel.getByRole("button", { name: "Save", exact: true }).click();
   await expect(panel).toBeHidden();
 
   await openStyle(builder);
-  await expect(field(builder, "Theme")).toHaveValue("aftertaste");
+  await expect(field(builder, "Color theme")).toHaveValue("aftertaste");
   await builder.closeStoryForm();
   await builder.expectNoChanges();
   await builder.menu("Story", "New story");
   await expect(builder.title).toHaveValue("New Story");
   await openStyle(builder);
   await expect(field(builder, "Font")).toHaveValue("times");
-  await expect(field(builder, "Theme")).toHaveValue("green");
+  await expect(field(builder, "Color theme")).toHaveValue("green");
 });
 
 test("a wrong preference is the same as a missing one", async ({ builder, page }) => {
@@ -122,7 +102,7 @@ test("a wrong preference is the same as a missing one", async ({ builder, page }
 });
 
 test("the game has the style of the story until its end", async ({ game, dialogs }) => {
-  await playStory(game, { font: "georgia", theme: "paper", colors: { success: "#123456" } });
+  await playStory(game, { font: "georgia", ownTheme: { name: "Dusk", colors: { success: "#123456", page: "#d8cfbb" } } });
   const body = game.page.locator("body");
   await game.command("inventory");
   await expect(game.history.locator(".text-success").last()).toHaveCSS("color", "rgb(18, 52, 86)");

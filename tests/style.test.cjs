@@ -3,8 +3,24 @@ const { test, before } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { page, startEngine, readStory, editStory, loadInBuilder, playStory, play, answerNext, nextMessage } = require("./helper.cjs");
-const { FONTS, THEMES, THEME_PARTS, normalizeStyle, resolveStyle } = require("../aftertaste/brew/engine/utils/story-style");
+const {
+  page,
+  startEngine,
+  readStory,
+  editStory,
+  loadInBuilder,
+  playStory,
+  play,
+  answerNext,
+  nextMessage,
+} = require("./helper.cjs");
+const {
+  FONTS,
+  THEMES,
+  THEME_PARTS,
+  normalizeStyle,
+  resolveStyle,
+} = require("../aftertaste/brew/engine/utils/story-style");
 
 const ROOT = path.join(__dirname, "..");
 
@@ -32,23 +48,30 @@ function getContrast(...colors) {
 }
 
 test("a style has only what is valid and different from the default", () => {
-  for (const wrong of [undefined, null, "x", 3, [], { font: "toString", theme: "constructor", colors: "x", images: "x" }]) {
+  for (const wrong of [
+    undefined,
+    null,
+    "x",
+    3,
+    [],
+    { font: "toString", theme: "constructor", colors: "x", images: "x" },
+  ]) {
     assert.deepEqual(normalizeStyle(wrong), {});
   }
-  assert.deepEqual(normalizeStyle({ font: "vt323", theme: "aftertaste", colors: { text: "#B0B0B0" }, images: "pixels" }), {});
+  assert.deepEqual(normalizeStyle({ font: "vt323", theme: "aftertaste", images: "pixels" }), {});
   assert.deepEqual(
     normalizeStyle({
       font: "georgia",
       theme: "paper",
-      colors: { text: "#ABCDEF", page: "red", frame: "#fff", error: "#123456;}", other: "#123456" },
+      colors: { text: "#abcdef" }, // only a theme has colors
       images: "original",
       other: 1,
     }),
-    { font: "georgia", theme: "paper", colors: { text: "#abcdef" }, images: "original" },
+    { font: "georgia", theme: "paper", images: "original" },
   );
-  const { font, colors, isPixelated } = resolveStyle({ theme: "paper", colors: { text: "#abcdef" } });
+  const { font, colors, isPixelated } = resolveStyle({ theme: "paper" });
   assert.equal(font, FONTS.vt323);
-  assert.deepEqual(colors, { ...THEMES.paper.colors, text: "#abcdef" });
+  assert.deepEqual(colors, THEMES.paper.colors);
   assert.equal(isPixelated, true);
 });
 
@@ -65,7 +88,8 @@ test("the themes have all the colors, and their texts can be read", () => {
 });
 
 test("the files of the fonts exist", () => {
-  for (const file of Object.values(FONTS).flatMap(({ files = [] }) => files)) assert.ok(fs.existsSync(path.join(ROOT, file)), file);
+  for (const file of Object.values(FONTS).flatMap(({ files = [] }) => files))
+    assert.ok(fs.existsSync(path.join(ROOT, file)), file);
 });
 
 test("the CSS of the game has the same default style as the engine", async () => {
@@ -79,8 +103,8 @@ test("the style is saved, and can be undone", async () => {
   await loadInBuilder(readStory("test.zip"));
   assert.ok(!("style" in (await readJson(await page.invoke("save-story-zip")))));
   await setStyle({ font: "georgia", theme: "nothing" });
-  await setStyle({ font: "georgia", colors: { text: "#ffffff" } });
-  const style = { font: "georgia", colors: { text: "#ffffff" } };
+  const style = { font: "georgia", theme: "paper" };
+  await setStyle(style);
   const data = await page.invoke("save-story-zip");
   assert.deepEqual((await readJson(data)).style, style);
 
@@ -90,7 +114,7 @@ test("the style is saved, and can be undone", async () => {
   assert.deepEqual((await page.invoke("redo")).story.style, style);
 
   assert.deepEqual((await loadInBuilder(data)).story.style, style);
-  const wrong = await editStory(data, (content) => (content.style = { font: 7, colors: null }));
+  const wrong = await editStory(data, (content) => (content.style = { font: 7, ownTheme: null }));
   assert.deepEqual((await loadInBuilder(wrong)).story.style, {});
 });
 
@@ -117,4 +141,71 @@ test("the page receives the style before the first text, and null at the end of 
   const closed = nextMessage("story-style");
   page.send("terminal-input", "quit");
   assert.deepEqual(await closed, [null]);
+});
+
+test("a story has a copy of the theme of its author", async () => {
+  const dusk = {
+    name: " Dusk ",
+    colors: {
+      ...THEMES.paper.colors,
+      text: "#ABCDEF",
+      page: "red",
+      frame: "#fff",
+      error: "#123456;}",
+      other: "#123456",
+    },
+  };
+  const { page: defaultPage, frame, error } = THEMES.aftertaste.colors; // instead of the wrong ones
+  const colors = { ...THEMES.paper.colors, text: "#abcdef", page: defaultPage, frame, error };
+  const style = { theme: "amber", ownTheme: dusk }; // it replaces the ready-made theme
+  const normalized = { ownTheme: { name: "Dusk", colors } };
+  assert.deepEqual(normalizeStyle(style), normalized);
+  assert.deepEqual(resolveStyle(style).colors, colors);
+  for (const wrong of [null, "Dusk", {}, { name: " ", colors }, { name: "x".repeat(61), colors }, { name: "Dusk" }]) {
+    assert.deepEqual(normalizeStyle({ theme: "amber", ownTheme: wrong }), { theme: "amber" });
+  }
+  const data = await page.invoke("create-new-story", { style });
+  assert.deepEqual((await loadInBuilder(data)).story.style, normalized);
+  assert.deepEqual((await readJson(await page.invoke("save-story-zip"))).style, normalized);
+});
+
+test("a file of themes is read as it was written, or refused", async () => {
+  const { createThemeFile, parseThemeFile, mergeThemes } = await import("../web/builder/core/theme-files.js");
+  const create = (name, colors = THEMES.blue.colors) => ({ name, colors: { ...colors } });
+  const themes = [create("Dusk"), create("aftertaste 2", THEMES.paper.colors)];
+  assert.deepEqual(parseThemeFile(createThemeFile(themes)), themes);
+
+  const file = (...items) => createThemeFile(items);
+  const { text, ...incomplete } = THEMES.blue.colors;
+  for (const [content, error] of [
+    ["not JSON", /has no themes/],
+    ["null", /has no themes/],
+    ["{}", /has no themes/],
+    [file(), /has no themes/],
+    [file(create("Dusk")).replace('"version": 1', '"version": 2'), /newer version/],
+    [file(create("Dusk"), create("")), /must have a name/],
+    [file(create("x".repeat(61))), /60 characters/],
+    [file(create("PAPER")), /ready-made/],
+    [file(create("Dusk"), create("dusk ")), /two themes/],
+    [file(create("Dusk", incomplete)), /"Normal text" of the theme "Dusk"/],
+    [file(create("Dusk", { ...THEMES.blue.colors, page: "red;" })), /"Page" of the theme "Dusk"/],
+  ]) {
+    assert.throws(() => parseThemeFile(content), error);
+  }
+  const merged = mergeThemes(themes, [create("dusk", THEMES.green.colors), create("Dawn")]);
+  assert.deepEqual(
+    merged.map(({ name }) => name),
+    ["aftertaste 2", "Dawn", "dusk"],
+  );
+});
+
+test("the groups of the colors have all of them, and a copy of a theme has a new name", async () => {
+  const { COLOR_GROUPS, getCopyName, getNameError } = await import("../web/builder/core/theme-files.js");
+  assert.deepEqual(Object.values(COLOR_GROUPS).flat().sort(), Object.keys(THEME_PARTS).sort());
+
+  const themes = ["paper copy", "Dusk"].map((name) => ({ name, colors: THEMES.paper.colors }));
+  assert.equal(getCopyName("Paper", []), "Paper copy");
+  assert.equal(getCopyName("Paper", themes), "Paper copy 2");
+  assert.equal(getNameError(getCopyName("x".repeat(60), themes), themes), "");
+  assert.match(getNameError("dusk ", themes), /already a theme/);
 });

@@ -103,6 +103,15 @@ Stories can come from anyone: only ids of the tables and `#rrggbb` are accepted,
 `CHANGELOG.md` under Unreleased with each commit, this plan in `docs/plans/style.md`, and the entry removed from `BACKLOG.md`, which has uncommitted changes of
 the user.
 
+## Changed later: the themes of the author
+
+The colours are no longer changed in the form of the story, and `style` has no `colors`: a story only chooses a font and a "color
+theme". "Manage themes", in the form of the story and in the preferences, opens a large panel over them, where the author duplicates a
+theme, changes its name and its colours, deletes, exports and imports. Its preview can have any font, which is not saved.
+
+The themes are in the local storage, and the story has a copy in `ownTheme` instead of `theme`, so that it never changes with them and
+works in any browser.
+
 ## Left out
 
 Settings for the player, a field for the font size, fonts uploaded by the author, style of single locations, and the start page (marble logo), which

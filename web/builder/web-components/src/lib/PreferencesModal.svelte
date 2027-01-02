@@ -7,8 +7,12 @@
 import { onMount } from "svelte";
 import * as preferencesStore from "../../../../common/preferences.js";
 import { PREFERENCE_TEXTS } from "../../../core/builder-preferences-init-service.js";
-
+import { DEFAULT_THEME } from "../../../../../aftertaste/brew/engine/utils/story-style.js";
+import { ownThemes } from "../../../core/own-themes.svelte.js";
 import GamePreview from "./edit/GamePreview.svelte";
+import { themeManager } from "./themes/theme-manager.svelte.js";
+
+const THEME_KEY = "builder.game-theme";
 
 let preferences = {};
 let editedPreferences = $state.raw({});
@@ -58,6 +62,25 @@ function handleChange(key, value) {
   errorMessage = "";
   editedPreferences = { ...editedPreferences, [key]: value };
 }
+
+const gameStyle = $derived({
+  font: editedPreferences["builder.game-font"],
+  ...ownThemes.toStyle(editedPreferences[THEME_KEY]),
+});
+
+const manageThemes = ({ currentTarget }) =>
+  themeManager.open({
+    opener: currentTarget,
+    getStyle: () => gameStyle,
+    useLabel: "Use for the new stories",
+    onUse: (theme) => handleChange(THEME_KEY, ownThemes.toPreference(theme)),
+    // the saved preference follows its theme by itself
+    onChange: (before, after) => {
+      if (editedPreferences[THEME_KEY] === ownThemes.toPreference(before)) {
+        handleChange(THEME_KEY, ownThemes.toPreference(after ?? DEFAULT_THEME));
+      }
+    },
+  });
 
 // A wrong number stays as the text which the user is writing
 const parseNumber = (text) => (/^\s*\d+\s*$/.test(text) ? Number(text) : text);
@@ -158,26 +181,28 @@ function savePreferences() {
   </div>
   <div class="offcanvas-body pt-0 px-1">
     <div class="bwc-edit-form">
-      {#each Object.entries(PREFERENCE_TEXTS) as [key, { description, hint, isValid, error, options }]}
+      {#each Object.entries(PREFERENCE_TEXTS) as [key, { description, hint, isValid, error, getOptions }]}
         {const value = $derived(editedPreferences[key] === true)}
         <div class="preference-item">
           <div class="preference-key-container">
             <div class="preference-key">{description}</div>
             <small class="text-muted" id="pref-hint-{key}">{hint}</small>
           </div>
-          {#if options}
+          {#if getOptions}
             <div class="preference-option">
               <select
                 class="form-select"
                 id="pref-{key}"
                 aria-label={description}
                 aria-describedby="pref-hint-{key}"
-                value={editedPreferences[key]}
                 onchange={(e) => handleChange(key, e.currentTarget.value)}>
-                {#each options as { value, label } (value)}
-                  <option {value}>{label}</option>
+                {#each getOptions() as { value, label } (value)}
+                  <option {value} selected={value === editedPreferences[key]}>{label}</option>
                 {/each}
               </select>
+              {#if key === THEME_KEY}
+                <button type="button" class="btn btn-sm btn-outline-primary mt-2 w-100" onclick={manageThemes}>Manage themes</button>
+              {/if}
             </div>
           {:else if isValid}
             <div class="preference-number">
@@ -214,8 +239,7 @@ function savePreferences() {
         </div>
       {/each}
       <div class="p-2">
-        <GamePreview
-          style={{ font: editedPreferences["builder.game-font"], theme: editedPreferences["builder.game-theme"] }} />
+        <GamePreview style={gameStyle} />
       </div>
 
       {#if errorMessage}
