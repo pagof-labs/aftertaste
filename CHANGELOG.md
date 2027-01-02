@@ -17,6 +17,7 @@ are summarized.
 ### Changed
 
 - Builder: a new logo, and the menu "Aftertaste builder" is now called "Builder".
+- Game: the start page has the new logo.
 
 ### Fixed
 
